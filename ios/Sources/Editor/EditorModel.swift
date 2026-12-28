@@ -138,12 +138,12 @@ final class EditorModel {
         return await run {
             if asCopy {
                 let copy = try await source.saveCopy(edit, cube: cube, with: context)
-                await self.log.add(copy, edit.summary, isCopy: true)
+                await self.log.add(copy, edit.summary)
             } else if edit == PhotoEdit(), source.isChanged {
                 try await source.revert()
             } else {
                 try await source.save(edit, cube: cube, with: context)
-                await self.log.add(source.asset.localIdentifier, edit.summary, isCopy: false)
+                await self.log.add(source.asset.localIdentifier, edit.summary)
             }
         }
     }

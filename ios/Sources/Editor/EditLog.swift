@@ -6,7 +6,7 @@ import SwiftUI
 final class EditLog {
     struct Entry: Codable, Hashable {
         let text: String
-        /// A copy is a new photo, so Photos doesn't count it as edited.
+        /// Copies saved by earlier versions were finished pictures, which Photos doesn't count as edited.
         let isCopy: Bool
     }
 
@@ -25,9 +25,8 @@ final class EditLog {
         return entry?.isCopy == true ? entry?.text : nil
     }
 
-    func add(_ photo: String, _ text: String, isCopy: Bool) {
-        let wasCopy = entries[photo]?.isCopy ?? false
-        entries[photo] = Entry(text: text, isCopy: isCopy || wasCopy)
+    func add(_ photo: String, _ text: String) {
+        entries[photo] = Entry(text: text, isCopy: entries[photo]?.isCopy ?? false)
         UserDefaults.standard.set(try? JSONEncoder().encode(entries), forKey: Self.key)
     }
 }

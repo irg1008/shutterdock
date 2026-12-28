@@ -43,7 +43,11 @@ nonisolated enum PhotoLibrary {
     static var hasFullAccess: Bool { PHPhotoLibrary.authorizationStatus(for: .readWrite) == .authorized }
 
     /// Save a JPEG, a RAW, or both as one photo. Or save a video. Returns its id in Photos.
-    static func save(_ files: [URL], from camera: String, keepsOriginals: Bool = false, taken: Date? = nil) async throws -> String {
+    /// An edit goes on top of the photo, so it can be changed or undone later.
+    static func save(
+        _ files: [URL], from camera: String, keepsOriginals: Bool = false, taken: Date? = nil,
+        edit: (settings: PHAdjustmentData, picture: URL)? = nil
+    ) async throws -> String {
         let album = hasFullAccess ? try await downloadsAlbum() : nil
         let saved = Created()
         try await PHPhotoLibrary.shared().performChanges {
@@ -59,11 +63,22 @@ nonisolated enum PhotoLibrary {
             }
             guard let photo = request.placeholderForCreatedAsset else { return }
             saved.id = photo.localIdentifier
+            if let edit {
+                let output = PHContentEditingOutput(placeholderForCreatedAsset: photo)
+                output.adjustmentData = edit.settings
+                do {
+                    try FileManager.default.copyItem(at: edit.picture, to: output.renderedContentURL(for: .jpeg))
+                    request.contentEditingOutput = output
+                } catch {
+                    saved.problem = error
+                }
+            }
             if let album, let collection = collection(album) {
                 PHAssetCollectionChangeRequest(for: collection)?.addAssets([photo] as NSArray)
             }
         }
         remember([saved.id: camera])
+        if let problem = saved.problem { throw problem }
         return saved.id
     }
 
@@ -177,7 +192,10 @@ nonisolated enum PhotoLibrary {
     }
 
     /// Carries the new album's id out of the change block, which finishes before it is read.
-    private final class Created: @unchecked Sendable { var id = "" }
+    private final class Created: @unchecked Sendable {
+        var id = ""
+        var problem: (any Error)?
+    }
 
     // MARK: - Details
 

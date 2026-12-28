@@ -46,9 +46,7 @@ nonisolated struct PhotoSource: @unchecked Sendable {
     func save(_ edit: PhotoEdit, cube: Cube, with context: CIContext) async throws {
         guard let original = image() else { throw CocoaError(.fileReadCorruptFile) }
         let output = PHContentEditingOutput(contentEditingInput: input)
-        output.adjustmentData = PHAdjustmentData(
-            formatIdentifier: Self.format, formatVersion: Self.version, data: try JSONEncoder().encode(edit)
-        )
+        output.adjustmentData = try Self.settings(edit)
         let target = try output.renderedContentURL(for: .jpeg)
         try PhotoFile.write(edit.apply(to: original, cube: cube), like: original, to: target, with: context)
         let box = Output(value: output)
@@ -57,18 +55,26 @@ nonisolated struct PhotoSource: @unchecked Sendable {
         }
     }
 
-    /// Leaves the photo alone and adds a changed one next to it. Returns the new one's id.
+    private static func settings(_ edit: PhotoEdit) throws -> PHAdjustmentData {
+        PHAdjustmentData(formatIdentifier: format, formatVersion: version, data: try JSONEncoder().encode(edit))
+    }
+
+    /// Leaves the photo alone and adds a second one with the edit on it. Returns the new one's id.
     func saveCopy(_ edit: PhotoEdit, cube: Cube, with context: CIContext) async throws -> String {
-        guard let original = image() else { throw CocoaError(.fileReadCorruptFile) }
+        guard let file = input.fullSizeImageURL, let original = image() else { throw CocoaError(.fileReadCorruptFile) }
         let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         let name = PhotoLibrary.names(of: asset).first.map { ($0 as NSString).deletingPathExtension } ?? "Photo"
-        let file = folder.appending(path: "\(name)-edited.jpg")
-        try PhotoFile.write(edit.apply(to: original, cube: cube), like: original, to: file, with: context)
+        let copy = folder.appending(path: "\(name)-edited").appendingPathExtension(file.pathExtension)
+        try FileManager.default.copyItem(at: file, to: copy)
+        let picture = folder.appending(path: "picture.jpg")
+        if edit != PhotoEdit() { try PhotoFile.write(edit.apply(to: original, cube: cube), like: original, to: picture, with: context) }
         let id = asset.localIdentifier
         let camera = await PhotoLibrary.cameras(of: [id])[id] ?? "Other cameras"
-        return try await PhotoLibrary.save([file], from: camera, taken: asset.creationDate)
+        return try await PhotoLibrary.save(
+            [copy], from: camera, taken: asset.creationDate, edit: edit == PhotoEdit() ? nil : (Self.settings(edit), picture)
+        )
     }
 
     func revert() async throws {

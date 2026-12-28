@@ -381,8 +381,29 @@ final class ScreensTest: XCTestCase {
         wait(for: [both], timeout: 30)
         shot("39-copy")
 
+        // A copy keeps its settings, so they can be changed again.
+        let copy = photos.matching(NSPredicate(format: "label CONTAINS ', edited'")).firstMatch
+        XCTAssert(copy.waitForExistence(timeout: 15))
+        copy.tap()
+        app.buttons["Edit"].tap()
+        waitUntilEnabled(app.buttons["Look Golden"])
+        XCTAssert(app.buttons["Look Mono"].isSelected)
+        shot("60-copy-edited-again")
+        app.buttons["Look Golden"].tap()
+        app.buttons["Save"].tap()
+        app.buttons["Save to this photo"].tap()
+        XCTAssert(app.buttons["Save"].waitForNonExistence(timeout: 60))
+        app.buttons["Edit"].tap()
+        waitUntilEnabled(app.buttons["Look Golden"])
+        XCTAssert(app.buttons["Look Golden"].isSelected)
+        app.buttons["Cancel"].tap()
+        XCTAssert(app.buttons["Photo details"].waitForExistence(timeout: 20))
+        app.navigationBars.buttons.firstMatch.tap()
+
         // Changing the photo itself. iOS doesn't ask, since the app added the photo.
-        photos.element(boundBy: 0).tap()
+        let untouched = photos.matching(NSPredicate(format: "NOT label CONTAINS ', edited'")).firstMatch
+        XCTAssert(untouched.waitForExistence(timeout: 15))
+        untouched.tap()
         app.buttons["Edit"].tap()
         waitUntilEnabled(app.buttons["Look Golden"])
         app.buttons["Look Golden"].tap()
@@ -467,6 +488,19 @@ final class ScreensTest: XCTestCase {
         app.buttons["Filter and group"].tap()
         app.buttons["Not edited"].tap()
         XCTAssert(app.staticTexts["No photos"].waitForExistence(timeout: 15))
+
+        // A copy also goes back to the photo as the camera made it.
+        app.buttons["Filter and group"].tap()
+        app.buttons["All photos"].tap()
+        XCTAssert(copy.waitForExistence(timeout: 15))
+        photos.matching(NSPredicate(format: "NOT label CONTAINS ', posted'")).firstMatch.tap()
+        app.buttons["Edit"].tap()
+        waitUntilEnabled(app.buttons["Look Golden"])
+        app.buttons["Reset"].tap()
+        app.buttons["Go back to the original"].tap()
+        XCTAssert(app.buttons["Photo details"].waitForExistence(timeout: 60))
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssert(untouched.waitForExistence(timeout: 15))
     }
 
     func testAppIcon() {
