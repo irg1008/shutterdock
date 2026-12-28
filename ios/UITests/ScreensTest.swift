@@ -31,7 +31,7 @@ final class ScreensTest: XCTestCase {
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let allow = springboard.buttons["Allow Full Access"]
         // A new simulator always asks, but a busy one can take a while to show it.
-        XCTAssert(allow.waitForExistence(timeout: 60))
+        XCTAssert(allow.waitForExistence(timeout: 120))
         allow.tap()
     }
 

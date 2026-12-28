@@ -72,6 +72,9 @@ jobs:
           command -v xcodegen || brew install xcodegen
           xcodegen generate
           device=$(xcrun simctl create mini "iPhone 13 mini")
+          # A new simulator prepares Photos on first use, which can hold up its permission box for minutes.
+          xcrun simctl bootstatus "$device" -b > /dev/null
+          xcrun simctl launch "$device" com.apple.mobileslideshow
           xcodebuild test -quiet -project ShutterDock.xcodeproj -scheme ShutterDock \
             -destination "id=$device" -derivedDataPath build -resultBundlePath result.xcresult \
             -only-testing:ShutterDockUITests/ScreensTest/${{ matrix.test }}
