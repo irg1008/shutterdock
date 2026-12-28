@@ -252,7 +252,7 @@ private struct AlbumPhotos<Header: View>: View {
     /// In the order shown, so that swiping follows the grid.
     private var assets: [PHAsset] { groups.flatMap(\.assets) }
 
-    var body: some View {
+    private var grid: some View {
         ScrollView {
             header
             LazyVGrid(columns: photoColumns, spacing: 2) {
@@ -281,55 +281,42 @@ private struct AlbumPhotos<Header: View>: View {
                 ))
             }
         }
-        .navigationTitle(isSelecting ? "\(selection.count) selected" : title)
-        .toolbarTitleDisplayMode(isSelecting || !isDownloads || camera != nil ? .inline : .automatic)
-        .navigationBarBackButtonHidden(isSelecting)
-        .toolbarVisibility(isSelecting ? .hidden : .automatic, for: .tabBar)
-        .toolbar {
-            if isSelecting {
-                selectionBar
-            } else if !groups.isEmpty || shown != .all {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Menu("Filter and group", systemImage: shown == .all ? "line.3.horizontal.decrease" : "line.3.horizontal.decrease.circle.fill") {
-                        Picker("Show", selection: $shown) {
-                            ForEach(Shown.allCases, id: \.self) { Label($0.rawValue, systemImage: $0.symbol) }
-                        }
-                        Picker("Group by", selection: $grouping) {
-                            ForEach(Grouping.allCases, id: \.self) { Text($0.rawValue) }
-                        }
-                        Menu("Posts and notes", systemImage: "externaldrive") {
-                            Button("Save a backup", systemImage: "square.and.arrow.up") { isBackingUp = true }
-                                .disabled(log.records.isEmpty)
-                            Button("Restore a backup", systemImage: "square.and.arrow.down") { isRestoring = true }
-                        }
-                    }
-                }
-                ToolbarSpacer(.fixed, placement: .topBarTrailing)
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("Select") { withAnimation { isSelecting = true } }
+    }
+
+    private var screen: some View {
+        grid
+            .navigationTitle(isSelecting ? "\(selection.count) selected" : title)
+            .toolbarTitleDisplayMode(isSelecting || !isDownloads || camera != nil ? .inline : .automatic)
+            .navigationBarBackButtonHidden(isSelecting)
+            .toolbarVisibility(isSelecting ? .hidden : .automatic, for: .tabBar)
+            .toolbar {
+                if isSelecting { selectionBar } else if !groups.isEmpty || shown != .all { browsingBar }
+            }
+            .safeAreaBar(edge: .bottom) {
+                if let sent, !isSelecting { LinkOffer(sent: sent) { linking = sent } close: { self.sent = nil } }
+            }
+            .animation(.snappy, value: sent)
+            .navigationDestination(item: $opened) { photo in
+                AssetViewer(assets: assets, start: photo.id).navigationTransition(.zoom(sourceID: photo.id, in: zoom))
+            }
+    }
+
+    // In three parts, since the compiler gives up on one this long.
+    var body: some View {
+        screen
+            .sheet(item: $sharing) { photos in
+                ShareScreen(assets: photos.assets) {
+                    sent = $0
+                    finish()
                 }
             }
-        }
-        .safeAreaBar(edge: .bottom) {
-            if let sent, !isSelecting { LinkOffer(sent: sent) { linking = sent } close: { self.sent = nil } }
-        }
-        .animation(.snappy, value: sent)
-        .navigationDestination(item: $opened) { photo in
-            AssetViewer(assets: assets, start: photo.id).navigationTransition(.zoom(sourceID: photo.id, in: zoom))
-        }
-        .sheet(item: $sharing) { photos in
-            ShareScreen(assets: photos.assets) {
-                sent = $0
-                finish()
-            }
-        }
-        .sheet(isPresented: $isAdding) { AlbumPicker(count: selection.count, current: album.id, picked: add) }
-        .sheet(isPresented: $isPosting, onDismiss: finish) { PostScreen(photos: selected.map(\.localIdentifier)) }
-        .sheet(isPresented: $isWriting, onDismiss: finish) { if let photo = selection.first { NoteScreen(photo: photo) } }
-        .sheet(item: $linking, onDismiss: { sent = nil }) { PostScreen(photos: $0.photos, post: $0.post) }
-        .fileExporter(isPresented: $isBackingUp, document: log.backup, contentType: .json, defaultFilename: "ShutterDock posts and notes") { _ in }
-        .fileImporter(isPresented: $isRestoring, allowedContentTypes: [.json]) { if case .success(let file) = $0 { log.restore(from: file) } }
-        .task(id: contents) { await load() }
+            .sheet(isPresented: $isAdding) { AlbumPicker(count: selection.count, current: album.id, picked: add) }
+            .sheet(isPresented: $isPosting, onDismiss: finish) { PostScreen(photos: selected.map(\.localIdentifier)) }
+            .sheet(isPresented: $isWriting, onDismiss: finish) { if let photo = selection.first { NoteScreen(photo: photo) } }
+            .sheet(item: $linking, onDismiss: { sent = nil }) { PostScreen(photos: $0.photos, post: $0.post) }
+            .fileExporter(isPresented: $isBackingUp, document: log.backup, contentType: .json, defaultFilename: "ShutterDock posts and notes") { _ in }
+            .fileImporter(isPresented: $isRestoring, allowedContentTypes: [.json]) { if case .success(let file) = $0 { log.restore(from: file) } }
+            .task(id: contents) { await load() }
     }
 
     private func load() async {
@@ -407,6 +394,28 @@ private struct AlbumPhotos<Header: View>: View {
     }
 
     private var selected: [PHAsset] { assets.filter { selection.contains($0.localIdentifier) } }
+
+    @ToolbarContentBuilder private var browsingBar: some ToolbarContent {
+        ToolbarItem(placement: .topBarTrailing) {
+            Menu("Filter and group", systemImage: shown == .all ? "line.3.horizontal.decrease" : "line.3.horizontal.decrease.circle.fill") {
+                Picker("Show", selection: $shown) {
+                    ForEach(Shown.allCases, id: \.self) { Label($0.rawValue, systemImage: $0.symbol) }
+                }
+                Picker("Group by", selection: $grouping) {
+                    ForEach(Grouping.allCases, id: \.self) { Text($0.rawValue) }
+                }
+                Menu("Posts and notes", systemImage: "externaldrive") {
+                    Button("Save a backup", systemImage: "square.and.arrow.up") { isBackingUp = true }
+                        .disabled(log.records.isEmpty)
+                    Button("Restore a backup", systemImage: "square.and.arrow.down") { isRestoring = true }
+                }
+            }
+        }
+        ToolbarSpacer(.fixed, placement: .topBarTrailing)
+        ToolbarItem(placement: .topBarTrailing) {
+            Button("Select") { withAnimation { isSelecting = true } }
+        }
+    }
 
     /// In the same places as below an open photo.
     @ToolbarContentBuilder private var selectionBar: some ToolbarContent {
