@@ -62,6 +62,8 @@ public struct Endpoint: Sendable {
     public var patience: Double
     /// The pause between a request and its data. The X30 ignores them when they arrive together.
     var dataGap = Duration.milliseconds(50)
+    /// Seconds to wait for the X30's first answer. Something else, like a router, may have its address.
+    var firstAnswer = 15.0
 
     public init(host: String, port: UInt16, listPort: UInt16 = 0, patience: Double = 30) {
         self.host = host

@@ -157,7 +157,13 @@ actor X30Camera: CameraSession {
         // It answers "busy" for a few seconds, or until someone presses OK on it.
         for attempt in 0..<60 {
             try await channel.send(hello)
-            if Bytes(try await channel.packet(timeout: 60)).u32(0) == 2 { return }
+            let reply: Data
+            do {
+                reply = try await channel.packet(timeout: attempt == 0 ? endpoint.firstAnswer : 60)
+            } catch where attempt == 0 {
+                throw CameraError.unreachable
+            }
+            if Bytes(reply).u32(0) == 2 { return }
             if attempt == 2 { step(.waitingForCamera) }
             try await Task.sleep(for: .seconds(1))
         }

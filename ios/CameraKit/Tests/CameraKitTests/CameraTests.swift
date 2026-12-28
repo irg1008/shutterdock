@@ -1,4 +1,5 @@
 import Foundation
+import Network
 import Testing
 
 @testable import CameraKit
@@ -130,6 +131,20 @@ struct CameraTests {
 
     @Test func unreachableCameraExplainsItself() async throws {
         let camera = X30Camera(Endpoint(host: "127.0.0.1", port: 9, patience: 1))
+        await #expect(throws: CameraError.unreachable) { try await camera.connect { _ in } }
+    }
+
+    @Test func somethingElseAtTheCamerasAddressCountsAsUnreachable() async throws {
+        let listener = try NWListener(using: .tcp, on: .any)
+        listener.newConnectionHandler = { $0.start(queue: .global()) }
+        await withCheckedContinuation { (ready: CheckedContinuation<Void, Never>) in
+            listener.stateUpdateHandler = { if case .ready = $0 { ready.resume() } }
+            listener.start(queue: .global())
+        }
+        defer { listener.cancel() }
+        var endpoint = Endpoint(host: "127.0.0.1", port: try #require(listener.port).rawValue, patience: 1)
+        endpoint.firstAnswer = 1
+        let camera = X30Camera(endpoint)
         await #expect(throws: CameraError.unreachable) { try await camera.connect { _ in } }
     }
 

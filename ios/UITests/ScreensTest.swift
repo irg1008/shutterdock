@@ -105,6 +105,7 @@ final class ScreensTest: XCTestCase {
 
     func testAppIcon() {
         app.launch()
+        XCTAssert(app.buttons["App icon"].waitForExistence(timeout: 20))
         app.buttons["App icon"].tap()
         XCTAssert(app.buttons["Dark icon"].waitForExistence(timeout: 10))
         XCTAssert(app.buttons["Dark icon"].isSelected)
@@ -123,6 +124,7 @@ final class ScreensTest: XCTestCase {
     func testUnreachableCamera() {
         app.launchEnvironment["SIMULATED_CAMERAS"] = nil
         app.launch()
+        XCTAssert(app.buttons["Connect to Fujifilm X30"].waitForExistence(timeout: 20))
         app.buttons["Connect to Fujifilm X30"].tap()
         shot("12-connecting")
         XCTAssert(app.buttons["Try again"].waitForExistence(timeout: 60))

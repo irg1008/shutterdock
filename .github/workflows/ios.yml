@@ -75,6 +75,8 @@ jobs:
           # A new simulator prepares Photos on first use, which can hold up its permission box for minutes.
           xcrun simctl bootstatus "$device" -b > /dev/null
           xcrun simctl launch "$device" com.apple.mobileslideshow
+          sleep 10
+          xcrun simctl terminate "$device" com.apple.mobileslideshow
           xcodebuild test -quiet -project ShutterDock.xcodeproj -scheme ShutterDock \
             -destination "id=$device" -derivedDataPath build -resultBundlePath result.xcresult \
             -only-testing:ShutterDockUITests/ScreensTest/${{ matrix.test }}
