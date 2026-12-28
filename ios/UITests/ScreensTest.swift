@@ -91,6 +91,10 @@ final class ScreensTest: XCTestCase {
             let connect = app.buttons["Connect to \(camera)"]
             XCTAssert(connect.waitForExistence(timeout: 20))
             connect.tap()
+            if camera == "Panasonic GX8" {
+                XCTAssert(app.staticTexts["Check your camera"].waitForExistence(timeout: 20))
+                shot("15-check-camera")
+            }
             XCTAssert(photo(first).waitForExistence(timeout: 30))
             app.buttons["Select"].tap()
             photo(first).tap()

@@ -49,9 +49,25 @@ struct CameraTests {
             #expect(progress.value == 1)
             // The pictures are 1800 pixels wide, so they look like the camera's reduced copies.
             #expect(result.isReduced)
-            // Viewing gives the same bytes, and a later download reuses them.
+            // Viewing uses a smaller copy, which must never be saved in place of the original.
+            let original = try Data(contentsOf: result.url)
             let viewed = try await camera.preview(of: shots[1])
-            #expect(try Data(contentsOf: result.url) == viewed)
+            #expect(viewed.jpegLongestSide == 1200)
+            #expect(original.jpegLongestSide == 1800)
+            let again = try await camera.download(file, to: target) { _ in }
+            #expect(try Data(contentsOf: again.url) == original)
+        }
+    }
+
+    @Test(arguments: [CameraID.x30, .d5300]) func sidewaysPhotosAreMarked(_ id: CameraID) async throws {
+        try await withCamera(id) { camera in
+            // The fifth X30 photo, and on the D5300 one with a JPEG and one with only a RAW.
+            let shots = try await allShots(camera)
+            for index in id == .x30 ? [4] : [10, 11] {
+                #expect(try await camera.thumbnail(of: shots[index]).exifOrientation == 8)
+                #expect(try await camera.preview(of: shots[index]).exifOrientation == 8)
+            }
+            #expect(try await camera.thumbnail(of: shots[0]).exifOrientation ?? 1 == 1)
         }
     }
 

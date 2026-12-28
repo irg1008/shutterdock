@@ -24,7 +24,7 @@ The living checklist is a Claude Doc: https://claude.ai/artifact/2FK2GXGEqqzsEDk
 - **X30 laptop test: works on the real camera.** It listed photos with dates, newest first, and downloaded a thumbnail and a complete full-size JPEG. It offered no RAW, so plan for JPEG only on this camera unless a photo known to be RAW + JPEG shows otherwise.
 - **X30 with the iPhone: joining the wifi works.** Fujifilm says the X30 can freeze when its app connects from newer iPhones, but the owner's iPhone joined and the camera kept working.
 - **D5300 laptop test: works on the real camera.** It listed the card with dates and downloaded a thumbnail, a preview, and a complete full-size JPEG and RAW.
-- **iPhone app: ShutterDock.** It has the camera list, photo grid, viewer, downloads and a Library with albums, for all three cameras. GitHub builds it and tests it against simulated cameras. **It has not been tried on a real camera or iPhone.** An earlier empty version was installed with iloader and opened (2026-12-28).
+- **iPhone app: ShutterDock.** It has the camera list, photo grid, viewer, downloads and a Library with albums, for all three cameras. GitHub builds it and tests it against simulated cameras. The owner installed it with iloader and connected it to a real camera on 2026-12-28. Thumbnails of photos taken on their side were shown sideways, now fixed but not checked again on the camera.
 - **Name:** ShutterDock, for now. No app had that exact name on the App Store or Google Play on 2026-12-28. That is not a trademark check.
 - **App icons:** the owner chose three glass versions of the aperture, and the app lets them switch. `design/` renders them in Blender 5.3.
 - **App design:** the owner wants Apple's Liquid Glass look and a very usable, professional interface.
@@ -48,6 +48,8 @@ The fallback is iloader, a PC tool that installs an IPA over a cable, repeated e
 Try ShutterDock with the real cameras, the X30 first, and fix what differs from the simulated ones. Not known until then:
 
 - Whether Apple Photos accepts the NEF and RW2 files, alone and paired with their JPEG.
+- Whether the X30 has setting `0xD226`, which libfuji says makes it send 400 to 800 KB copies for viewing. The app asks for it and otherwise loads the original, about 3 seconds each.
+- Whether the GX8's thumbnails say how the camera was held.
 - How fast the grid loads. Each X30 and D5300 photo needs its own request.
 - Everything on the GX8, since the simulated one is the least detailed.
 

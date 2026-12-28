@@ -12,6 +12,7 @@ struct GalleryScreen: View {
         Group {
             switch model.phase {
             case .connecting(let text): connecting(text)
+            case .checkCamera: checkCamera
             case .failed(let text): failed(text)
             case .ready: photos
             }
@@ -23,6 +24,7 @@ struct GalleryScreen: View {
         .navigationDestination(item: $opened) { shot in
             ViewerScreen(model: model, start: shot).navigationTransition(.zoom(sourceID: shot.id, in: zoom))
         }
+        .sensoryFeedback(.warning, trigger: model.phase) { _, new in new == .checkCamera }
         .task { await model.connect() }
     }
 
@@ -57,6 +59,18 @@ struct GalleryScreen: View {
         }
         .padding(40)
         .frame(maxHeight: .infinity)
+    }
+
+    private var checkCamera: some View {
+        ContentUnavailableView {
+            Label { Text("Check your camera") } icon: {
+                Image(systemName: "camera.fill").foregroundStyle(.tint).symbolEffect(.pulse)
+            }
+        } description: {
+            Text("If the \(model.camera.name) asks to allow this connection, accept it on the camera.")
+        } actions: {
+            ProgressView()
+        }
     }
 
     private func failed(_ text: String) -> some View {

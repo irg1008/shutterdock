@@ -6,6 +6,7 @@ import SwiftUI
 final class GalleryModel {
     enum Phase: Equatable {
         case connecting(String)
+        case checkCamera
         case failed(String)
         case ready
     }
@@ -56,10 +57,12 @@ final class GalleryModel {
     private var session: (any CameraSession)?
     private var downloadTask: Task<Void, Never>?
     private let thumbnails = NSCache<NSString, UIImage>()
+    private let previews = NSCache<NSString, NSData>()
     private var downloadedKey: String { "downloaded-\(camera.rawValue)" }
 
     init(camera: CameraID) {
         self.camera = camera
+        previews.countLimit = 12
         downloaded = Set(UserDefaults.standard.stringArray(forKey: "downloaded-\(camera.rawValue)") ?? [])
     }
 
@@ -102,13 +105,15 @@ final class GalleryModel {
     }
 
     private func show(_ step: ConnectionStep) {
-        guard case .connecting = phase else { return }
-        let text = switch step {
-        case .reaching: "Reaching the camera…"
-        case .waitingForCamera: "Waiting for the camera. If it asks to allow a connection, accept on the camera."
-        case .preparing: "Reading the photos…"
+        switch phase {
+        case .connecting, .checkCamera: break
+        case .failed, .ready: return
         }
-        phase = .connecting(text)
+        switch step {
+        case .reaching: phase = .connecting("Reaching the camera…")
+        case .waitingForCamera: phase = .checkCamera
+        case .preparing: phase = .connecting("Reading the photos…")
+        }
     }
 
     private func check(_ error: any Error) {
@@ -175,13 +180,31 @@ final class GalleryModel {
     }
 
     func preview(_ shot: Shot) async -> UIImage? {
-        guard let session else { return nil }
         do {
-            return await decode(try await session.preview(of: shot))
+            guard let data = try await previewData(shot) else { return nil }
+            return await decode(data)
         } catch {
             check(error)
             return nil
         }
+    }
+
+    /// Loads the photos around this one in advance, the next one first.
+    func prepareNeighbours(of shot: Shot) async {
+        let all = days.flatMap(\.shots)
+        guard let index = all.firstIndex(where: { $0.id == shot.id }) else { return }
+        for neighbour in [index + 1, index - 1] where all.indices.contains(neighbour) {
+            // Downloads come first, since the camera sends one thing at a time.
+            guard transfer == nil, !Task.isCancelled else { return }
+            _ = try? await previewData(all[neighbour])
+        }
+    }
+
+    private func previewData(_ shot: Shot) async throws -> Data? {
+        if let known = previews.object(forKey: shot.id as NSString) { return known as Data }
+        guard let data = try await session?.preview(of: shot) else { return nil }
+        previews.setObject(data as NSData, forKey: shot.id as NSString)
+        return data
     }
 
     private func decode(_ data: Data) async -> UIImage? { await UIImage(data: data)?.byPreparingForDisplay() }

@@ -6,6 +6,8 @@ actor X30Camera: CameraSession {
     private enum Property {
         static let events: UInt16 = 0xD212
         static let photoCount: UInt16 = 0xD222
+        /// 1 makes the camera send a copy of 400 to 800 KB, as Fujifilm's own app uses for viewing.
+        static let smallCopies: UInt16 = 0xD226
         static let realSizes: UInt16 = 0xD227
         static let photoCountRemote: UInt16 = 0xD401
         static let cameraState: UInt16 = 0xDF00
@@ -34,6 +36,10 @@ actor X30Camera: CameraSession {
     private var builder = ShotBuilder()
     /// Read but not handed out yet, so that a cancelled request loses nothing.
     private var ready: [Shot] = []
+    /// The camera's own value for smallCopies. Nil inside when it doesn't have the setting.
+    private var usualCopies: UInt16??
+    private var sendsSmallCopies = false
+    private var smallCopiesFail = false
     /// Full photos already fetched for viewing, so downloading them needs no second transfer.
     private var viewed: [(file: CameraFile, data: Data)] = []
 
@@ -71,7 +77,7 @@ actor X30Camera: CameraSession {
         await turn.enter()
         defer { turn.leave() }
         try Task.checkCancellation()
-        return try await request(PTP.getThumbnail, [handle])
+        return try await request(PTP.getThumbnail, [handle]).oriented(shot.orientation)
     }
 
     func preview(of shot: Shot) async throws -> Data {
@@ -80,25 +86,58 @@ actor X30Camera: CameraSession {
         let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
-        let data = try Data(contentsOf: try await download(file, to: folder, progress: { _ in }).url)
+        if try await hasSmallCopies() {
+            do {
+                let result = try await transfer(file, small: true, to: folder, progress: { _ in })
+                return try Data(contentsOf: result.url).oriented(shot.orientation)
+            } catch CameraError.refused, CameraError.incomplete {
+                // Not seen on the real camera yet. The original always works.
+                smallCopiesFail = true
+            }
+        }
+        let result = try await transfer(file, small: false, to: folder, progress: { _ in })
+        let data = try Data(contentsOf: result.url)
         viewed = viewed.suffix(4) + [(file, data)]
-        return data
+        return data.oriented(shot.orientation)
     }
 
     func download(
         _ file: CameraFile, to folder: URL, progress: @escaping ProgressHandler
     ) async throws -> DownloadedFile {
-        guard case .handle(let handle) = file.location else { throw CameraError.refused("file") }
         if let known = viewed.first(where: { $0.file == file }) {
             let url = file.destination(in: folder)
             try known.data.write(to: url)
             progress(1)
             return DownloadedFile(url: url, isReduced: known.data.jpegLongestSide.map { $0 < 3000 } ?? false)
         }
+        return try await transfer(file, small: false, to: folder, progress: progress)
+    }
+
+    private func hasSmallCopies() async throws -> Bool {
+        await turn.enter()
+        defer { turn.leave() }
+        if smallCopiesFail { return false }
+        if usualCopies == nil {
+            usualCopies = .some(try await get(Property.smallCopies).map { UInt16(truncatingIfNeeded: $0) })
+        }
+        return usualCopies.flatMap(\.self) != nil
+    }
+
+    private func transfer(
+        _ file: CameraFile, small: Bool, to folder: URL, progress: @escaping ProgressHandler
+    ) async throws -> DownloadedFile {
+        guard case .handle(let handle) = file.location else { throw CameraError.refused("file") }
         await turn.enter()
         defer { turn.leave() }
         try Task.checkCancellation()
         try await update()
+        if small {
+            sendsSmallCopies = true
+            try await set(Property.smallCopies, UInt16(1))
+        } else {
+            // Never save a small copy as if it were the original.
+            try await sendOriginals()
+        }
         try await set(Property.realSizes, UInt16(1))
         let result: Result<DownloadedFile, any Error>
         do {
@@ -114,7 +153,14 @@ actor X30Camera: CameraSession {
         // Also after a cancelled or failed download, or the camera keeps the changed setting.
         try? await update()
         try? await set(Property.realSizes, UInt16(0))
+        try? await sendOriginals()
         return try result.get()
+    }
+
+    private func sendOriginals() async throws {
+        guard sendsSmallCopies, let usual = usualCopies.flatMap(\.self) else { return }
+        try await set(Property.smallCopies, usual)
+        sendsSmallCopies = false
     }
 
     func disconnect() async {
@@ -132,6 +178,8 @@ actor X30Camera: CameraSession {
         nextHandle = 1
         builder = ShotBuilder()
         ready = []
+        usualCopies = nil
+        sendsSmallCopies = false
         channel = try await TCPChannel.open(endpoint)
         do {
             try await introduce(step: step)
@@ -164,7 +212,7 @@ actor X30Camera: CameraSession {
                 throw CameraError.unreachable
             }
             if Bytes(reply).u32(0) == 2 { return }
-            if attempt == 2 { step(.waitingForCamera) }
+            if attempt == 1 { step(.waitingForCamera) }
             try await Task.sleep(for: .seconds(1))
         }
         throw CameraError.notAllowed
@@ -260,7 +308,8 @@ actor X30Camera: CameraSession {
     private func get(_ property: UInt16) async throws -> UInt32? {
         do {
             let data = try await request(Self.getProperty, [UInt32(property)])
-            return data.count >= 4 ? Bytes(data).u32(0) : nil
+            let bytes = Bytes(data)
+            return bytes.count >= 4 ? bytes.u32(0) : bytes.count >= 2 ? UInt32(bytes.u16(0)) : nil
         } catch CameraError.refused {
             return nil
         }

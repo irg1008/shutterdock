@@ -22,6 +22,7 @@ struct ObjectInfo: Sendable {
     let height: Int
     let name: String
     let date: String
+    let orientation: Int
 
     init?(handle: UInt32, _ data: Data) {
         let bytes = Bytes(data)
@@ -33,7 +34,11 @@ struct ObjectInfo: Sendable {
         height = Int(bytes.u32(30))
         let (name, next) = bytes.text(52)
         self.name = name
-        date = bytes.text(next).0
+        let (date, afterDate) = bytes.text(next)
+        self.date = date
+        // The X30 writes "Orientation:8" in the last text, after an empty one.
+        let keywords = bytes.text(bytes.text(afterDate).1).0
+        orientation = keywords.firstMatch(of: /Orientation:([1-8])/).flatMap { Int($0.1) } ?? 1
     }
 
     var kind: CameraFile.Kind? {
@@ -74,12 +79,15 @@ struct ShotBuilder {
             pending = shot
             return nil
         }
+        let isSideways = info.orientation > 4
+        let (width, height) = isSideways ? (info.height, info.width) : (info.width, info.height)
         defer {
             pending = Shot(
                 id: id, name: stem, date: info.parsedDate,
-                width: info.width > 0 ? info.width : nil, height: info.height > 0 ? info.height : nil,
+                width: width > 0 ? width : nil, height: height > 0 ? height : nil,
                 jpeg: kind == .jpeg ? file : nil, raw: kind == .raw ? file : nil,
-                thumbnail: .handle(info.handle), preview: hasPreview ? .handle(info.handle) : nil
+                thumbnail: .handle(info.handle), preview: hasPreview ? .handle(info.handle) : nil,
+                orientation: info.orientation
             )
         }
         return pending

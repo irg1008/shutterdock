@@ -68,6 +68,7 @@ private struct ShotPage: View {
             .task {
                 preview = await model.preview(shot)
                 isLoading = false
+                await model.prepareNeighbours(of: shot)
             }
     }
 }

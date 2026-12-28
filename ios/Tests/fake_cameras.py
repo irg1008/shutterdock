@@ -9,6 +9,7 @@ import math
 import os
 import random
 import re
+import struct
 import sys
 import threading
 from http.server import ThreadingHTTPServer
@@ -32,7 +33,12 @@ PALETTES = [
 ]
 
 
-def picture(seed, size=(1800, 1200)):
+def orientation(seed):
+    """Some photos are taken with the camera on its side."""
+    return 8 if seed % 5 == 4 else 1
+
+
+def picture(seed, size=(1800, 1200), tagged=True):
     """A made-up landscape: a sky, a sun and some hills."""
     rand = random.Random(seed)
     sky, middle, front = PALETTES[seed % len(PALETTES)]
@@ -52,14 +58,26 @@ def picture(seed, size=(1800, 1200)):
         top = 300 + layer * 60
         ridge = [(x, top + sum(a * math.sin(f * x + p) for f, p, a in waves)) for x in range(0, width + 1, 4)]
         draw.polygon([*ridge, (width, height), (0, height)], colour)
+    if orientation(seed) == 8:
+        # Stored on its side, like a real camera does.
+        image = image.crop((250, 0, 650, 600)).rotate(-90, expand=True)
+    exif = Image.Exif()
+    if tagged:
+        exif[0x112] = orientation(seed)
     out = io.BytesIO()
-    image.resize(size).save(out, "JPEG", quality=88)
+    image.resize(size).save(out, "JPEG", quality=88, exif=exif)
     return out.getvalue()
 
 
 FULL = [picture(seed) for seed in range(24)]
-SMALL = [picture(seed, (320, 214)) for seed in range(24)]
-RAW = b"MM\x00*" + b"r" * 1_400_000
+MEDIUM = [picture(seed, (1200, 800), tagged=False) for seed in range(24)]
+SMALL = [picture(seed, (320, 214), tagged=False) for seed in range(24)]
+RAW = [
+    b"MM\0*" + struct.pack(">IHHHIHHI", 8, 1, 0x112, 3, 1, orientation(seed), 0, 0) + b"r" * 1_400_000
+    for seed in range(24)
+]
+# Not checked on the real GX8: whether its thumbnails say how it was held.
+TAGGED = [picture(seed, (320, 214)) for seed in range(24)]
 LUMIX_RAW = b"IIU\x00" + b"r" * 1_400_000
 
 
@@ -71,12 +89,18 @@ def taken(index):
 class X30(test_x30_test.FakeCamera):
     def __init__(self):
         files = [(f"DSCF{2350 - i}.JPG", 0x3801, FULL[i], taken(i)) for i in range(24)]
+        self.originals = files
+        self.copies = [(name, kind, MEDIUM[i], date) for i, (name, kind, _, date) in enumerate(files)]
         # A slow computer can read two packets as one, although the app sent them apart.
         strict = "SLOW_COMPUTER" not in os.environ
         super().__init__(files=files, ports=(55740, 55741, 55742), strict=strict)
+        self.properties[0xD226] = 0
 
     def answer(self, code, params, sent):
+        self.files = self.copies if self.properties[0xD226] == 1 else self.originals
         result, data = super().answer(code, params, sent)
+        if code == 0x1008 and data:
+            data += test_x30_test.text(f"Orientation:{orientation(params[0] - 1)}")
         return result, SMALL[params[0] - 1] if code == 0x100A and self.ready else data
 
 
@@ -89,7 +113,7 @@ class D5300(test_d5300_test.FakeCamera):
             # Every third photo is RAW only, as on the owner's card.
             if i % 3 != 2:
                 items[0x291A0000 + number] = (0x3801, f"DSC_{number:04}.JPG", FULL[seed], taken(i))
-            items[0x091A0000 + number] = (0x3000, f"DSC_{number:04}.NEF", RAW, taken(i))
+            items[0x091A0000 + number] = (0x3000, f"DSC_{number:04}.NEF", RAW[seed], taken(i))
         super().__init__(items=items, port=15740)
         threading.Thread(target=self.keep_serving, daemon=True).start()
 
@@ -115,7 +139,7 @@ class GX8(test_gx8_test.FakeCamera):
     def do_GET(self):
         if match := re.fullmatch(r"/D([TLO])(\d{4})\.JPG", self.path):
             seed = int(match[2]) % 24
-            return self.reply(SMALL[seed] if match[1] == "T" else FULL[seed])
+            return self.reply(TAGGED[seed] if match[1] == "T" else FULL[seed])
         if self.path.endswith((".RW2", ".RAW")):
             return self.reply(LUMIX_RAW)
         super().do_GET()
@@ -145,7 +169,9 @@ def main():
     X30()
     D5300()
     server = ThreadingHTTPServer(("127.0.0.1", 8054), GX8)
-    server.commands, server.pending, server.function = [], 1, "remote"
+    server.commands, server.function = [], "remote"
+    # Long enough for a screenshot of the app asking to accept on the camera.
+    server.pending = 6 if "SLOW_COMPUTER" in os.environ else 1
     server.has_raw = server.list_raw = server.raw_only = True
     server.truncate = False
     print("ready", flush=True)

@@ -33,6 +33,7 @@ actor NikonCamera: CameraSession {
     private var builder = ShotBuilder()
     /// Read but not handed out yet, so that a cancelled request loses nothing.
     private var ready: [Shot] = []
+    private var orientations: [UInt32: Int] = [:]
 
     init(_ endpoint: Endpoint) { self.endpoint = endpoint }
 
@@ -44,6 +45,7 @@ actor NikonCamera: CameraSession {
         handles = []
         builder = ShotBuilder()
         ready = []
+        orientations = [:]
         do {
             try await introduce()
             step(.preparing)
@@ -109,7 +111,19 @@ actor NikonCamera: CameraSession {
         await turn.enter()
         defer { turn.leave() }
         try Task.checkCancellation()
-        return try await request(code, [handle])
+        let data = try await request(code, [handle])
+        return data.oriented(try await orientation(of: handle))
+    }
+
+    /// Only the photo itself says how the camera was held, right at its start.
+    private func orientation(of handle: UInt32) async throws -> Int {
+        if let known = orientations[handle] { return known }
+        var found = 1
+        do {
+            found = try await request(PTP.getPartialObject, [handle, 0, 4096]).exifOrientation ?? 1
+        } catch CameraError.refused {}
+        orientations[handle] = found
+        return found
     }
 
     // MARK: - Starting and ending

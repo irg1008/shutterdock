@@ -119,6 +119,8 @@ public struct Shot: Identifiable, Hashable, Sendable {
     public internal(set) var raw: CameraFile?
     let thumbnail: CameraFile.Location
     let preview: CameraFile.Location?
+    /// How the camera was held, as in EXIF. Thumbnails don't say it themselves.
+    var orientation = 1
 
     /// The files to download, or the only one there is when the preferred kind is missing.
     public func files(for format: DownloadFormat) -> [CameraFile] {

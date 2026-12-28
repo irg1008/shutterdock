@@ -105,6 +105,37 @@ extension Data {
             || starts(with: [0x49, 0x49, 0x2A, 0]) || starts(with: [0x49, 0x49, 0x55, 0])
     }
 
+    /// How the camera was held, from the start of a JPEG or RAW file. 1 is upright, 6 and 8 are on its side.
+    var exifOrientation: Int? {
+        var tiff = self
+        if isJPEG {
+            guard let exif = prefix(65536).range(of: Data("Exif\0\0".utf8)) else { return nil }
+            tiff = self[exif.upperBound...]
+        }
+        let bytes = [UInt8](tiff.prefix(65536))
+        let isLittle = bytes.starts(with: [0x49, 0x49])
+        guard isLittle || bytes.starts(with: [0x4D, 0x4D]) else { return nil }
+        func number(_ offset: Int, _ size: Int) -> Int {
+            guard offset + size <= bytes.count else { return 0 }
+            let part = bytes[offset..<offset + size]
+            return (isLittle ? Array(part.reversed()) : Array(part)).reduce(0) { $0 << 8 | Int($1) }
+        }
+        let start = number(4, 4)
+        for entry in 0..<number(start, 2) where number(start + 2 + 12 * entry, 2) == 0x112 {
+            let value = number(start + 10 + 12 * entry, 2)
+            return (1...8).contains(value) ? value : nil
+        }
+        return nil
+    }
+
+    /// The same JPEG, marked with how the camera was held unless it already says so.
+    func oriented(_ orientation: Int) -> Data {
+        guard (2...8).contains(orientation), isJPEG, exifOrientation == nil else { return self }
+        let exif: [UInt8] = [0xFF, 0xE1, 0, 34] + Array("Exif\0\0MM\0*".utf8)
+            + [0, 0, 0, 8, 0, 1, 1, 0x12, 0, 3, 0, 0, 0, 1, 0, UInt8(orientation), 0, 0, 0, 0, 0, 0]
+        return prefix(2) + Data(exif) + dropFirst(2)
+    }
+
     /// The longest side in a JPEG's own header, or nil.
     var jpegLongestSide: Int? {
         let bytes = [UInt8](self)
