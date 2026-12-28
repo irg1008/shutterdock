@@ -202,6 +202,13 @@ private struct AlbumPhotos<Header: View>: View {
         let version: Int
         let grouping: Grouping
         let hidesShared: Bool
+        let shared: Int
+    }
+
+    /// An open photo stays in the list until it's closed, even when it was just shared.
+    private var contents: Contents {
+        let shared = hidesShared && opened == nil ? log.entries.count : 0
+        return Contents(version: library.version, grouping: grouping, hidesShared: hidesShared, shared: shared)
     }
 
     /// In the order shown, so that swiping follows the grid.
@@ -260,7 +267,7 @@ private struct AlbumPhotos<Header: View>: View {
             AssetViewer(assets: assets, start: photo.id).navigationTransition(.zoom(sourceID: photo.id, in: zoom))
         }
         .sheet(item: $sharing) { ShareScreen(assets: $0.assets) }
-        .task(id: Contents(version: library.version, grouping: grouping, hidesShared: hidesShared)) { await load() }
+        .task(id: contents) { await load() }
     }
 
     private func load() async {
@@ -380,7 +387,8 @@ struct AssetTile: View {
                 }
             }
             .contentShape(.rect)
-            .task(id: asset.localIdentifier) {
+            // An edit changes the date, which gets the new picture.
+            .task(id: [asset.localIdentifier, asset.modificationDate?.description]) {
                 for await next in PhotoLibrary.images(for: asset, size: CGSize(width: 400, height: 400), fill: true) {
                     image = next
                 }

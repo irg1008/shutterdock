@@ -16,6 +16,8 @@ nonisolated struct PhotoSource: @unchecked Sendable {
     let isChanged: Bool
 
     static func open(_ asset: PHAsset) async -> PhotoSource? {
+        // The list can still hold the photo as it was before its last edit.
+        let asset = PHAsset.fetchAssets(withLocalIdentifiers: [asset.localIdentifier], options: nil).firstObject ?? asset
         let options = PHContentEditingInputRequestOptions()
         options.isNetworkAccessAllowed = true
         options.canHandleAdjustmentData = { $0.formatIdentifier == format && $0.formatVersion == version }

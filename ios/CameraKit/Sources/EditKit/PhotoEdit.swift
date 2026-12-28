@@ -79,6 +79,11 @@ public struct Crop: Codable, Equatable, Sendable {
         let fit = min(1, whole.width / (width * cosine + height * sine), whole.height / (width * sine + height * cosine))
         width *= fit / max(1, zoom)
         height *= fit / max(1, zoom)
+        if angle != 0 {
+            // Turning softens the photo's edge, which would show as a dark pixel in a corner.
+            width = max(1, width - 3)
+            height = max(1, height - 3)
+        }
         let (across, along) = (width * cosine + height * sine, width * sine + height * cosine)
         let center = CGPoint(
             x: whole.midX + min(1, max(-1, x)) * (whole.width - across) / 2,

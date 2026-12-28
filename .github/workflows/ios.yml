@@ -63,6 +63,8 @@ jobs:
         run: cat /tmp/fakes.log
 
   screens:
+    # The install file comes first, and a build error stops the slow tests early.
+    needs: build
     runs-on: macos-26
     env:
       SLOW_COMPUTER: 1
