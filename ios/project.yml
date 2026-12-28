@@ -20,6 +20,8 @@ targets:
         product: CameraKit
       - package: CameraKit
         product: EditKit
+      - package: CameraKit
+        product: PostKit
     settings:
       base:
         # Never change this: iOS would treat a new value as a different app and lose its data.

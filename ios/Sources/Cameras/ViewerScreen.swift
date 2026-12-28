@@ -120,12 +120,15 @@ private struct ShotPage: View {
 
 /// Everything known about a photo or video, on a camera or in the Library.
 struct DetailsSheet: View {
+    /// Its id in Photos. Photos still on a camera have no posts or notes.
+    var photo: String?
     let file: [(name: String, value: String)]
     let details: ShotDetails?
 
     var body: some View {
         NavigationStack {
             List {
+                if let photo { RecordSections(photo: photo) }
                 Section { ForEach(file, id: \.name) { LabeledContent($0.name, value: $0.value) } }
                 ForEach(details?.sections ?? []) { section in
                     Section(section.title) {

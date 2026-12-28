@@ -7,7 +7,7 @@ let appName = "ShutterDock"
 @main
 struct ShutterDockApp: App {
     @State private var library = LibraryModel()
-    @State private var shared = SharedLog()
+    @State private var log = PhotoLog()
     @State private var looks = LookStore()
     @State private var edits = EditLog()
 
@@ -18,7 +18,7 @@ struct ShutterDockApp: App {
                 Tab("Library", systemImage: "photo.on.rectangle.angled") { LibraryScreen() }
             }
             .environment(library)
-            .environment(shared)
+            .environment(log)
             .environment(looks)
             .environment(edits)
             .tint(.orange)

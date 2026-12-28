@@ -1,12 +1,15 @@
 import AVKit
 import CameraKit
 import Photos
+import PostKit
 import SwiftUI
 
 struct LibraryScreen: View {
     @Environment(LibraryModel.self) private var library
     @State private var isNaming = false
     @State private var newName = ""
+    @State private var isSelecting = false
+    @Environment(PhotoLog.self) private var log
 
     var body: some View {
         @Bindable var library = library
@@ -14,18 +17,18 @@ struct LibraryScreen: View {
             Group {
                 if library.access == .authorized {
                     if let downloads = library.downloads {
-                        AlbumPhotos(album: downloads, isDownloads: true) { albumRow }
+                        AlbumPhotos(title: "Library", album: downloads, isDownloads: true, isSelecting: $isSelecting) { albumRow }
                     } else {
                         ContentUnavailableView(
                             "No photos yet", systemImage: "photo.on.rectangle.angled",
                             description: Text("Photos you download from a camera appear here and in Apple Photos.")
                         )
+                        .navigationTitle("Library")
                     }
                 } else if library.access != .notDetermined {
-                    noAccess
+                    noAccess.navigationTitle("Library")
                 }
             }
-            .navigationTitle("Library")
             .navigationDestination(for: AlbumInfo.self) { AlbumScreen(id: $0.id, title: $0.title) }
         }
         .task { await library.start() }
@@ -38,6 +41,11 @@ struct LibraryScreen: View {
             Button("OK") {}
         } message: {
             Text(library.problem ?? "")
+        }
+        .alert("Posts and notes", isPresented: Binding { log.problem != nil } set: { _ in log.problem = nil }) {
+            Button("OK") {}
+        } message: {
+            Text(log.problem ?? "")
         }
     }
 
@@ -118,21 +126,26 @@ private struct AlbumScreen: View {
     let title: String
     @State private var isRenaming = false
     @State private var isDeleting = false
+    @State private var isSelecting = false
     @State private var newName = ""
 
     private var album: AlbumInfo? { library.albums.first { $0.id == id } }
 
     var body: some View {
-        AlbumPhotos(album: album ?? AlbumInfo(id: id, title: title, count: 0), isDownloads: false) { EmptyView() }
-            .navigationTitle(album?.title ?? title)
+        AlbumPhotos(
+            title: album?.title ?? title, album: album ?? AlbumInfo(id: id, title: title, count: 0), isDownloads: false,
+            isSelecting: $isSelecting
+        ) { EmptyView() }
             .navigationBarTitleDisplayMode(.inline)
             // Under the title, since a third button would cut the name off.
             .toolbarTitleMenu {
-                Button("Rename", systemImage: "pencil") {
-                    newName = album?.title ?? title
-                    isRenaming = true
+                if !isSelecting {
+                    Button("Rename", systemImage: "pencil") {
+                        newName = album?.title ?? title
+                        isRenaming = true
+                    }
+                    Button("Delete album", systemImage: "trash", role: .destructive) { isDeleting = true }
                 }
-                Button("Delete album", systemImage: "trash", role: .destructive) { isDeleting = true }
             }
             .alert("Rename album", isPresented: $isRenaming) {
                 TextField("Name", text: $newName)
@@ -157,11 +170,11 @@ private struct AlbumScreen: View {
 struct CameraPhotos: View {
     @Environment(LibraryModel.self) private var library
     let camera: OwnedCamera
+    @State private var isSelecting = false
 
     var body: some View {
         if let downloads = library.downloads {
-            AlbumPhotos(album: downloads, isDownloads: true, camera: camera.name) { EmptyView() }
-                .navigationTitle(camera.name)
+            AlbumPhotos(title: camera.name, album: downloads, isDownloads: true, camera: camera.name, isSelecting: $isSelecting) { EmptyView() }
                 .navigationBarTitleDisplayMode(.inline)
         }
     }
@@ -172,14 +185,19 @@ private enum Grouping: String, CaseIterable {
 }
 
 private enum Shown: String, CaseIterable {
-    case all = "All photos", edited = "Edited", unedited = "Not edited", unshared = "Not shared yet"
+    case all = "All photos", edited = "Edited", unedited = "Not edited"
+    case posted = "Posted", unposted = "Not posted", noted = "With a note"
+
+    var readsLog: Bool { self == .posted || self == .unposted || self == .noted }
 
     var symbol: String {
         switch self {
         case .all: "photo.on.rectangle"
         case .edited: "slider.horizontal.3"
         case .unedited: "camera"
-        case .unshared: "square.and.arrow.up"
+        case .posted: "paperplane.fill"
+        case .unposted: "paperplane"
+        case .noted: "text.quote"
         }
     }
 }
@@ -187,19 +205,27 @@ private enum Shown: String, CaseIterable {
 /// A grid of photos from Apple Photos, with selecting and sorting into albums.
 private struct AlbumPhotos<Header: View>: View {
     @Environment(LibraryModel.self) private var library
+    let title: String
     let album: AlbumInfo
     let isDownloads: Bool
     /// Shows only the photos it took. Nil shows all.
     var camera: String?
+    @Binding var isSelecting: Bool
     @ViewBuilder let header: Header
     @AppStorage("grouping") private var grouping = Grouping.day
     @State private var groups: [PhotoGroup] = []
-    @State private var isSelecting = false
     @State private var selection: Set<String> = []
     @State private var opened: OpenedPhoto?
     @State private var sharing: SharedPhotos?
     @State private var shown = Shown.all
-    @Environment(SharedLog.self) private var log
+    @State private var isAdding = false
+    @State private var isPosting = false
+    @State private var isWriting = false
+    @State private var sent: LinkOffer.Sent?
+    @State private var linking: LinkOffer.Sent?
+    @State private var isBackingUp = false
+    @State private var isRestoring = false
+    @Environment(PhotoLog.self) private var log
     @Environment(EditLog.self) private var edits
     @Namespace private var zoom
 
@@ -215,13 +241,12 @@ private struct AlbumPhotos<Header: View>: View {
         let version: Int
         let grouping: Grouping
         let shown: Shown
-        let shared: Int
+        let log: Int
     }
 
-    /// An open photo stays in the list until it's closed, even when it was just shared.
+    /// An open photo stays in the list until it's closed, even when it was just posted.
     private var contents: Contents {
-        let shared = shown == .unshared && opened == nil ? log.entries.count : 0
-        return Contents(version: library.version, grouping: grouping, shown: shown, shared: shared)
+        Contents(version: library.version, grouping: grouping, shown: shown, log: shown.readsLog && opened == nil ? log.version : 0)
     }
 
     /// In the order shown, so that swiping follows the grid.
@@ -256,8 +281,14 @@ private struct AlbumPhotos<Header: View>: View {
                 ))
             }
         }
+        .navigationTitle(isSelecting ? "\(selection.count) selected" : title)
+        .toolbarTitleDisplayMode(isSelecting || !isDownloads || camera != nil ? .inline : .automatic)
+        .navigationBarBackButtonHidden(isSelecting)
+        .toolbarVisibility(isSelecting ? .hidden : .automatic, for: .tabBar)
         .toolbar {
-            if !groups.isEmpty || shown != .all {
+            if isSelecting {
+                selectionBar
+            } else if !groups.isEmpty || shown != .all {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu("Filter and group", systemImage: shown == .all ? "line.3.horizontal.decrease" : "line.3.horizontal.decrease.circle.fill") {
                         Picker("Show", selection: $shown) {
@@ -266,22 +297,38 @@ private struct AlbumPhotos<Header: View>: View {
                         Picker("Group by", selection: $grouping) {
                             ForEach(Grouping.allCases, id: \.self) { Text($0.rawValue) }
                         }
+                        Menu("Posts and notes", systemImage: "externaldrive") {
+                            Button("Save a backup", systemImage: "square.and.arrow.up") { isBackingUp = true }
+                                .disabled(log.records.isEmpty)
+                            Button("Restore a backup", systemImage: "square.and.arrow.down") { isRestoring = true }
+                        }
                     }
                 }
                 ToolbarSpacer(.fixed, placement: .topBarTrailing)
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button(isSelecting ? "Cancel" : "Select") {
-                        isSelecting.toggle()
-                        selection = []
-                    }
+                    Button("Select") { withAnimation { isSelecting = true } }
                 }
             }
         }
-        .safeAreaBar(edge: .bottom) { if isSelecting, !selection.isEmpty { actions } }
+        .safeAreaBar(edge: .bottom) {
+            if let sent, !isSelecting { LinkOffer(sent: sent) { linking = sent } close: { self.sent = nil } }
+        }
+        .animation(.snappy, value: sent)
         .navigationDestination(item: $opened) { photo in
             AssetViewer(assets: assets, start: photo.id).navigationTransition(.zoom(sourceID: photo.id, in: zoom))
         }
-        .sheet(item: $sharing) { ShareScreen(assets: $0.assets) }
+        .sheet(item: $sharing) { photos in
+            ShareScreen(assets: photos.assets) {
+                sent = $0
+                finish()
+            }
+        }
+        .sheet(isPresented: $isAdding) { AlbumPicker(count: selection.count, current: album.id, picked: add) }
+        .sheet(isPresented: $isPosting, onDismiss: finish) { PostScreen(photos: selected.map(\.localIdentifier)) }
+        .sheet(isPresented: $isWriting, onDismiss: finish) { if let photo = selection.first { NoteScreen(photo: photo) } }
+        .sheet(item: $linking, onDismiss: { sent = nil }) { PostScreen(photos: $0.photos, post: $0.post) }
+        .fileExporter(isPresented: $isBackingUp, document: log.backup, contentType: .json, defaultFilename: "ShutterDock posts and notes") { _ in }
+        .fileImporter(isPresented: $isRestoring, allowedContentTypes: [.json]) { if case .success(let file) = $0 { log.restore(from: file) } }
         .task(id: contents) { await load() }
     }
 
@@ -293,7 +340,9 @@ private struct AlbumPhotos<Header: View>: View {
         case .all: break
         case .edited: all.removeAll { edits.text(for: $0) == nil }
         case .unedited: all.removeAll { edits.text(for: $0) != nil }
-        case .unshared: all.removeAll { log.entries[$0.localIdentifier] != nil }
+        case .posted: all.removeAll { log.posts(of: $0.localIdentifier).isEmpty }
+        case .unposted: all.removeAll { !log.posts(of: $0.localIdentifier).isEmpty }
+        case .noted: all.removeAll { log.note(for: $0.localIdentifier) == nil }
         }
         if let camera { all.removeAll { cameras[$0.localIdentifier] != camera } }
         var groups: [PhotoGroup] = []
@@ -323,13 +372,15 @@ private struct AlbumPhotos<Header: View>: View {
 
     private func tile(_ asset: PHAsset) -> some View {
         let isSelected = selection.contains(asset.localIdentifier)
-        let isShared = log.entries[asset.localIdentifier] != nil
+        let isPosted = !log.posts(of: asset.localIdentifier).isEmpty
+        let hasNote = log.note(for: asset.localIdentifier) != nil
         let isEdited = edits.text(for: asset) != nil
         return AssetTile(asset: asset)
             .overlay(alignment: .bottomLeading) {
                 HStack(spacing: 4) {
                     if isEdited { Image(systemName: "slider.horizontal.below.square.filled.and.square") }
-                    if isShared { Image(systemName: "arrowshape.turn.up.right.fill") }
+                    if isPosted { Image(systemName: "paperplane.fill") }
+                    if hasNote { Image(systemName: "text.quote") }
                 }
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(.white)
@@ -337,9 +388,9 @@ private struct AlbumPhotos<Header: View>: View {
                 .padding(.vertical, 4)
                 .background(.black.opacity(0.55), in: .capsule)
                 .padding(5)
-                .opacity(isEdited || isShared ? 1 : 0)
+                .opacity(isEdited || isPosted || hasNote ? 1 : 0)
             }
-            .overlay { if isSelected { Color.black.opacity(0.3) } }
+            .overlay { if isSelected { Rectangle().strokeBorder(.tint, lineWidth: 4) } }
             .overlay(alignment: .bottomTrailing) {
                 if isSelecting {
                     Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
@@ -351,48 +402,63 @@ private struct AlbumPhotos<Header: View>: View {
                 }
             }
             .accessibilityElement()
-            .accessibilityLabel("\(asset.mediaType == .video ? "Video" : "Photo"), \(asset.creationDate?.formatted(date: .abbreviated, time: .shortened) ?? "")\(isEdited ? ", edited" : "")\(isShared ? ", shared" : "")")
+            .accessibilityLabel("\(asset.mediaType == .video ? "Video" : "Photo"), \(asset.creationDate?.formatted(date: .abbreviated, time: .shortened) ?? "")\(isEdited ? ", edited" : "")\(isPosted ? ", posted" : "")\(hasNote ? ", with a note" : "")")
             .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
     }
 
-    private var actions: some View {
-        HStack {
-            Text("\(selection.count) selected").font(.headline)
-            Spacer()
-            if isDownloads {
-                Button("Delete", systemImage: "trash", action: deleteSelected).labelStyle(.iconOnly).buttonStyle(.glass)
-            } else {
-                Menu("Remove or delete", systemImage: "trash") {
-                    Button("Remove from album", systemImage: "rectangle.stack.badge.minus") {
-                        act { [id = album.id] photos in try await PhotoLibrary.remove(photos, from: id) }
-                    }
-                    Button("Delete from iPhone", systemImage: "trash", role: .destructive, action: deleteSelected)
-                }
-                .labelStyle(.iconOnly)
-                .buttonStyle(.glass)
-            }
-            Button("Share", systemImage: "square.and.arrow.up") {
-                sharing = SharedPhotos(assets: assets.filter { selection.contains($0.localIdentifier) })
-            }
-            .labelStyle(.iconOnly)
-            .buttonStyle(.glass)
-            Menu {
-                ForEach(library.albums.filter { $0.id != album.id }) { target in
-                    Button(target.title) { act { try await PhotoLibrary.add($0, to: target.id) } }
-                }
-                if library.albums.isEmpty { Text("Create an album first") }
-            } label: {
-                Label("Add to album", systemImage: "rectangle.stack.badge.plus").labelStyle(.iconOnly)
-            }
-            .buttonStyle(.glassProminent)
+    private var selected: [PHAsset] { assets.filter { selection.contains($0.localIdentifier) } }
+
+    /// In the same places as below an open photo.
+    @ToolbarContentBuilder private var selectionBar: some ToolbarContent {
+        ToolbarItem(placement: .topBarLeading) {
+            Button("Cancel", systemImage: "xmark", role: .cancel, action: finish)
         }
-        .controlSize(.large)
-        .padding(.leading, 20)
-        .padding(.trailing, 8)
-        .padding(.vertical, 8)
-        .glassEffect(.regular, in: .rect(cornerRadius: 30))
-        .padding(.horizontal)
-        .padding(.bottom, 4)
+        ToolbarItem(placement: .topBarTrailing) {
+            let isAll = selection.count == assets.count
+            Button(isAll ? "None" : "All") { selection = isAll ? [] : Set(assets.map(\.localIdentifier)) }
+        }
+        ToolbarItem(placement: .bottomBar) {
+            Button("Share", systemImage: "square.and.arrow.up") { sharing = SharedPhotos(assets: selected) }.disabled(selection.isEmpty)
+        }
+        ToolbarSpacer(.flexible, placement: .bottomBar)
+        ToolbarItemGroup(placement: .bottomBar) {
+            Button("Add to album", systemImage: "rectangle.stack.badge.plus") { isAdding = true }.disabled(selection.isEmpty)
+            Menu("More", systemImage: "ellipsis") {
+                Button("Add post", systemImage: "link") { isPosting = true }
+                if selection.count == 1 { Button("Write a note", systemImage: "square.and.pencil") { isWriting = true } }
+            }
+            .disabled(selection.isEmpty)
+        }
+        ToolbarSpacer(.flexible, placement: .bottomBar)
+        ToolbarItem(placement: .bottomBar) {
+            Group {
+                if isDownloads {
+                    Button("Delete", systemImage: "trash", action: deleteSelected)
+                } else {
+                    Menu("Remove or delete", systemImage: "trash") {
+                        Button("Remove from album", systemImage: "rectangle.stack.badge.minus") {
+                            act { [id = album.id] photos in try await PhotoLibrary.remove(photos, from: id) }
+                        }
+                        Button("Delete from iPhone", systemImage: "trash", role: .destructive, action: deleteSelected)
+                    }
+                }
+            }
+            .disabled(selection.isEmpty)
+        }
+    }
+
+    private func finish() {
+        withAnimation {
+            isSelecting = false
+            selection = []
+        }
+    }
+
+    private func add(to choice: AlbumPicker.Choice) {
+        switch choice {
+        case .album(let id): act { try await PhotoLibrary.add($0, to: id) }
+        case .new(let title): act { try await PhotoLibrary.add($0, to: PhotoLibrary.createAlbum(title)) }
+        }
     }
 
     private func deleteSelected() {
@@ -400,8 +466,7 @@ private struct AlbumPhotos<Header: View>: View {
         Task {
             do {
                 guard try await PhotoLibrary.deletePhotos(photos) else { return }
-                isSelecting = false
-                selection = []
+                finish()
             } catch {
                 library.problem = error.localizedDescription
             }
@@ -411,8 +476,7 @@ private struct AlbumPhotos<Header: View>: View {
     private func act(_ work: @escaping @Sendable ([String]) async throws -> Void) {
         let photos = Array(selection)
         library.change { try await work(photos) }
-        isSelecting = false
-        selection = []
+        finish()
     }
 }
 
@@ -448,7 +512,8 @@ private struct AssetViewer: View {
     @State private var showsInfo = false
     @State private var isSharing = false
     @State private var editing: EditedPhoto?
-    @Environment(SharedLog.self) private var log
+    @State private var sent: LinkOffer.Sent?
+    @State private var linking: LinkOffer.Sent?
     @Environment(LookStore.self) private var looks
     @Environment(EditLog.self) private var edits
     @Environment(LibraryModel.self) private var library
@@ -487,11 +552,20 @@ private struct AssetViewer: View {
                 Button("Delete", systemImage: "trash", action: delete)
             }
         }
-        .sheet(isPresented: $isSharing) { if let asset { ShareScreen(assets: [asset]) } }
+        .overlay(alignment: .bottom) {
+            if let sent, sent.photos.first == current { LinkOffer(sent: sent) { linking = sent } close: { self.sent = nil } }
+        }
+        .animation(.snappy, value: sent)
+        .sheet(isPresented: $isSharing) {
+            if let asset {
+                ShareScreen(assets: [asset], edit: asset.mediaType == .image ? { editing = EditedPhoto(asset: asset) } : nil) { sent = $0 }
+            }
+        }
+        .sheet(item: $linking, onDismiss: { sent = nil }) { PostScreen(photos: $0.photos, post: $0.post) }
         .fullScreenCover(item: $editing) { photo in EditorScreen(asset: photo.asset, looks: looks, log: edits) { library.reload() } }
         .toolbarVisibility(.hidden, for: .tabBar)
         .sheet(isPresented: $showsInfo) {
-            if let asset { DetailsSheet(file: rows(of: asset), details: details) }
+            if let asset { DetailsSheet(photo: asset.localIdentifier, file: rows(of: asset), details: details) }
         }
         .task(id: current) {
             details = nil
@@ -527,7 +601,6 @@ private struct AssetViewer: View {
             rows.append(("Dimensions", sizeText(asset.pixelWidth, asset.pixelHeight)))
         }
         if let text = edits.text(for: asset) { rows.append(("Edited", text)) }
-        if let text = log.text(for: asset.localIdentifier) { rows.append(("Shared", text)) }
         return rows
     }
 }

@@ -14,6 +14,8 @@ final class EditorModel {
     private(set) var before: CGImage?
     private(set) var samples: [String: CGImage] = [:]
     private(set) var isChanged = false
+    /// The camera and its settings, for the frame.
+    private(set) var caption: Frame.Caption?
     var problem: String?
     var edit = PhotoEdit() {
         didSet { if edit != oldValue { draw() } }
@@ -69,6 +71,9 @@ final class EditorModel {
         before = await Self.render(PhotoEdit(), small, Cube(ColorEdit()), context)
         phase = .ready
         draw()
+        if let details = await PhotoLibrary.details(of: asset.localIdentifier), details.camera != nil || !details.summary.isEmpty {
+            caption = Frame.Caption(title: details.camera ?? "", line: details.summary.joined(separator: "   "))
+        }
         await loadSamples()
     }
 

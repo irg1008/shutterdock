@@ -15,6 +15,7 @@ public struct PhotoEdit: Codable, Equatable, Sendable {
     /// From 0 to 1.
     public var sharpness = 0.0
     public var vignette = 0.0
+    public var frame = Frame()
 
     public init() {}
 
@@ -28,6 +29,7 @@ public struct PhotoEdit: Codable, Equatable, Sendable {
         effects = try saved.decodeIfPresent(Effects.self, forKey: .effects) ?? effects
         sharpness = try saved.decodeIfPresent(Double.self, forKey: .sharpness) ?? sharpness
         vignette = try saved.decodeIfPresent(Double.self, forKey: .vignette) ?? vignette
+        frame = try saved.decodeIfPresent(Frame.self, forKey: .frame) ?? frame
     }
 
     /// Such as "Look Mono, effects, crop".
@@ -38,6 +40,7 @@ public struct PhotoEdit: Codable, Equatable, Sendable {
         if effects != Effects() || vignette > 0 { parts.append("effects") }
         if sharpness > 0 { parts.append("sharpness") }
         if crop != Crop() { parts.append("crop") }
+        if frame.color != nil { parts.append("frame") }
         let text = parts.joined(separator: ", ")
         return text.prefix(1).uppercased() + text.dropFirst()
     }
@@ -71,7 +74,7 @@ public struct PhotoEdit: Codable, Equatable, Sendable {
             filter.falloff = 0.5
             result = filter.outputImage?.cropped(to: extent) ?? result
         }
-        return result
+        return frame.apply(to: result)
     }
 }
 

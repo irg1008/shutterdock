@@ -292,27 +292,57 @@ nonisolated enum PhotoLibrary {
         }
     }
 
-    /// A full-size JPEG as the photo looks now, that doesn't say where it was taken.
-    static func writeWithoutPlace(_ asset: PHAsset, to file: URL) async throws {
+    /// A JPEG as the photo looks now, with how it was taken. Where it was taken is left out unless asked for.
+    static func writeJPEG(_ asset: PHAsset, to file: URL, longestSide: Double?, keepsPlace: Bool) async throws {
         let options = PHImageRequestOptions()
         options.version = .current
         options.deliveryMode = .highQualityFormat
         options.isNetworkAccessAllowed = true
-        let (data, type) = await withCheckedContinuation { (continuation: CheckedContinuation<(Data?, String?), Never>) in
+        let (data, name) = await withCheckedContinuation { (continuation: CheckedContinuation<(Data?, String?), Never>) in
             PHImageManager.default().requestImageDataAndOrientation(for: asset, options: options) { data, type, _, _ in
                 continuation.resume(returning: (data, type))
             }
         }
-        if let data, type.flatMap({ UTType($0) }) == .jpeg, let source = CGImageSourceCreateWithData(data as CFData, nil),
-            let target = CGImageDestinationCreateWithURL(file as CFURL, UTType.jpeg.identifier as CFString, 1, nil) {
-            // Copies the pixels as they are, so nothing gets worse.
-            let changes = [kCGImageMetadataShouldExcludeGPS: true] as CFDictionary
-            if CGImageDestinationCopyImageSource(target, source, changes, nil) { return }
+        let type = name.flatMap { UTType($0) }
+        if let data, type?.conforms(to: .rawImage) != true, let source = CGImageSourceCreateWithData(data as CFData, nil) {
+            if type == .jpeg, longestSide == nil {
+                if keepsPlace { return try data.write(to: file) }
+                // Copies the pixels as they are, so nothing gets worse.
+                let changes = [kCGImageMetadataShouldExcludeGPS: true] as CFDictionary
+                if let target = CGImageDestinationCreateWithURL(file as CFURL, UTType.jpeg.identifier as CFString, 1, nil),
+                    CGImageDestinationCopyImageSource(target, source, changes, nil) { return }
+            }
+            if writeSmaller(source, to: file, longestSide: longestSide ?? 100_000, keepsPlace: keepsPlace) { return }
         }
-        guard let image = await image(of: asset, longestSide: 12000), let jpeg = image.jpegData(compressionQuality: 0.95) else {
+        guard let image = await image(of: asset, longestSide: longestSide ?? 12000), let jpeg = image.jpegData(compressionQuality: 0.92) else {
             throw CocoaError(.fileReadUnknown)
         }
         try jpeg.write(to: file)
+    }
+
+    private static func writeSmaller(_ source: CGImageSource, to file: URL, longestSide: Double, keepsPlace: Bool) -> Bool {
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceThumbnailMaxPixelSize: Int(longestSide),
+        ]
+        guard let picture = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary),
+            let target = CGImageDestinationCreateWithURL(file as CFURL, UTType.jpeg.identifier as CFString, 1, nil)
+        else { return false }
+        let all = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any] ?? [:]
+        var kept: [CFString: Any] = [kCGImageDestinationLossyCompressionQuality: 0.9, kCGImagePropertyOrientation: 1]
+        if var exif = all[kCGImagePropertyExifDictionary] as? [CFString: Any] {
+            exif[kCGImagePropertyExifPixelXDimension] = picture.width
+            exif[kCGImagePropertyExifPixelYDimension] = picture.height
+            kept[kCGImagePropertyExifDictionary] = exif
+        }
+        if var tiff = all[kCGImagePropertyTIFFDictionary] as? [CFString: Any] {
+            // The picture is already upright.
+            tiff[kCGImagePropertyTIFFOrientation] = 1
+            kept[kCGImagePropertyTIFFDictionary] = tiff
+        }
+        if keepsPlace { kept[kCGImagePropertyGPSDictionary] = all[kCGImagePropertyGPSDictionary] }
+        CGImageDestinationAddImage(target, picture, kept as CFDictionary)
+        return CGImageDestinationFinalize(target)
     }
 
     static func export(_ asset: PHAsset, to file: URL) async throws -> URL {

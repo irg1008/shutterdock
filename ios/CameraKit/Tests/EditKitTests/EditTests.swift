@@ -109,6 +109,35 @@ struct EditTests {
         #expect(width(at: 240) > width(at: 160) + 5)
     }
 
+    @Test func framesAddAndNeverCut() {
+        let photo = CIImage(color: .red).cropped(to: CGRect(x: 10, y: 20, width: 600, height: 400))
+        var frame = Frame()
+        #expect(frame.apply(to: photo).extent == photo.extent)
+        frame.color = .white
+        frame.caption = Frame.Caption(title: "Fujifilm X30", line: "1/250 s   f/4   ISO 200   28 mm")
+        for aspect in [nil, 4.0 / 5, 1, 9.0 / 16, 16.0 / 9] {
+            frame.aspect = aspect
+            let result = frame.apply(to: photo)
+            let size = result.extent
+            #expect(size.origin == .zero && size.width >= 650 && size.height >= 450)
+            if let aspect { #expect(abs(size.width / size.height - aspect) < 0.01) }
+            // All of the photo is there, and the border is white.
+            let reds = stride(from: 0, to: size.width, by: 4).filter {
+                let color = pixel(of: result, at: CGPoint(x: $0, y: size.midY + 20))
+                return color.x > 0.9 && color.y < 0.1
+            }
+            #expect(abs(reds.count * 4 - 600) <= 4)
+            #expect(pixel(of: result, at: CGPoint(x: 2, y: 2)).y > 0.95)
+        }
+        // The text makes room for itself, also when it's wider than the photo.
+        frame.aspect = nil
+        let with = frame.apply(to: photo).extent.height
+        frame.caption = nil
+        #expect(with > frame.apply(to: photo).extent.height + 20)
+        frame.caption = Frame.Caption(title: "", line: String(repeating: "wide ", count: 60))
+        #expect(frame.apply(to: photo).extent.width == 650)
+    }
+
     @Test func thePhotoMatchesTheTable() {
         var edit = PhotoEdit()
         edit.color.warmth = 0.8

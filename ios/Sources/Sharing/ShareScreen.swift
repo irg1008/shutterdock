@@ -1,19 +1,24 @@
 import Photos
+import PostKit
 import SwiftUI
 
-/// Picks a size for one or more photos, then hands them to iOS to share.
+/// Shows what is about to leave the app, then hands it to iOS to share.
 struct ShareScreen: View {
     let assets: [PHAsset]
-    @Environment(SharedLog.self) private var log
+    /// Nil where the editor can't be opened.
+    var edit: (() -> Void)?
+    var shared: (LinkOffer.Sent) -> Void = { _ in }
+    @Environment(PhotoLog.self) private var log
     @Environment(\.dismiss) private var dismiss
-    @AppStorage("shareSize") private var size = ShareStyle.Size.post
-    @AppStorage("shareBorder") private var border = ShareStyle.Border.none
-    @AppStorage("shareSettings") private var showsSettings = false
-    @State private var photo: UIImage?
-    @State private var caption: (title: String, line: String)?
+    @AppStorage("shareQuality") private var size = ShareStyle.Size.full
+    /// Never remembered, so that nobody shares where they live by accident.
+    @State private var includesLocation = false
+    @State private var bytes: [ShareStyle.Size: Int] = [:]
     @State private var working: Int?
     @State private var ready: Ready?
     @State private var problem: String?
+    @State private var isPosting = false
+    @State private var isWriting = false
 
     private struct Ready: Identifiable {
         let id = UUID()
@@ -21,38 +26,28 @@ struct ShareScreen: View {
         let files: [URL]
     }
 
+    /// More would take too long, so the rest is estimated from these.
+    private static let measured = 4
+
     private var ids: [String] { assets.map(\.localIdentifier) }
-    private var hasPhotos: Bool { assets.contains { $0.mediaType != .video } }
-    private var style: ShareStyle {
-        ShareStyle(size: size, border: border, showsSettings: showsSettings && border != .none)
+    private var videos: Int { assets.count { $0.mediaType == .video } }
+    private var title: String { assets.count == 1 ? "Share" : "Share \(countText(assets.count, videos: videos))" }
+    private var subtitle: String {
+        guard videos == 0 else { return videos == assets.count ? "Original quality" : "Videos in original quality" }
+        return bytes[size].map { "JPEG, " + sizeText($0) } ?? "JPEG"
     }
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(spacing: 18) {
-                    preview.frame(height: 300)
-                    if hasPhotos {
-                        choices("Size", ShareStyle.Size.allCases, $size)
-                        if size != .original {
-                            choices("Border", ShareStyle.Border.allCases, $border)
-                            if border != .none { Toggle("Show camera and settings", isOn: $showsSettings) }
-                        }
-                    }
-                    history
-                }
-                .padding(.horizontal)
-            }
-            .navigationTitle(assets.count == 1 ? "Share" : "Share \(assets.count) items")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close", systemImage: "xmark", role: .close) { dismiss() } } }
-            .safeAreaBar(edge: .bottom) {
+            VStack(spacing: 14) {
+                previews
+                if videos < assets.count { options }
                 Button(action: share) {
                     Group {
                         if let working {
                             Text(assets.count == 1 ? "Preparing" : "Preparing \(working) of \(assets.count)")
                         } else {
-                            Label("Share", systemImage: "square.and.arrow.up")
+                            Label(title, systemImage: "square.and.arrow.up")
                         }
                     }
                     .font(.headline)
@@ -64,18 +59,42 @@ struct ShareScreen: View {
                 .padding(.horizontal)
                 .accessibilityIdentifier("Share now")
             }
+            .padding(.bottom, 8)
+            .navigationTitle(title)
+            .navigationSubtitle(subtitle)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Close", systemImage: "xmark", role: .close) { dismiss() } }
+                ToolbarItem(placement: .primaryAction) {
+                    Menu("More", systemImage: "ellipsis") {
+                        if let edit {
+                            Button("Edit first", systemImage: "slider.horizontal.3") {
+                                dismiss()
+                                edit()
+                            }
+                        }
+                        Button("Add post", systemImage: "link") { isPosting = true }
+                        if assets.count == 1 {
+                            Button(log.note(for: ids[0]) == nil ? "Write a note" : "Edit note", systemImage: "square.and.pencil") { isWriting = true }
+                        }
+                    }
+                }
+            }
         }
-        .task {
-            guard let first = assets.first else { return }
-            photo = await PhotoLibrary.image(of: first, longestSide: 1200)
-            caption = await ShareStyle.caption(for: first)
-        }
+        .presentationDetents([.height(580), .large])
+        .presentationDragIndicator(.visible)
+        .task { await measure() }
+        .sheet(isPresented: $isPosting) { PostScreen(photos: ids) }
+        .sheet(isPresented: $isWriting) { NoteScreen(photo: ids[0]) }
         .sheet(item: $ready) { ready in
             SystemShare(files: ready.files) { app in
-                if let app { log.add(ids, app: app) }
                 self.ready = nil
                 try? FileManager.default.removeItem(at: ready.folder)
-                if app != nil { dismiss() }
+                guard let app else { return }
+                let post = Post(app: app)
+                log.save(post, for: ids)
+                dismiss()
+                if post.network != nil { shared(LinkOffer.Sent(post: post, photos: ids)) }
             }
             .presentationDetents([.medium, .large])
         }
@@ -86,60 +105,84 @@ struct ShareScreen: View {
         }
     }
 
-    @ViewBuilder private var preview: some View {
-        if let photo {
-            let shown = size.pixels.map {
-                ShareStyle.draw(
-                    photo, in: CGSize(width: $0.width / 2, height: $0.height / 2), border: border,
-                    caption: style.showsSettings ? caption : nil
-                )
-            } ?? photo
-            Image(uiImage: shown).resizable().scaledToFit()
-                .clipShape(.rect(cornerRadius: 12))
-                .shadow(color: .black.opacity(0.2), radius: 12, y: 4)
-                .padding(.vertical, 12)
-                .accessibilityLabel("Preview")
+    @ViewBuilder private var previews: some View {
+        if assets.count == 1 {
+            SharePreview(asset: assets[0]).padding(.horizontal).frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
-            ProgressView().frame(maxHeight: .infinity)
-        }
-    }
-
-    private func choices<Value: RawRepresentable & Hashable>(
-        _ name: String, _ values: [Value], _ chosen: Binding<Value>
-    ) -> some View where Value.RawValue == String {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(name).font(.subheadline.weight(.semibold))
             ScrollView(.horizontal) {
-                HStack(spacing: 8) {
-                    ForEach(values, id: \.self) { value in
-                        let isOn = chosen.wrappedValue == value
-                        Button(value.rawValue) { withAnimation(.snappy) { chosen.wrappedValue = value } }
-                            .buttonStyle(.glass)
-                            .tint(isOn ? .orange : .primary)
-                            .accessibilityAddTraits(isOn ? .isSelected : [])
-                    }
-                }
-                .padding(.vertical, 2)
+                LazyHStack(spacing: 10) { ForEach(assets, id: \.localIdentifier) { SharePreview(asset: $0) } }.padding(.horizontal)
             }
             .scrollIndicators(.hidden)
-            .scrollClipDisabled()
+            .frame(maxHeight: .infinity)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private var history: some View {
-        let isShared = ids.allSatisfy { log.entries[$0] != nil }
-        return VStack(alignment: .leading, spacing: 6) {
-            if assets.count == 1, let text = log.text(for: ids[0]) {
-                Label("Shared before", systemImage: "checkmark.circle.fill").font(.subheadline.weight(.semibold))
-                Text(text).font(.footnote).foregroundStyle(.secondary)
+    private var options: some View {
+        VStack(spacing: 0) {
+            Menu {
+                ForEach(ShareStyle.Size.allCases, id: \.self) { item in
+                    Toggle(isOn: Binding { size == item } set: { _ in size = item }) {
+                        Text(item.rawValue)
+                        Text(description(of: item))
+                    }
+                }
+            } label: {
+                HStack(spacing: 12) {
+                    Image(systemName: "arrow.up.left.and.arrow.down.right").foregroundStyle(.secondary).frame(width: 24)
+                    Text("Size")
+                    Spacer()
+                    Text(size.rawValue).foregroundStyle(.secondary)
+                    Image(systemName: "chevron.up.chevron.down").font(.footnote).foregroundStyle(.secondary)
+                }
+                .frame(minHeight: 50)
+                .contentShape(.rect)
             }
-            Button(isShared ? "Mark as not shared" : "Mark as already shared") {
-                if isShared { log.clear(ids) } else { log.add(ids, app: "Marked by you") }
+            .tint(.primary)
+            .accessibilityLabel("Size, \(size.rawValue)")
+            Divider()
+            Toggle(isOn: $includesLocation) {
+                HStack(spacing: 12) {
+                    Image(systemName: "mappin.and.ellipse").foregroundStyle(.secondary).frame(width: 24)
+                    Text("Include location")
+                }
             }
-            .font(.subheadline)
+            .frame(minHeight: 50)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 16)
+        .background(.background.secondary, in: .rect(cornerRadius: 24))
+        .padding(.horizontal)
+    }
+
+    /// Such as "2048 × 1536, 1.1 MB".
+    private func description(of size: ShareStyle.Size) -> String {
+        var parts: [String] = []
+        if assets.count == 1 {
+            let pixels = ShareStyle(size: size).pixels(of: assets[0])
+            parts.append("\(Int(pixels.width)) × \(Int(pixels.height))")
+        } else if let width = size.width {
+            parts.append("\(Int(width)) wide")
+        } else {
+            parts.append("Original")
+        }
+        if videos == 0, let bytes = bytes[size] { parts.append(sizeText(bytes)) }
+        return parts.joined(separator: ", ")
+    }
+
+    private func sizeText(_ bytes: Int) -> String {
+        (assets.count > Self.measured ? "about " : "") + bytes.formatted(.byteCount(style: .file))
+    }
+
+    /// Makes the files once to see how large they get.
+    private func measure() async {
+        guard videos == 0 else { return }
+        let some = Array(assets.prefix(Self.measured))
+        for size in [size] + ShareStyle.Size.allCases.filter({ $0 != size }) {
+            let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
+            defer { try? FileManager.default.removeItem(at: folder) }
+            guard let files = try? await ShareStyle(size: size).files(for: some, in: folder), !Task.isCancelled else { return }
+            let total = files.reduce(0) { $0 + ((try? $1.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0) }
+            bytes[size] = total * assets.count / max(1, some.count)
+        }
     }
 
     private func share() {
@@ -148,6 +191,7 @@ struct ShareScreen: View {
             defer { working = nil }
             let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
             do {
+                let style = ShareStyle(size: size, includesLocation: includesLocation)
                 let files = try await style.files(for: assets, in: folder) { working = $0 }
                 ready = Ready(folder: folder, files: files)
             } catch {
@@ -155,6 +199,23 @@ struct ShareScreen: View {
                 problem = error.localizedDescription
             }
         }
+    }
+}
+
+private struct SharePreview: View {
+    let asset: PHAsset
+    @State private var image: UIImage?
+
+    var body: some View {
+        // Keeps its place while the picture loads.
+        Color(.secondarySystemBackground)
+            .overlay { if let image { Image(uiImage: image).resizable().scaledToFill() } }
+            .aspectRatio(CGFloat(max(1, asset.pixelWidth)) / CGFloat(max(1, asset.pixelHeight)), contentMode: .fit)
+            .clipShape(.rect(cornerRadius: 18))
+            .accessibilityElement()
+            .accessibilityAddTraits(.isImage)
+            .accessibilityLabel("Preview")
+            .task { image = await PhotoLibrary.image(of: asset, longestSide: 1200) }
     }
 }
 
@@ -168,7 +229,7 @@ private struct SystemShare: UIViewControllerRepresentable {
         sheet.completionWithItemsHandler = { activity, isDone, _, _ in
             // Closing one app's window goes back to the list of apps.
             guard isDone || activity == nil else { return }
-            finished(isDone ? activity.flatMap(SharedLog.appName) : nil)
+            finished(isDone ? activity.flatMap(PhotoLog.appName) : nil)
         }
         return sheet
     }

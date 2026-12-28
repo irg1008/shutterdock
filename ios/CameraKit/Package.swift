@@ -7,11 +7,14 @@ let package = Package(
     products: [
         .library(name: "CameraKit", targets: ["CameraKit"]),
         .library(name: "EditKit", targets: ["EditKit"]),
+        .library(name: "PostKit", targets: ["PostKit"]),
     ],
     targets: [
         .target(name: "CameraKit"),
         .target(name: "EditKit"),
+        .target(name: "PostKit"),
         .testTarget(name: "CameraKitTests", dependencies: ["CameraKit"]),
         .testTarget(name: "EditKitTests", dependencies: ["EditKit"]),
+        .testTarget(name: "PostKitTests", dependencies: ["PostKit"]),
     ]
 )

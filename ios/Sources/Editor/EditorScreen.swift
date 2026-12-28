@@ -14,7 +14,7 @@ struct EditorScreen: View {
     @State private var asksDiscard = false
 
     enum Tool: String, CaseIterable {
-        case looks = "Looks", adjust = "Adjust", effects = "Effects", crop = "Crop"
+        case looks = "Looks", adjust = "Adjust", effects = "Effects", crop = "Crop", frame = "Frame"
 
         var symbol: String {
             switch self {
@@ -22,6 +22,7 @@ struct EditorScreen: View {
             case .adjust: "dial.low"
             case .effects: "sparkles"
             case .crop: "crop.rotate"
+            case .frame: "photo.artframe"
             }
         }
     }
@@ -130,6 +131,7 @@ struct EditorScreen: View {
                 case .adjust: AdjustTool(edit: $model.edit, settings: Setting.adjust).id(tool)
                 case .effects: AdjustTool(edit: $model.edit, settings: Setting.effects).id(tool)
                 case .crop: CropTool(crop: $model.edit.crop)
+                case .frame: FrameTool(frame: $model.edit.frame, caption: model.caption)
                 }
             }
             .frame(height: 142)
@@ -156,7 +158,7 @@ private struct ToolBar: View {
                         Text(item.rawValue).font(.caption2.weight(.semibold))
                     }
                     .foregroundStyle(isOn ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
-                    .frame(width: 74, height: 52)
+                    .frame(width: 66, height: 52)
                     .background {
                         if isOn { Capsule().fill(.fill.secondary).matchedGeometryEffect(id: "selection", in: selection) }
                     }
@@ -459,6 +461,41 @@ private struct CropTool: View {
                 LabeledSlider(name: slant.rawValue, value: $crop[dynamicMember: slant.path], range: -1...1)
             }
         }
+    }
+}
+
+/// A border, its shape, and how the photo was taken.
+private struct FrameTool: View {
+    @Binding var frame: Frame
+    /// Nil when the photo's file doesn't say.
+    let caption: Frame.Caption?
+
+    private static let shapes: [(name: String, aspect: Double?)] = [("Photo", nil), ("4:5", 4.0 / 5), ("Square", 1), ("9:16", 9.0 / 16)]
+
+    var body: some View {
+        VStack(spacing: 12) {
+            HStack(spacing: 8) {
+                choice("None", isOn: frame.color == nil) { frame = Frame() }
+                choice("White", isOn: frame.color == .white) { frame.color = .white }
+                choice("Black", isOn: frame.color == .black) { frame.color = .black }
+            }
+            HStack(spacing: 8) {
+                ForEach(Self.shapes, id: \.name) { shape in
+                    choice(shape.name, isOn: frame.color != nil && frame.aspect == shape.aspect) { frame.aspect = shape.aspect }
+                }
+            }
+            .disabled(frame.color == nil)
+            Toggle("Camera and settings", isOn: Binding { frame.caption != nil } set: { frame.caption = $0 ? caption : nil })
+                .disabled(frame.color == nil || caption == nil && frame.caption == nil)
+                .padding(.horizontal, 24)
+        }
+        .buttonStyle(.glass)
+    }
+
+    private func choice(_ name: String, isOn: Bool, pick: @escaping () -> Void) -> some View {
+        Button(name) { withAnimation(.snappy) { pick() } }
+            .tint(isOn ? .orange : .primary)
+            .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }
 
