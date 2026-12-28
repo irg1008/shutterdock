@@ -26,7 +26,7 @@ The living checklist is a Claude Doc: https://claude.ai/artifact/2FK2GXGEqqzsEDk
 - **D5300 laptop test: works on the real camera.** It listed the card with dates and downloaded a thumbnail, a preview, and a complete full-size JPEG and RAW.
 - **iPhone app: ShutterDock.** It has the camera list, photo grid, viewer, downloads and a Library with albums, for all three cameras. GitHub builds it and tests it against simulated cameras. The owner installed it with iloader and connected it to a real camera on 2026-12-28. Thumbnails of photos taken on their side were shown sideways, now fixed but not checked again on the camera.
 - **Name:** ShutterDock, for now. No app had that exact name on the App Store or Google Play on 2026-12-28. That is not a trademark check.
-- **App icons:** the owner chose three glass versions of the aperture, and the app lets them switch. `design/` renders them in Blender 5.3.
+- **App icons:** the owner chose three glass versions of the aperture, and the app lets them switch. `design/` renders them in Blender 5.3. The change is silent through a call Apple doesn't document, so replace it before an App Store release.
 - **App design:** the owner wants Apple's Liquid Glass look and a very usable, professional interface.
 - **Git:** the X30, D5300 and app work is on the branch `camera-tests-and-app`. `main` is pushed to https://github.com/irg1008/wifi-cam, which is public by the owner's choice.
 
