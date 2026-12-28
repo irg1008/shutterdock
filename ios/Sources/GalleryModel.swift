@@ -103,13 +103,12 @@ final class GalleryModel {
 
     private func show(_ step: ConnectionStep) {
         guard case .connecting = phase else { return }
-        phase = .connecting(
-            switch step {
-            case .reaching: "Reaching the camera…"
-            case .waitingForCamera: "Waiting for the camera. If it asks to allow a connection, accept on the camera."
-            case .preparing: "Reading the photos…"
-            }
-        )
+        let text = switch step {
+        case .reaching: "Reaching the camera…"
+        case .waitingForCamera: "Waiting for the camera. If it asks to allow a connection, accept on the camera."
+        case .preparing: "Reading the photos…"
+        }
+        phase = .connecting(text)
     }
 
     private func check(_ error: any Error) {
