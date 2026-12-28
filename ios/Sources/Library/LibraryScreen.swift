@@ -171,6 +171,19 @@ private enum Grouping: String, CaseIterable {
     case day = "Day", month = "Month", camera = "Camera", none = "No groups"
 }
 
+private enum Shown: String, CaseIterable {
+    case all = "All photos", edited = "Edited", unedited = "Not edited", unshared = "Not shared yet"
+
+    var symbol: String {
+        switch self {
+        case .all: "photo.on.rectangle"
+        case .edited: "slider.horizontal.3"
+        case .unedited: "camera"
+        case .unshared: "square.and.arrow.up"
+        }
+    }
+}
+
 /// A grid of photos from Apple Photos, with selecting and sorting into albums.
 private struct AlbumPhotos<Header: View>: View {
     @Environment(LibraryModel.self) private var library
@@ -185,7 +198,7 @@ private struct AlbumPhotos<Header: View>: View {
     @State private var selection: Set<String> = []
     @State private var opened: OpenedPhoto?
     @State private var sharing: SharedPhotos?
-    @State private var hidesShared = false
+    @State private var shown = Shown.all
     @Environment(SharedLog.self) private var log
     @Environment(EditLog.self) private var edits
     @Namespace private var zoom
@@ -201,14 +214,14 @@ private struct AlbumPhotos<Header: View>: View {
     private struct Contents: Equatable {
         let version: Int
         let grouping: Grouping
-        let hidesShared: Bool
+        let shown: Shown
         let shared: Int
     }
 
     /// An open photo stays in the list until it's closed, even when it was just shared.
     private var contents: Contents {
-        let shared = hidesShared && opened == nil ? log.entries.count : 0
-        return Contents(version: library.version, grouping: grouping, hidesShared: hidesShared, shared: shared)
+        let shared = shown == .unshared && opened == nil ? log.entries.count : 0
+        return Contents(version: library.version, grouping: grouping, shown: shown, shared: shared)
     }
 
     /// In the order shown, so that swiping follows the grid.
@@ -239,15 +252,17 @@ private struct AlbumPhotos<Header: View>: View {
             }
             if groups.isEmpty {
                 ContentUnavailableView("No photos", systemImage: "photo", description: Text(
-                    hidesShared ? "You shared all of these." : isDownloads ? "Download some from a camera." : "In Library, tap Select to add photos to this album."
+                    shown != .all ? "Nothing here is \"\(shown.rawValue.lowercased())\"." : isDownloads ? "Download some from a camera." : "In Library, tap Select to add photos to this album."
                 ))
             }
         }
         .toolbar {
-            if !groups.isEmpty || hidesShared {
+            if !groups.isEmpty || shown != .all {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Menu("Group photos", systemImage: hidesShared ? "rectangle.grid.1x2.fill" : "rectangle.grid.1x2") {
-                        Toggle("Only not shared yet", systemImage: "square.and.arrow.up", isOn: $hidesShared)
+                    Menu("Filter and group", systemImage: shown == .all ? "line.3.horizontal.decrease" : "line.3.horizontal.decrease.circle.fill") {
+                        Picker("Show", selection: $shown) {
+                            ForEach(Shown.allCases, id: \.self) { Label($0.rawValue, systemImage: $0.symbol) }
+                        }
                         Picker("Group by", selection: $grouping) {
                             ForEach(Grouping.allCases, id: \.self) { Text($0.rawValue) }
                         }
@@ -274,7 +289,12 @@ private struct AlbumPhotos<Header: View>: View {
         var all = PhotoLibrary.assets(in: album.id)
         let cameras = grouping == .camera || camera != nil ? await PhotoLibrary.cameras(of: all.map(\.localIdentifier)) : [:]
         guard !Task.isCancelled else { return }
-        if hidesShared { all.removeAll { log.entries[$0.localIdentifier] != nil } }
+        switch shown {
+        case .all: break
+        case .edited: all.removeAll { edits.text(for: $0) == nil }
+        case .unedited: all.removeAll { edits.text(for: $0) != nil }
+        case .unshared: all.removeAll { log.entries[$0.localIdentifier] != nil }
+        }
         if let camera { all.removeAll { cameras[$0.localIdentifier] != camera } }
         var groups: [PhotoGroup] = []
         for asset in all {

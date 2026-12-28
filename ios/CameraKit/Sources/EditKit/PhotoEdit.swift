@@ -84,6 +84,9 @@ public struct Crop: Codable, Equatable, Sendable {
     public var isFlipped = false
     /// In degrees.
     public var angle = 0.0
+    /// Tilts the photo, as if the camera had pointed elsewhere, from -1 to 1. Positive widens the top and the right.
+    public var vertical = 0.0
+    public var horizontal = 0.0
     public var zoom = 1.0
     /// How far from the middle, from -1 to 1. Right and up are positive.
     public var x = 0.0
@@ -91,10 +94,50 @@ public struct Crop: Codable, Equatable, Sendable {
 
     public init() {}
 
+    /// Edits saved by earlier versions lack what was added since.
+    public init(from decoder: any Decoder) throws {
+        let saved = try decoder.container(keyedBy: CodingKeys.self)
+        aspect = try saved.decodeIfPresent(Double.self, forKey: .aspect)
+        turns = try saved.decodeIfPresent(Int.self, forKey: .turns) ?? turns
+        isFlipped = try saved.decodeIfPresent(Bool.self, forKey: .isFlipped) ?? isFlipped
+        angle = try saved.decodeIfPresent(Double.self, forKey: .angle) ?? angle
+        vertical = try saved.decodeIfPresent(Double.self, forKey: .vertical) ?? vertical
+        horizontal = try saved.decodeIfPresent(Double.self, forKey: .horizontal) ?? horizontal
+        zoom = try saved.decodeIfPresent(Double.self, forKey: .zoom) ?? zoom
+        x = try saved.decodeIfPresent(Double.self, forKey: .x) ?? x
+        y = try saved.decodeIfPresent(Double.self, forKey: .y) ?? y
+    }
+
+    /// Where a point of the photo ends up. Both go from -1 to 1 across the photo.
+    static func tilt(_ point: SIMD2<Double>, by amount: SIMD2<Double>) -> SIMD2<Double> {
+        // Large enough that the tilted photo still covers its own frame.
+        let scale = 1 + abs(amount.x) + abs(amount.y)
+        return point * scale / (1 - amount.x * point.x - amount.y * point.y)
+    }
+
+    private func tilted(_ image: CIImage) -> CIImage {
+        guard vertical != 0 || horizontal != 0 else { return image }
+        let frame = image.extent
+        let amount = SIMD2(min(1, max(-1, horizontal)), min(1, max(-1, vertical))) * 0.25
+        func corner(_ x: Double, _ y: Double) -> CGPoint {
+            // A little further out, since the tilted edge is soft.
+            let place = Self.tilt(SIMD2(x, y), by: amount) * 1.005
+            return CGPoint(x: frame.midX + place.x * frame.width / 2, y: frame.midY + place.y * frame.height / 2)
+        }
+        let filter = CIFilter.perspectiveTransform()
+        filter.inputImage = image
+        filter.topLeft = corner(-1, 1)
+        filter.topRight = corner(1, 1)
+        filter.bottomLeft = corner(-1, -1)
+        filter.bottomRight = corner(1, -1)
+        return filter.outputImage?.cropped(to: frame) ?? image
+    }
+
     public func apply(to photo: CIImage) -> CIImage {
         var image = photo
         if isFlipped { image = image.transformed(by: CGAffineTransform(scaleX: -1, y: 1)) }
         if turns % 4 != 0 { image = image.transformed(by: CGAffineTransform(rotationAngle: -.pi / 2 * Double(turns))) }
+        image = tilted(image)
         let whole = image.extent
         let radians = angle * .pi / 180
         let (cosine, sine) = (abs(cos(radians)), abs(sin(radians)))

@@ -31,24 +31,24 @@ struct AddScreen: View {
     }
 
     private func row(_ offer: Offer) -> some View {
-        HStack(spacing: 14) {
-            BrandLogo(name: offer.name).opacity(offer.brand == nil ? 0.45 : 1)
+        HStack(spacing: 12) {
+            BrandLogo(name: offer.name, width: 64, height: 44).opacity(offer.brand == nil ? 0.45 : 1)
             VStack(alignment: .leading, spacing: 6) {
                 Text(offer.name).font(.body.weight(.medium))
                 HStack(spacing: 6) {
                     ForEach(Connection.allCases) { connection in
                         let works = offer.works(with: connection)
                         Text(works ? connection.rawValue : "\(connection.rawValue) soon")
-                            .font(.caption.weight(.medium))
+                            .font(.caption2.weight(.medium))
                             .fixedSize()
-                            .padding(.horizontal, 8)
+                            .padding(.horizontal, 6)
                             .padding(.vertical, 3)
                             .foregroundStyle(works ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
                             .background(works ? AnyShapeStyle(.tint.opacity(0.15)) : AnyShapeStyle(.fill.tertiary), in: .capsule)
                     }
                 }
             }
-            Spacer()
+            Spacer(minLength: 0)
             if let brand = offer.brand {
                 if added.contains(brand) {
                     Image(systemName: "checkmark").foregroundStyle(.secondary).accessibilityLabel("Added")
@@ -58,6 +58,7 @@ struct AddScreen: View {
                         dismiss()
                     }
                     .buttonStyle(.glassProminent)
+                    .fixedSize()
                     .accessibilityLabel("Add \(offer.name)")
                 }
             }

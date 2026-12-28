@@ -31,7 +31,8 @@ struct BrandLogo: View {
             if style.hasLogo {
                 Image("Logo-\(name.lowercased())").resizable().scaledToFit()
             } else {
-                Text(name).font(.system(size: height * 0.36, weight: .heavy)).lineLimit(1).minimumScaleFactor(0.5)
+                Text(name).font(.system(size: height * 0.36, weight: .heavy)).lineLimit(name.contains(" ") ? 2 : 1)
+                    .minimumScaleFactor(0.5).multilineTextAlignment(.center)
             }
         }
         .foregroundStyle(Self.color(style.front))

@@ -85,6 +85,30 @@ struct EditTests {
         }
     }
 
+    @Test func tiltingCoversTheFrame() {
+        let frame = CGRect(x: 0, y: 0, width: 600, height: 400)
+        let photo = CIImage(color: .red).cropped(to: frame)
+        for (vertical, horizontal) in [(1.0, 0.0), (-1, 0), (0, 1), (0.6, -0.8), (-1, -1)] {
+            var crop = Crop()
+            (crop.vertical, crop.horizontal) = (vertical, horizontal)
+            let result = crop.apply(to: photo)
+            #expect(result.extent == frame)
+            for corner in [(1, 1), (598, 1), (1, 398), (598, 398)] {
+                #expect(pixel(of: result, at: CGPoint(x: corner.0, y: corner.1)).x > 0.9)
+            }
+        }
+        // A square in the middle gets wider at the top.
+        var crop = Crop()
+        crop.vertical = 1
+        let square = CIImage(color: .red).cropped(to: CGRect(x: 200, y: 100, width: 200, height: 200))
+            .composited(over: CIImage(color: .black).cropped(to: frame))
+        let result = crop.apply(to: square)
+        func width(at y: Double) -> Int {
+            stride(from: 0.0, to: 600, by: 2).filter { pixel(of: result, at: CGPoint(x: $0, y: y)).x > 0.5 }.count
+        }
+        #expect(width(at: 240) > width(at: 160) + 5)
+    }
+
     @Test func thePhotoMatchesTheTable() {
         var edit = PhotoEdit()
         edit.color.warmth = 0.8
@@ -135,10 +159,11 @@ struct EditTests {
     }
 
     @Test func editsOfEarlierVersionsOpen() throws {
-        let old = #"{"color":{"exposure":0.5,"contrast":0,"highlights":0,"shadows":0,"warmth":0,"tint":0,"saturation":0,"vibrance":0},"look":"app:Mono","strength":1,"sharpness":0,"vignette":0}"#
+        let old = #"{"color":{"exposure":0.5,"contrast":0,"highlights":0,"shadows":0,"warmth":0,"tint":0,"saturation":0,"vibrance":0},"look":"app:Mono","strength":1,"crop":{"turns":1,"isFlipped":false,"angle":0,"zoom":1,"x":0,"y":0},"sharpness":0,"vignette":0}"#
         let edit = try JSONDecoder().decode(PhotoEdit.self, from: Data(old.utf8))
         #expect(edit.color.exposure == 0.5 && edit.effects == Effects())
-        #expect(edit.summary == "Look Mono, light and color")
+        #expect(edit.crop.turns == 1 && edit.crop.vertical == 0)
+        #expect(edit.summary == "Look Mono, light and color, crop")
     }
 
     @Test func editsCanBeOpenedAgain() throws {

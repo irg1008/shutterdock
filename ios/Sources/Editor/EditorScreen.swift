@@ -397,6 +397,27 @@ private struct AdjustTool: View {
 
 private struct CropTool: View {
     @Binding var crop: Crop
+    @State private var slant = Slant.straighten
+
+    private enum Slant: String, CaseIterable {
+        case straighten = "Straighten", vertical = "Vertical", horizontal = "Horizontal"
+
+        var symbol: String {
+            switch self {
+            case .straighten: "level"
+            case .vertical: "trapezoid.and.line.vertical"
+            case .horizontal: "trapezoid.and.line.horizontal"
+            }
+        }
+
+        var path: WritableKeyPath<Crop, Double> {
+            switch self {
+            case .straighten: \.angle
+            case .vertical: \.vertical
+            case .horizontal: \.horizontal
+            }
+        }
+    }
 
     private static let shapes: [(name: String, aspect: Double?)] = [
         ("Original", nil), ("Square", 1), ("4:5", 4.0 / 5), ("9:16", 9.0 / 16), ("3:4", 3.0 / 4),
@@ -421,8 +442,22 @@ private struct CropTool: View {
                 .padding(.horizontal)
             }
             .scrollIndicators(.hidden)
-            LabeledSlider(name: "Straighten", value: $crop.angle, range: -20...20, unit: "°")
-            Text("Drag and pinch the photo to choose what stays").font(.footnote).foregroundStyle(.secondary)
+            HStack(spacing: 8) {
+                ForEach(Slant.allCases, id: \.self) { item in
+                    Button(item.rawValue, systemImage: item.symbol) { slant = item }
+                        .tint(slant == item ? .orange : .primary)
+                        .accessibilityAddTraits(slant == item ? .isSelected : [])
+                }
+            }
+            .font(.footnote.weight(.medium))
+            .lineLimit(1)
+            .buttonStyle(.glass)
+            .controlSize(.small)
+            if slant == .straighten {
+                LabeledSlider(name: slant.rawValue, value: $crop.angle, range: -20...20, unit: "°")
+            } else {
+                LabeledSlider(name: slant.rawValue, value: $crop[dynamicMember: slant.path], range: -1...1)
+            }
         }
     }
 }
