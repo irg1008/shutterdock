@@ -24,8 +24,8 @@ The living checklist is a Claude Doc: https://claude.ai/artifact/2FK2GXGEqqzsEDk
 - **X30 laptop test: works on the real camera.** It listed photos with dates, newest first, and downloaded a thumbnail and a complete full-size JPEG. It offered no RAW, so plan for JPEG only on this camera unless a photo known to be RAW + JPEG shows otherwise.
 - **X30 with the iPhone: joining the wifi works.** Fujifilm says the X30 can freeze when its app connects from newer iPhones, but the owner's iPhone joined and the camera kept working.
 - **D5300 laptop test: works on the real camera.** It listed the card with dates and downloaded a thumbnail, a preview, and a complete full-size JPEG and RAW.
-- **iPhone app: not started.**
-- **Git:** `main` is pushed to https://github.com/irg1008/wifi-cam, which is public by the owner's choice.
+- **iPhone app: an empty one is written in `ios/`, never compiled.** `.github/workflows/ios.yml` builds an unsigned IPA on GitHub's Macs once the branch is pushed. XcodeGen makes the Xcode project from `ios/project.yml`.
+- **Git:** the X30, D5300 and app work is on the branch `camera-tests-and-app`. `main` is pushed to https://github.com/irg1008/wifi-cam, which is public by the owner's choice.
 
 Still open on the GX8:
 
@@ -42,7 +42,7 @@ The fallback is iloader, a PC tool that installs an IPA over a cable, repeated e
 
 ## Next step
 
-The three camera tests are done, and the GX8's two open checks can wait. Build an empty test app and get it onto the iPhone, before writing any camera code. The owner is willing to go on with it. The second computer also runs Windows, so GitHub Actions is the way to build: the repository is public, so the Mac builds are free.
+The three camera tests are done, and the GX8's two open checks can wait. Push the branch, fix the build if it fails, and get the empty app onto the iPhone with iloader (steps in the README), before writing any camera code. The owner is willing to go on with it. The second computer also runs Windows, so GitHub Actions is the way to build: the repository is public, so the Mac builds are free.
 
 Two alternatives were suggested, and the owner has not reported trying either:
 

@@ -69,6 +69,19 @@ The camera speaks standard PTP/IP on port 15740 at 192.168.1.1. The starting poi
 - It introduces itself with its wifi module's name, not "D5300".
 - If nothing answers, check the report's `laptop address`: it should start with 192.168.1. The first run failed because the laptop was still on another network.
 
+## iPhone app
+
+`ios/` holds the app. For now it only shows "It works" and its build number, to prove it can be installed.
+
+GitHub builds it on a Mac whenever `ios/` changes on any pushed branch. To install it from Windows:
+
+1. Open the latest "iPhone app" run in the repository's Actions tab and download the `WifiCam` artifact. Unzip it to get `WifiCam.ipa`.
+2. Install [iTunes](https://apple.co/ms) and [iloader](https://github.com/nab138/iloader/releases).
+3. Connect the iPhone by cable, open iloader, sign in and import the IPA. A separate Apple ID is safer, since iloader is a third-party tool.
+4. If iOS asks, trust the certificate and turn on Developer Mode in Settings.
+
+The app stops opening after 7 days; install it again the same way.
+
 ## Automated tests
 
 `python -m unittest` checks the scripts against simulated cameras. That catches mistakes in the scripts, not differences in the real cameras.

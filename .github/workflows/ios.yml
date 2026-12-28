@@ -1,0 +1,41 @@
+name: iPhone app
+
+on:
+  push:
+    paths: ["ios/**", ".github/workflows/ios.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - uses: actions/checkout@v7
+      - name: Create the Xcode project
+        run: |
+          command -v xcodegen || brew install xcodegen
+          xcodegen generate
+      # Unsigned on purpose: iloader signs it with the owner's Apple ID when installing.
+      - name: Build
+        run: |
+          xcodebuild build \
+            -project WifiCam.xcodeproj -scheme WifiCam -configuration Release \
+            -destination "generic/platform=iOS" -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CURRENT_PROJECT_VERSION=${{ github.run_number }}
+      - name: Package the IPA
+        run: |
+          mkdir Payload
+          cp -R build/Build/Products/Release-iphoneos/WifiCam.app Payload/
+          plutil -p Payload/WifiCam.app/Info.plist
+          zip -qry WifiCam.ipa Payload
+      - uses: actions/upload-artifact@v7
+        with:
+          name: WifiCam
+          path: ios/WifiCam.ipa
+          if-no-files-found: error
