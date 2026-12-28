@@ -26,7 +26,9 @@ final class ScreensTest: XCTestCase {
     private func allowPhotos() {
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let allow = springboard.buttons["Allow Full Access"]
-        if allow.waitForExistence(timeout: 5) { allow.tap() }
+        // A new simulator always asks, but a busy one can take a while to show it.
+        XCTAssert(allow.waitForExistence(timeout: 60))
+        allow.tap()
     }
 
     func testX30DownloadAndLibrary() {
