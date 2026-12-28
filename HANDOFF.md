@@ -33,7 +33,7 @@ The living checklist is a Claude Doc: https://claude.ai/artifact/2FK2GXGEqqzsEDk
 - **Staying connected:** going back from the gallery keeps the camera connected, and the brand's card then says "Open gallery". Disconnect is in its menu.
 - **Downloads:** they go on in the background with iOS's own progress on the lock screen (`BackgroundDownload.swift`). Swiping the app closed still ends them. When the camera drops the connection, the app connects again up to three times and repeats the cut-off file from its start (`GalleryModel.run`).
 - **Speed report:** a brand's menu can share how long each request took (`Timings.swift`). It was added because JPEGs from the V3's RAW files were far too slow on the iPhone. The likely causes are fixed, but the V3 hasn't confirmed it.
-- **Photo view:** the owner wants no exposure line over photos. The details open from the top button or with a swipe up.
+- **Photo view:** the owner wants no exposure line over photos. The details open from a button or with a swipe up. The buttons below a Library photo sit where Apple Photos has them, at the owner's request.
 - **Not wanted:** the owner turned down picking the best photos, stars and comparing. A "to edit" list isn't needed either, since an album does that.
 - **App icons:** the owner chose three glass versions of the aperture, and the app lets them switch. `design/` renders them in Blender 5.3. The owner wanted no message when it changes, but iOS shows one itself. The undocumented `_setAlternateIconName` call was tried on iOS 26.5 and didn't stop it.
 - **App design:** the owner wants Apple's Liquid Glass look and a very usable, professional interface.
