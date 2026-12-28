@@ -15,7 +15,7 @@ For now the scope is three cameras: Panasonic GX8, Fujifilm X30 and Nikon D5300.
 1. Take one photo with the quality set to RAW + JPEG.
 2. On the GX8, start a new wifi connection for Remote Shooting & View.
 3. Turn off any VPN on the laptop and join the camera's wifi. Windows will say there is no internet; stay connected.
-4. Run `uv run laptop/gx8_test.py` (or `python laptop/gx8_test.py`) from this folder. If the camera asks to allow the connection, accept.
+4. Run `uv run camera-tests/gx8_test.py` (or `python camera-tests/gx8_test.py`) from this folder. If the camera asks to allow the connection, accept.
 5. Go back to the normal wifi. The report and downloaded photos are in `results/`.
 
 The script only reads from the card. `results/` holds real photos, so Git ignores it.
@@ -32,7 +32,7 @@ On the laptop:
 2. On the X30, turn off RESIZE IMAGE FOR SMARTPHONE in the wireless settings, or photos arrive reduced to 3 MP.
 3. Start WIRELESS COMMUNICATION on the X30.
 4. Turn off any VPN on the laptop and join the camera's wifi.
-5. Run `uv run laptop/x30_test.py` (or `python laptop/x30_test.py`) from this folder. If the camera asks to allow the connection, press OK.
+5. Run `uv run camera-tests/x30_test.py` (or `python camera-tests/x30_test.py`) from this folder. If the camera asks to allow the connection, press OK.
 6. Go back to the normal wifi. The report and photos are in `results/`.
 
 The protocol comes from [libfuji](https://github.com/petabyt/libfuji) and [fujikit's notes](https://github.com/maam00/fujikit/blob/main/docs/FUJIFILM-PROTOCOL.md). The camera speaks PTP over TCP port 55740 at 192.168.0.1.
@@ -53,7 +53,7 @@ The protocol comes from [libfuji](https://github.com/petabyt/libfuji) and [fujik
 1. Charge the battery and take one photo with the quality set to NEF (RAW) + JPEG.
 2. On the D5300, open the setup menu and enable the wifi connection. Keep phones off its wifi.
 3. Turn off any VPN on the laptop and join the camera's wifi.
-4. Run `uv run laptop/d5300_test.py` (or `python laptop/d5300_test.py`) from this folder.
+4. Run `uv run camera-tests/d5300_test.py` (or `python camera-tests/d5300_test.py`) from this folder.
 5. Go back to the normal wifi. The report and photos are in `results/`.
 
 The camera speaks standard PTP/IP on port 15740 at 192.168.1.1. The starting point was a D5300 report in [ptpip-d5300](https://github.com/DethCount/ptpip-d5300). The quirks of Nikon wifi come from [airnef](https://github.com/horshack-dpreview/airnef), which is GPL: its documentation was used, not its code.
@@ -69,6 +69,18 @@ The camera speaks standard PTP/IP on port 15740 at 192.168.1.1. The starting poi
 - It introduces itself with its wifi module's name, not "D5300".
 - If nothing answers, check the report's `laptop address`: it should start with 192.168.1. The first run failed because the laptop was still on another network.
 
+## Nikon 1 V3 test
+
+Not run yet. The V3 is the next camera, and this test assumes it works like the D5300.
+
+1. Charge the battery and take one photo with the quality set to NEF (RAW) + JPEG.
+2. On the V3, turn on the wifi connection. Keep phones off its wifi.
+3. Turn off any VPN on the laptop and join the camera's wifi.
+4. Run `uv run camera-tests/nikon_1_v3_test.py` (or `python camera-tests/nikon_1_v3_test.py`) from this folder.
+5. Go back to the normal wifi. The report and photos are in `results/`.
+
+If the camera doesn't answer, run it again with `--host` and the default gateway shown in the report's `network.txt`.
+
 ## iPhone app
 
 ShutterDock, in `ios/`, connects to a camera, shows its photos newest first, and downloads JPEG, RAW or both. It also downloads videos (MOV and MP4), which play in its Library afterwards. "Get all new" downloads everything taken since the last time. Each photo shows its shutter speed, aperture, ISO, focal length, camera and lens, and the Library can group by day, month or camera. It needs iOS 26 or later.
@@ -81,7 +93,7 @@ Downloads go to Apple Photos, into a folder named ShutterDock with one album for
 - `design/` makes the three app icons in Blender. The app lets you pick one.
 - The bundle identifier still says `wificam`. Don't change it, or iOS will treat the update as a different app.
 
-GitHub builds it on a Mac whenever `ios/` or `laptop/` changes on any pushed branch. To install it from Windows:
+GitHub builds it on a Mac whenever `ios/` or `camera-tests/` changes on any pushed branch. To install it from Windows:
 
 1. Open the latest "iPhone app" run in the repository's Actions tab and download the `ShutterDock` artifact. Unzip it to get `ShutterDock.ipa`.
 2. Install [iTunes](https://apple.co/ms) and [iloader](https://github.com/nab138/iloader/releases).
@@ -92,7 +104,7 @@ The app stops opening after 7 days; install it again the same way.
 
 ## Automated tests
 
-`laptop/` holds the camera scripts and their tests. `python -m unittest discover laptop` checks the scripts against simulated cameras, which the iPhone app's tests use too. That catches mistakes in the scripts, not differences in the real cameras.
+`camera-tests/` holds one script for each camera model, and the tests of those scripts. A new camera starts with a script there, before any app work. `python -m unittest discover camera-tests` checks the scripts against simulated cameras, which the iPhone app's tests use too. That catches mistakes in the scripts, not differences in the real cameras.
 
 ## What the GX8 does (tested 2026-12-28)
 

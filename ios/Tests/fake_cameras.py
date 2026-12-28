@@ -19,7 +19,7 @@ from xml.sax.saxutils import escape
 from PIL import Image, ImageDraw, ImageFilter
 from PIL.TiffImagePlugin import IFDRational
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "laptop"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "camera-tests"))
 import test_d5300_test  # noqa: E402
 import test_gx8_test  # noqa: E402
 import test_x30_test  # noqa: E402
@@ -73,6 +73,10 @@ NIKON_NOTES = b"Nikon\0\x02\x11\0\0II*\0" + struct.pack(
 )
 
 
+# Film simulation Astia and dynamic range 200, in Fujifilm's own part of the file.
+FUJIFILM_NOTES = b"FUJIFILM\x0c\0\0\0" + struct.pack("<HHHIHHHHIHHI", 2, 0x1401, 3, 1, 0x120, 0, 0x140B, 3, 1, 200, 0, 0)
+
+
 def exif(seed, make, model, held=None):
     """How the photo was taken, as cameras write it at the start of a file."""
     tags = Image.Exif()
@@ -85,6 +89,9 @@ def exif(seed, make, model, held=None):
     photo[0x920A] = IFDRational([71, 180, 350, 500][seed % 4], 10)
     if "NIKON" in make:
         photo[0x927C] = NIKON_NOTES
+    if make == "FUJIFILM":
+        photo[0x927C] = FUJIFILM_NOTES
+    photo[0x8822], photo[0x9207], photo[0x9209] = 3, 5, 16
     return tags.tobytes()
 
 

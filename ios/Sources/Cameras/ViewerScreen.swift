@@ -23,10 +23,7 @@ struct ViewerScreen: View {
             }
         }
         .safeAreaInset(edge: .bottom) {
-            VStack(spacing: 8) {
-                if let details = current.flatMap({ model.details[$0] }) { ExposureLine(details: details) }
-                DownloadBar(model: model, shots: shot.map { [$0] } ?? [])
-            }
+            DownloadBar(model: model, shots: shot.map { [$0] } ?? [])
         }
         .navigationTitle(shot?.date?.formatted(.dateTime.day().month().hour().minute()) ?? shot?.name ?? "")
         .navigationBarTitleDisplayMode(.inline)
@@ -34,7 +31,19 @@ struct ViewerScreen: View {
             Button("Photo details", systemImage: "info.circle") { showsInfo = true }
         }
         .toolbarVisibility(.hidden, for: .tabBar)
-        .sheet(isPresented: $showsInfo) { if let shot { ShotInfo(shot: shot, details: model.details[shot.id]) } }
+        .sheet(isPresented: $showsInfo) {
+            if let shot { DetailsSheet(file: rows(of: shot), details: model.details[shot.id]) }
+        }
+    }
+
+    private func rows(of shot: Shot) -> [(name: String, value: String)] {
+        var rows = [(name: "Name", value: shot.name)]
+        if let date = shot.date { rows.append(("Taken", date.formatted(date: .long, time: .shortened))) }
+        if let width = shot.width, let height = shot.height { rows.append(("Dimensions", sizeText(width, height))) }
+        for file in shot.files(for: .both) {
+            rows.append((file.kind.title, file.size.map { Int64($0).formatted(.byteCount(style: .file)) } ?? "Available"))
+        }
+        return rows
     }
 }
 
@@ -112,11 +121,18 @@ private struct ShotPage: View {
     }
 }
 
-/// Shutter speed, aperture, ISO and focal length, with the camera and lens below.
+/// Shutter speed, aperture, ISO and focal length, with the camera and lens below. A tap opens everything else.
 struct ExposureLine: View {
     let details: ShotDetails
+    let open: () -> Void
 
     var body: some View {
+        Button(action: open) { text }
+            .buttonStyle(.plain)
+            .accessibilityHint("Shows all details")
+    }
+
+    private var text: some View {
         VStack(spacing: 2) {
             if !details.summary.isEmpty {
                 Text(details.summary.joined(separator: "   ")).font(.subheadline.weight(.semibold)).monospacedDigit()
@@ -135,41 +151,33 @@ struct ExposureLine: View {
     }
 }
 
-struct DetailRows: View {
-    let details: ShotDetails
-
-    var body: some View {
-        ForEach(details.rows, id: \.name) { LabeledContent($0.name, value: $0.value) }
-    }
-}
-
-private struct ShotInfo: View {
-    let shot: Shot
+/// Everything known about a photo or video, on a camera or in the Library.
+struct DetailsSheet: View {
+    let file: [(name: String, value: String)]
     let details: ShotDetails?
 
     var body: some View {
         NavigationStack {
             List {
-                LabeledContent("Name", value: shot.name)
-                if let date = shot.date {
-                    LabeledContent("Taken", value: date.formatted(date: .long, time: .shortened))
-                }
-                if let width = shot.width, let height = shot.height {
-                    LabeledContent("Dimensions", value: "\(width) × \(height)")
-                }
-                if let details { DetailRows(details: details) }
-                ForEach(shot.files(for: .both), id: \.self) { file in
-                    LabeledContent(
-                        file.kind.title,
-                        value: file.size.map { Int64($0).formatted(.byteCount(style: .file)) } ?? "Available"
-                    )
+                Section { ForEach(file, id: \.name) { LabeledContent($0.name, value: $0.value) } }
+                ForEach(details?.sections ?? []) { section in
+                    Section(section.title) {
+                        ForEach(section.rows) { LabeledContent($0.name, value: $0.value) }
+                    }
                 }
             }
+            .textSelection(.enabled)
             .navigationTitle("Details")
             .navigationBarTitleDisplayMode(.inline)
         }
         .presentationDetents([.medium, .large])
     }
+}
+
+/// Such as "6000 × 4000, 24 MP".
+func sizeText(_ width: Int, _ height: Int) -> String {
+    let megapixels = Double(width * height) / 1_000_000
+    return "\(width) × \(height), \(megapixels.formatted(.number.precision(.fractionLength(0...1)))) MP"
 }
 
 /// Pinch or double-tap to zoom, as in Photos.

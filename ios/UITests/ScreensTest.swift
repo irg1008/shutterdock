@@ -53,8 +53,15 @@ final class ScreensTest: XCTestCase {
 
         photo("DSCF2350").tap()
         XCTAssert(app.buttons["Download"].waitForExistence(timeout: 10))
-        XCTAssert(exposure("ISO 200").waitForExistence(timeout: 20))
         shot("04-viewer")
+        app.buttons["Photo details"].tap()
+        XCTAssert(app.staticTexts["Shutter speed"].waitForExistence(timeout: 20))
+        shot("28-camera-details")
+        app.swipeUp()
+        shot("29-more-details")
+        // The first swipe goes back to the top, and the next ones close the sheet.
+        for _ in 0..<4 where app.navigationBars["Details"].exists { app.swipeDown(velocity: .fast) }
+        XCTAssert(app.navigationBars["Details"].waitForNonExistence(timeout: 10))
         app.navigationBars.buttons.firstMatch.tap()
 
         app.buttons["Select"].tap()
@@ -84,7 +91,8 @@ final class ScreensTest: XCTestCase {
         shot("20-by-camera")
         photos.firstMatch.tap()
         XCTAssert(exposure("Fujifilm X30").waitForExistence(timeout: 20))
-        app.buttons["Photo details"].tap()
+        // The line itself opens the details.
+        app.buttons.matching(NSPredicate(format: "label CONTAINS 'ISO'")).firstMatch.tap()
         XCTAssert(app.staticTexts["Shutter speed"].waitForExistence(timeout: 10))
         shot("21-photo-details")
         app.swipeDown(velocity: .fast)

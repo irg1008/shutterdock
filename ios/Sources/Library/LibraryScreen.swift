@@ -371,8 +371,12 @@ private struct AssetViewer: View {
             Button("Photo details", systemImage: "info.circle") { showsInfo = true }
         }
         .toolbarVisibility(.hidden, for: .tabBar)
-        .safeAreaInset(edge: .bottom) { if let details { ExposureLine(details: details) } }
-        .sheet(isPresented: $showsInfo) { if let asset { AssetInfo(asset: asset, details: details) } }
+        .safeAreaInset(edge: .bottom) {
+            if let details { ExposureLine(details: details) { showsInfo = true } }
+        }
+        .sheet(isPresented: $showsInfo) {
+            if let asset { DetailsSheet(file: rows(of: asset), details: details) }
+        }
         .task(id: current) {
             details = nil
             guard let current else { return }
@@ -380,31 +384,17 @@ private struct AssetViewer: View {
             if !Task.isCancelled { details = found }
         }
     }
-}
 
-private struct AssetInfo: View {
-    let asset: PHAsset
-    let details: ShotDetails?
-
-    var body: some View {
-        NavigationStack {
-            List {
-                LabeledContent("Name", value: PhotoLibrary.names(of: asset).joined(separator: "\n"))
-                if let date = asset.creationDate {
-                    LabeledContent("Taken", value: date.formatted(date: .long, time: .shortened))
-                }
-                LabeledContent("Dimensions", value: "\(asset.pixelWidth) × \(asset.pixelHeight)")
-                if asset.mediaType == .video {
-                    LabeledContent(
-                        "Length", value: Duration.seconds(asset.duration).formatted(.time(pattern: .minuteSecond))
-                    )
-                }
-                if let details { DetailRows(details: details) }
-            }
-            .navigationTitle("Details")
-            .navigationBarTitleDisplayMode(.inline)
+    private func rows(of asset: PHAsset) -> [(name: String, value: String)] {
+        var rows = [(name: "Name", value: PhotoLibrary.names(of: asset).joined(separator: "\n"))]
+        if let date = asset.creationDate { rows.append(("Taken", date.formatted(date: .long, time: .shortened))) }
+        if asset.mediaType == .video {
+            rows.append(("Dimensions", "\(asset.pixelWidth) × \(asset.pixelHeight)"))
+            rows.append(("Length", Duration.seconds(asset.duration).formatted(.time(pattern: .minuteSecond))))
+        } else {
+            rows.append(("Dimensions", sizeText(asset.pixelWidth, asset.pixelHeight)))
         }
-        .presentationDetents([.medium, .large])
+        return rows
     }
 }
 

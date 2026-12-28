@@ -13,26 +13,112 @@ public struct ShotDetails: Equatable, Sendable {
     public private(set) var fullFrameFocalLength: Int?
     /// In stops.
     public private(set) var compensation: Double?
+    /// Everything the file says, in groups.
+    public private(set) var sections: [Section] = []
 
     /// Nil when the file says nothing about it.
     public init?(_ data: Data) {
         guard let file = TIFFReader(photo: data) else { return nil }
         let main = file.entries(at: file.number(4, 4))
         camera = Self.name(make: main[0x10F].flatMap(file.text), model: main[0x110].flatMap(file.text))
-        if let start = main[0x8769].flatMap(file.integer) {
-            let photo = file.entries(at: start)
-            func positive(_ tag: Int) -> Double? { photo[tag].flatMap { file.fraction($0) }.flatMap { $0 > 0 ? $0 : nil } }
-            exposure = positive(0x829A)
-            aperture = positive(0x829D)
-            iso = photo[0x8827].flatMap(file.integer)
-            focalLength = positive(0x920A)
-            fullFrameFocalLength = photo[0xA405].flatMap(file.integer).flatMap { $0 > 0 ? $0 : nil }
-            compensation = photo[0x9204].flatMap { file.fraction($0) }
-            lens = photo[0xA434].flatMap(file.text)
-                ?? photo[0xA432].flatMap { Self.lens($0, in: file) }
-                ?? photo[0x927C].flatMap { Self.nikonLens($0, in: file) }
-        }
+        let photo = main[0x8769].flatMap(file.integer).map(file.entries) ?? [:]
+        func positive(_ tag: Int) -> Double? { photo[tag].flatMap { file.fraction($0) }.flatMap { $0 > 0 ? $0 : nil } }
+        exposure = positive(0x829A)
+        aperture = positive(0x829D)
+        iso = photo[0x8827].flatMap(file.integer)
+        focalLength = positive(0x920A)
+        fullFrameFocalLength = photo[0xA405].flatMap(file.integer).flatMap { $0 > 0 ? $0 : nil }
+        compensation = photo[0x9204].flatMap { file.fraction($0) }
+        let notes = MakerNotes(photo[0x927C], in: file)
+        lens = photo[0xA434].flatMap(file.text)
+            ?? notes.lens
+            ?? photo[0xA432].flatMap { Self.lens($0, in: file) }
+            ?? photo[0x927C].flatMap { Self.nikonLens($0, in: file) }
         if camera == nil, exposure == nil { return nil }
+        let place = main[0x8825].flatMap(file.integer).map(file.entries) ?? [:]
+        sections = [
+            exposureSection(photo, notes, in: file), gearSection(main, photo, notes, in: file),
+            pictureSection(photo, notes, in: file), Self.placeSection(place, in: file), Self.ownerSection(main, photo, in: file),
+        ].filter { !$0.rows.isEmpty }
+    }
+
+    private func exposureSection(_ photo: [Int: TIFFReader.Entry], _ notes: MakerNotes, in file: TIFFReader) -> Section {
+        func value(_ tag: Int) -> Int? { photo[tag].flatMap(file.integer) }
+        var section = Section("Exposure")
+        section.add("Shutter speed", exposure.map(Self.time))
+        section.add("Aperture", aperture.map { "ƒ/\(Self.short($0))" })
+        section.add("ISO", iso.map(String.init))
+        section.add("Exposure compensation", compensation.map(Self.stops))
+        section.add("Mode", value(0x8822).flatMap { Self.programs[$0] })
+        section.add("Bracketing", value(0xA402) == 2 ? "On" : nil)
+        section.add("Metering", value(0x9207).flatMap { Self.meterings[$0] })
+        section.add("Flash", value(0x9209).map(Self.flash))
+        section.add("Shutter type", notes.shutter)
+        section.add("Scene brightness", photo[0x9203].flatMap { file.fraction($0) }.map(Self.stops))
+        return section
+    }
+
+    private func gearSection(
+        _ main: [Int: TIFFReader.Entry], _ photo: [Int: TIFFReader.Entry], _ notes: MakerNotes, in file: TIFFReader
+    ) -> Section {
+        let focal = focalLength.map { length in
+            "\(Self.short(length)) mm" + (fullFrameFocalLength.map { " (\($0) mm in full frame)" } ?? "")
+        }
+        // Stored as a power of the square root of two.
+        let widest = photo[0x9205].flatMap { file.fraction($0) }.map { "ƒ/\(Self.short(pow(2, $0 / 2)))" }
+        let distance = photo[0x9206].flatMap { file.fraction($0) }.flatMap { $0 > 0 && $0 < 10000 ? "\(Self.short($0)) m" : nil }
+        let range = photo[0xA40C].flatMap(file.integer).flatMap { Self.distances[$0] }
+        let zoom = photo[0xA404].flatMap { file.fraction($0) }.flatMap { $0 > 1 ? "\(Self.short($0))×" : nil }
+        var section = Section("Camera and lens")
+        section.add("Camera", camera)
+        section.add("Lens", lens)
+        section.add("Focal length", focal)
+        section.add("Widest aperture", widest)
+        section.add("Focus", notes.focus)
+        section.add("Focus distance", distance ?? range)
+        section.add("Digital zoom", zoom)
+        section.add("Vibration reduction", notes.stabilization)
+        section.add("Shutter count", notes.shutterCount.map { $0.formatted() })
+        section.add("Firmware", main[0x131].flatMap(file.text))
+        section.add("Serial number", photo[0xA431].flatMap(file.text))
+        section.add("Lens serial number", photo[0xA435].flatMap(file.text))
+        return section
+    }
+
+    private func pictureSection(_ photo: [Int: TIFFReader.Entry], _ notes: MakerNotes, in file: TIFFReader) -> Section {
+        func value(_ tag: Int) -> Int? { photo[tag].flatMap(file.integer) }
+        var section = Section("Picture")
+        if let style = notes.style { section.add(style.name, style.value) }
+        section.add("Dynamic range", notes.dynamicRange)
+        section.add("White balance", notes.whiteBalance ?? value(0xA403).flatMap { [0: "Auto", 1: "Manual"][$0] })
+        section.add("Light source", value(0x9208).flatMap { Self.lights[$0] })
+        section.add("Contrast", value(0xA408).flatMap { Self.contrasts[$0] })
+        section.add("Saturation", value(0xA409).flatMap { Self.saturations[$0] })
+        section.add("Sharpness", value(0xA40A).flatMap { Self.contrasts[$0] })
+        section.add("Scene", value(0xA406).flatMap { Self.scenes[$0] })
+        section.add("Quality", notes.quality)
+        section.add("Color space", value(0xA001).flatMap { [1: "sRGB", 65535: "Other than sRGB"][$0] })
+        return section
+    }
+
+    private static func placeSection(_ place: [Int: TIFFReader.Entry], in file: TIFFReader) -> Section {
+        var section = Section("Location")
+        if let north = degrees(place[2], place[1], in: file), let east = degrees(place[4], place[3], in: file) {
+            let format = FloatingPointFormatStyle<Double>.number.precision(.fractionLength(5))
+            section.add("Coordinates", "\(north.formatted(format)), \(east.formatted(format))")
+        }
+        section.add("Altitude", place[6].flatMap { file.fraction($0) }.map { "\(short($0)) m" })
+        return section
+    }
+
+    private static func ownerSection(
+        _ main: [Int: TIFFReader.Entry], _ photo: [Int: TIFFReader.Entry], in file: TIFFReader
+    ) -> Section {
+        var section = Section("Owner")
+        section.add("Photographer", main[0x13B].flatMap(file.text))
+        section.add("Camera owner", photo[0xA430].flatMap(file.text))
+        section.add("Copyright", main[0x8298].flatMap(file.text))
+        return section
     }
 
     /// The line photographers look for first, such as 1/50 s, ƒ/7.1, ISO 8000, 32 mm.
@@ -41,24 +127,6 @@ public struct ShotDetails: Equatable, Sendable {
             exposure.map(Self.time), aperture.map { "ƒ/\(Self.short($0))" }, iso.map { "ISO \($0)" },
             focalLength.map { "\(Self.short($0)) mm" },
         ].compactMap(\.self)
-    }
-
-    /// Everything that is known, each with its name.
-    public var rows: [(name: String, value: String)] {
-        let focal = focalLength.map { length in
-            "\(Self.short(length)) mm" + (fullFrameFocalLength.map { " (\($0) mm in full frame)" } ?? "")
-        }
-        let stops = compensation.map { ($0 >= 0.05 ? "+" : "") + Self.short($0) + " EV" }
-        let all: [(String, String?)] = [
-            ("Camera", camera), ("Lens", lens), ("Shutter speed", exposure.map(Self.time)),
-            ("Aperture", aperture.map { "ƒ/\(Self.short($0))" }), ("ISO", iso.map(String.init)),
-            ("Focal length", focal), ("Exposure compensation", stops),
-        ]
-        return all.compactMap { name, value in value.map { (name, $0) } }
-    }
-
-    private static func short(_ value: Double) -> String {
-        value.formatted(.number.precision(.fractionLength(0...1)))
     }
 
     private static func time(_ seconds: Double) -> String {
@@ -108,6 +176,12 @@ struct TIFFReader {
         bytes = [UInt8](data.prefix(65536))
         isLittle = bytes.starts(with: [0x49, 0x49])
         guard isLittle || bytes.starts(with: [0x4D, 0x4D]) else { return nil }
+    }
+
+    /// For tables without the usual start, such as Fujifilm's.
+    init(littleEndian data: Data) {
+        bytes = [UInt8](data)
+        isLittle = true
     }
 
     /// A RAW file is one itself, and a JPEG has one inside.
