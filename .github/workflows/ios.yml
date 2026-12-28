@@ -94,6 +94,20 @@ jobs:
         run: |
           xcrun xcresulttool export attachments --path result.xcresult --output-path screenshots
           cat /tmp/fakes.log
+      - name: Show crashes of the app
+        if: failure()
+        run: |
+          for report in ~/Library/Logs/DiagnosticReports/ShutterDock-*.ips; do
+            [ -e "$report" ] || exit 0
+            python3 - "$report" <<'END'
+          import json, sys
+          report = json.loads(open(sys.argv[1]).read().split("\n", 1)[1])
+          print("CRASH", report.get("exception"), report.get("asi"))
+          thread = next(t for t in report["threads"] if t.get("triggered"))
+          for frame in thread["frames"][:25]:
+              print("  CRASH", frame.get("symbol"), frame.get("sourceFile"), frame.get("sourceLine"))
+          END
+          done
       - uses: actions/upload-artifact@v7
         if: always()
         with:

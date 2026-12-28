@@ -469,9 +469,12 @@ final class GalleryModel {
                 Task { @MainActor in self?.show(received, of: file, after: seconds) }
             }
             // The converted or sent file can differ from what was announced.
-            transfer?.finished += max(transfer?.current ?? 0, transfer?.currentTotal ?? 0)
-            transfer?.current = 0
-            transfer?.currentTotal = 0
+            if var next = transfer {
+                next.finished += max(next.current, next.currentTotal)
+                next.current = 0
+                next.currentTotal = 0
+                transfer = next
+            }
             current = nil
             urls.append(result.url)
             reduced = reduced || result.isReduced
