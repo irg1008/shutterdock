@@ -5,6 +5,7 @@ The simulated camera follows the notes in libfuji and fujikit, and is strict abo
 
 import socket
 import struct
+import sys
 import tempfile
 import threading
 import time
@@ -86,6 +87,7 @@ class FakeCamera:
             self.last_number = number
             # The real X30 never answered a request that arrived together with its data.
             if len(packet) != length:
+                print(f"Ignored request {code:#x}: it arrived together with its data", file=sys.stderr, flush=True)
                 continue
             params = struct.unpack(f"<{(length - 12) // 4}I", packet[12:])
             sent = client.recv(4096)[12:] if code == 0x1016 else b""

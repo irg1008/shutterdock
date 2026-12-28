@@ -10,6 +10,10 @@ final class ScreensTest: XCTestCase {
         app.launchEnvironment["SIMULATED_CAMERAS"] = "1"
     }
 
+    override func tearDown() async throws {
+        if testRun?.hasSucceeded == false { shot("99-failed") }
+    }
+
     private func shot(_ name: String) {
         // Lets animations and thumbnails settle.
         Thread.sleep(forTimeInterval: 1.5)

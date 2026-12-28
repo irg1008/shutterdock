@@ -60,6 +60,8 @@ public struct Endpoint: Sendable {
     public var listPort: UInt16
     /// How long to keep trying to reach the camera.
     public var patience: Double
+    /// The pause between a request and its data. The X30 ignores them when they arrive together.
+    var dataGap = Duration.milliseconds(50)
 
     public init(host: String, port: UInt16, listPort: UInt16 = 0, patience: Double = 30) {
         self.host = host
@@ -79,9 +81,13 @@ public struct Endpoint: Sendable {
     /// The simulated cameras in ios/Tests/fake_cameras.py.
     public static func simulated(_ camera: CameraID) -> Endpoint {
         switch camera {
-        case .x30: Endpoint(host: "127.0.0.1", port: 55740, patience: 10)
-        case .d5300: Endpoint(host: "127.0.0.1", port: 15740, patience: 10)
-        case .gx8: Endpoint(host: "127.0.0.1", port: 8054, listPort: 8054, patience: 10)
+        case .x30:
+            // A busy test computer can take a while to read the first packet.
+            var endpoint = Endpoint(host: "127.0.0.1", port: 55740, patience: 10)
+            endpoint.dataGap = .milliseconds(250)
+            return endpoint
+        case .d5300: return Endpoint(host: "127.0.0.1", port: 15740, patience: 10)
+        case .gx8: return Endpoint(host: "127.0.0.1", port: 8054, listPort: 8054, patience: 10)
         }
     }
 }

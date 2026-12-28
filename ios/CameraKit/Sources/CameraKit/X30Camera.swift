@@ -281,8 +281,7 @@ actor X30Camera: CameraSession {
         }
         try await channel.send(header(4 * parameters.count, 1) + Data(le: parameters))
         if let data {
-            // The X30 ignores a request that arrives in the same packet as its data.
-            await Self.pause(.milliseconds(20))
+            await Self.pause(endpoint.dataGap)
             try await channel.send(header(data.count, 2) + data)
         }
         var received = Data()
