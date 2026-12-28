@@ -351,6 +351,12 @@ final class ScreensTest: XCTestCase {
         app.buttons["Adjust"].tap()
         app.sliders.firstMatch.adjust(toNormalizedSliderPosition: 0.7)
         shot("37-adjust")
+        let picture = app.descendants(matching: .any)["Edited photo"].firstMatch
+        let width = picture.frame.width
+        picture.pinch(withScale: 2.5, velocity: 2)
+        shot("57-zoomed")
+        XCTAssertGreaterThan(picture.frame.width, width * 1.3)
+        picture.doubleTap()
         app.buttons["Effects"].tap()
         app.sliders.firstMatch.adjust(toNormalizedSliderPosition: 0.9)
         app.buttons["Light leak"].tap()

@@ -10,7 +10,7 @@ struct EditorScreen: View {
     @Environment(\.dismiss) private var dismiss
     @State private var model: EditorModel
     @State private var tool = Tool.looks
-    @State private var showsBefore = false
+    @GestureState private var isHolding = false
     @State private var asksDiscard = false
 
     enum Tool: String, CaseIterable {
@@ -99,6 +99,17 @@ struct EditorScreen: View {
         }
     }
 
+    private var showsBefore: Bool { isHolding && tool != .crop }
+
+    /// Only after a moment, so that zooming doesn't flash the original.
+    private var hold: some Gesture {
+        LongPressGesture(minimumDuration: 0.25, maximumDistance: 12)
+            .sequenced(before: DragGesture(minimumDistance: 0))
+            .updating($isHolding) { value, isHolding, _ in
+                if case .second(true, _) = value { isHolding = true }
+            }
+    }
+
     @ViewBuilder private var photo: some View {
         ZStack {
             if let picture = showsBefore ? model.before : model.picture {
@@ -113,9 +124,8 @@ struct EditorScreen: View {
         .padding(.horizontal, tool == .crop ? 16 : 0)
         .contentShape(.rect)
         .modifier(CropGestures(crop: $model.edit.crop, shape: model.shape, isActive: tool == .crop))
-        .onLongPressGesture(minimumDuration: 0.25, maximumDistance: 20) {} onPressingChanged: { isPressing in
-            if tool != .crop { showsBefore = isPressing }
-        }
+        .modifier(Zoom(isActive: tool != .crop))
+        .simultaneousGesture(hold)
         .overlay(alignment: .top) {
             if showsBefore {
                 Text("Original").font(.footnote.weight(.semibold)).padding(.horizontal, 12).padding(.vertical, 6).glassEffect()
@@ -171,6 +181,71 @@ private struct ToolBar: View {
         }
         .padding(4)
         .glassEffect(.regular.interactive(), in: .capsule)
+    }
+}
+
+/// Pinch or double-tap to look closer, and drag to look around. Changes nothing in the photo.
+private struct Zoom: ViewModifier {
+    let isActive: Bool
+    @State private var scale = 1.0
+    @State private var offset = CGSize.zero
+    @State private var pinched: (scale: Double, offset: CGSize)?
+    @State private var dragged: CGSize?
+    @State private var size = CGSize(width: 1, height: 1)
+
+    func body(content: Content) -> some View {
+        content
+            .scaleEffect(scale)
+            .offset(offset)
+            .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
+            .clipped()
+            .contentShape(.rect)
+            .simultaneousGesture(drag, isEnabled: isActive && scale > 1)
+            .simultaneousGesture(pinch, isEnabled: isActive)
+            .simultaneousGesture(doubleTap, isEnabled: isActive)
+            .onChange(of: isActive) { withAnimation(.snappy) { zoom(to: 1, at: .zero, from: (1, .zero)) } }
+    }
+
+    private var pinch: some Gesture {
+        MagnifyGesture()
+            .onChanged { value in
+                let from = pinched ?? (scale, offset)
+                pinched = from
+                zoom(to: from.scale * value.magnification, at: value.startLocation, from: from)
+            }
+            .onEnded { _ in pinched = nil }
+    }
+
+    private var drag: some Gesture {
+        DragGesture()
+            .onChanged { value in
+                // Two fingers zoom, and that already moves the photo.
+                guard pinched == nil else { return dragged = nil }
+                let from = dragged ?? CGSize(width: offset.width - value.translation.width, height: offset.height - value.translation.height)
+                dragged = from
+                offset = inside(CGSize(width: from.width + value.translation.width, height: from.height + value.translation.height))
+            }
+            .onEnded { _ in dragged = nil }
+    }
+
+    private var doubleTap: some Gesture {
+        SpatialTapGesture(count: 2).onEnded { tap in
+            withAnimation(.snappy) { zoom(to: scale > 1 ? 1 : 3, at: tap.location, from: (scale, offset)) }
+        }
+    }
+
+    /// Keeps the touched part of the photo under the fingers.
+    private func zoom(to wanted: Double, at place: CGPoint, from: (scale: Double, offset: CGSize)) {
+        let next = min(6, max(1, wanted))
+        let (x, y) = (place.x - size.width / 2, place.y - size.height / 2)
+        let change = next / from.scale
+        scale = next
+        offset = inside(CGSize(width: x - (x - from.offset.width) * change, height: y - (y - from.offset.height) * change))
+    }
+
+    private func inside(_ offset: CGSize) -> CGSize {
+        let (x, y) = (size.width * (scale - 1) / 2, size.height * (scale - 1) / 2)
+        return CGSize(width: min(x, max(-x, offset.width)), height: min(y, max(-y, offset.height)))
     }
 }
 

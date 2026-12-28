@@ -305,10 +305,10 @@ private struct AlbumPhotos<Header: View>: View {
     var body: some View {
         screen
             .sheet(item: $sharing) { photos in
-                ShareScreen(assets: photos.assets) {
+                ShareScreen(assets: photos.assets, shared: {
                     sent = $0
                     finish()
-                }
+                })
             }
             .sheet(isPresented: $isAdding) { AlbumPicker(count: selection.count, current: album.id, picked: add) }
             .sheet(isPresented: $isPosting, onDismiss: finish) { PostScreen(photos: selected.map(\.localIdentifier)) }
@@ -567,7 +567,7 @@ private struct AssetViewer: View {
         .animation(.snappy, value: sent)
         .sheet(isPresented: $isSharing) {
             if let asset {
-                ShareScreen(assets: [asset], edit: asset.mediaType == .image ? { editing = EditedPhoto(asset: asset) } : nil) { sent = $0 }
+                ShareScreen(assets: [asset], edit: asset.mediaType == .image ? { editing = EditedPhoto(asset: asset) } : nil, shared: { sent = $0 })
             }
         }
         .sheet(item: $linking, onDismiss: { sent = nil }) { PostScreen(photos: $0.photos, post: $0.post) }

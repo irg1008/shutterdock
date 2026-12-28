@@ -50,7 +50,7 @@ final class EditorModel {
         let context = self.context
         // Keeps the finished pixels, so that sliders don't read the file again.
         let small = await Task.detached { () -> CIImage? in
-            guard let image = source.image(longestSide: 1400),
+            guard let image = source.image(longestSide: 2200),
                 let pixels = context.createCGImage(image, from: image.extent)
             else { return nil }
             return CIImage(cgImage: pixels)
