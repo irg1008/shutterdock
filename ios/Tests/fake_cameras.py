@@ -203,6 +203,7 @@ class FlakyNikon(Nikon):
             self.large += 1
             if self.large % 3 == 2:
                 self.drops += 1
+                print("hung up", flush=True)
                 raise ConnectionError
         return super().look_up(code, params)
 

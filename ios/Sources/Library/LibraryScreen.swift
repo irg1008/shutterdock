@@ -126,14 +126,13 @@ private struct AlbumScreen: View {
         AlbumPhotos(album: album ?? AlbumInfo(id: id, title: title, count: 0), isDownloads: false) { EmptyView() }
             .navigationTitle(album?.title ?? title)
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                Menu("Album options", systemImage: "ellipsis") {
-                    Button("Rename", systemImage: "pencil") {
-                        newName = album?.title ?? title
-                        isRenaming = true
-                    }
-                    Button("Delete album", systemImage: "trash", role: .destructive) { isDeleting = true }
+            // Under the title, since a third button would cut the name off.
+            .toolbarTitleMenu {
+                Button("Rename", systemImage: "pencil") {
+                    newName = album?.title ?? title
+                    isRenaming = true
                 }
+                Button("Delete album", systemImage: "trash", role: .destructive) { isDeleting = true }
             }
             .alert("Rename album", isPresented: $isRenaming) {
                 TextField("Name", text: $newName)

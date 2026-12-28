@@ -252,7 +252,7 @@ final class ScreensTest: XCTestCase {
         app.buttons["Select all"].firstMatch.tap()
         app.buttons["Download"].tap()
         allowPhotos()
-        let saved = app.staticTexts.matching(NSPredicate(format: "label MATCHES '7 (items|photos) saved'")).firstMatch
+        let saved = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH '7 items saved'")).firstMatch
         XCTAssert(saved.waitForExistence(timeout: 180))
         shot("46-after-reconnecting")
     }
@@ -355,16 +355,13 @@ final class ScreensTest: XCTestCase {
         wait(for: [both], timeout: 30)
         shot("39-copy")
 
-        // Changing the photo itself, which Photos asks about.
+        // Changing the photo itself. iOS doesn't ask, since the app added the photo.
         photos.element(boundBy: 0).tap()
         app.buttons["Edit"].tap()
         XCTAssert(app.buttons["Look Golden"].waitForExistence(timeout: 40))
         app.buttons["Look Golden"].tap()
         app.buttons["Save"].tap()
         app.buttons["Save to this photo"].tap()
-        let modify = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Modify"]
-        XCTAssert(modify.waitForExistence(timeout: 60))
-        modify.tap()
         XCTAssert(app.buttons["Save"].waitForNonExistence(timeout: 60))
         shot("40-changed")
 
