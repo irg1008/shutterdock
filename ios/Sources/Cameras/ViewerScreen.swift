@@ -1,4 +1,5 @@
 import CameraKit
+import Photos
 import SwiftUI
 
 /// One photo at a time, with swiping to the next.
@@ -17,7 +18,9 @@ struct ViewerScreen: View {
 
     var body: some View {
         PagedPhotos(ids: shots.map(\.id), current: $current) { id in
-            if let shot = shots.first(where: { $0.id == id }) { ShotPage(model: model, shot: shot) }
+            if let shot = shots.first(where: { $0.id == id }) {
+                ShotPage(model: model, shot: shot, isCurrent: id == current)
+            }
         }
         .safeAreaInset(edge: .bottom) {
             VStack(spacing: 8) {
@@ -61,8 +64,12 @@ struct PagedPhotos<Page: View>: View {
 private struct ShotPage: View {
     let model: GalleryModel
     let shot: Shot
+    let isCurrent: Bool
     @State private var preview: UIImage?
     @State private var isLoading = true
+    @State private var playsWhenSaved = false
+    @State private var video: PHAsset?
+    @State private var isPlaying = false
 
     var body: some View {
         ZoomableImage(image: preview ?? model.cachedThumbnail(shot))
@@ -70,15 +77,38 @@ private struct ShotPage: View {
             .overlay { if isLoading { ProgressView().controlSize(.large).tint(.white).padding(16).glassEffect() } }
             .overlay {
                 if shot.video != nil, !isLoading {
-                    Label("Download to play", systemImage: "play.fill").font(.headline).padding(16).glassEffect()
+                    Button(action: play) {
+                        Label(model.isSaved(shot) ? "Play" : "Download to play", systemImage: "play.fill").font(.headline)
+                    }
+                    .buttonStyle(.glass)
+                    .controlSize(.extraLarge)
+                    .disabled(model.isBusy)
                 }
             }
+            .onChange(of: model.isBusy) { _, isBusy in
+                guard !isBusy, playsWhenSaved else { return }
+                playsWhenSaved = false
+                // Someone who swiped on during the download doesn't want it to start.
+                if isCurrent, let saved = model.savedVideo(shot) { show(saved) }
+            }
+            .fullScreenCover(isPresented: $isPlaying) { if let video { PlayerScreen(asset: video) } }
             .task {
                 preview = await model.preview(shot)
                 isLoading = false
                 await model.loadDetails(of: shot)
                 await model.prepareNeighbours(of: shot)
             }
+    }
+
+    private func play() {
+        if let saved = model.savedVideo(shot) { return show(saved) }
+        playsWhenSaved = true
+        model.download([shot], as: .jpeg)
+    }
+
+    private func show(_ saved: PHAsset) {
+        video = saved
+        isPlaying = true
     }
 }
 

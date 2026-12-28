@@ -118,12 +118,15 @@ final class ScreensTest: XCTestCase {
         XCTAssert(photo("DSCF2345").waitForExistence(timeout: 30))
         XCTAssert(photo("DSCF2345").label.hasSuffix("video"))
         photo("DSCF2345").tap()
-        XCTAssert(app.staticTexts["Download to play"].waitForExistence(timeout: 20))
+        XCTAssert(app.buttons["Download to play"].waitForExistence(timeout: 20))
         shot("17-video")
-        app.buttons["Download"].tap()
+        app.buttons["Download to play"].tap()
         allowPhotos()
-        let saved = app.staticTexts.matching(NSPredicate(format: "label CONTAINS '1 video saved'")).firstMatch
-        XCTAssert(saved.waitForExistence(timeout: 60))
+        // It starts by itself once it is saved.
+        XCTAssert(app.buttons["Done"].firstMatch.waitForExistence(timeout: 60))
+        shot("23-playing-from-camera")
+        app.buttons["Done"].firstMatch.tap()
+        XCTAssert(app.buttons["Play"].waitForExistence(timeout: 10))
         app.navigationBars.buttons.firstMatch.tap()
         XCTAssert(app.buttons["Select"].waitForExistence(timeout: 10))
         app.navigationBars.buttons.firstMatch.tap()
@@ -136,6 +139,40 @@ final class ScreensTest: XCTestCase {
         app.buttons["Play video"].tap()
         XCTAssert(app.buttons["Done"].firstMatch.waitForExistence(timeout: 10))
         shot("19-playing")
+    }
+
+    func testGetAllNew() {
+        app.launch()
+        let get = app.buttons["Get all new"]
+        let saved = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'saved'")).firstMatch
+
+        app.buttons["Connect to Fujifilm X30"].tap()
+        XCTAssert(get.waitForExistence(timeout: 30))
+        shot("24-get-all-new")
+        get.tap()
+        XCTAssert(app.buttons["The latest day"].waitForExistence(timeout: 10))
+        shot("25-which-photos")
+        app.buttons["The latest day"].firstMatch.tap()
+        allowPhotos()
+        XCTAssert(saved.waitForExistence(timeout: 60))
+        shot("26-all-saved")
+        // Only what was taken after this counts as new, also after connecting again.
+        app.navigationBars.buttons.firstMatch.tap()
+        app.buttons["Connect to Fujifilm X30"].tap()
+        XCTAssert(photo("DSCF2350").waitForExistence(timeout: 30))
+        XCTAssertFalse(get.waitForExistence(timeout: 5))
+        app.navigationBars.buttons.firstMatch.tap()
+
+        // The simulated RAW-only photo may be refused by Photos, which must not stop the rest.
+        // The whole card is more than one page of photos, and has no dates.
+        app.buttons["Connect to Panasonic GX8"].tap()
+        XCTAssert(get.waitForExistence(timeout: 30))
+        get.tap()
+        XCTAssert(app.buttons["The newest 20"].waitForExistence(timeout: 10))
+        app.buttons["Everything on the card"].firstMatch.tap()
+        let all = app.staticTexts.matching(NSPredicate(format: "label MATCHES '(59 items saved|58 items saved, 1 left).*'")).firstMatch
+        XCTAssert(all.waitForExistence(timeout: 180))
+        shot("27-whole-card")
     }
 
     func testRawCameras() {

@@ -1,4 +1,5 @@
 import CameraKit
+import Photos
 import SwiftUI
 
 func dayTitle(_ date: Date) -> String {
@@ -38,6 +39,9 @@ final class GalleryModel {
         var speed: Double?
     }
 
+    /// What to get the first time, when nothing says which photos are new.
+    enum Start { case latestDay, newest, everything }
+
     struct Notice: Equatable {
         let text: String
         let isError: Bool
@@ -49,8 +53,15 @@ final class GalleryModel {
     private(set) var days: [Day] = []
     private(set) var reachedEnd = false
     private(set) var transfer: Transfer?
+    /// How many photos the camera has listed so far, while looking for the new ones.
+    private(set) var listed: Int?
     private(set) var downloaded: Set<String>
     private(set) var details: [String: ShotDetails] = [:]
+    /// The newest photos when everything new was last downloaded. Empty before the first time.
+    private(set) var seen: Set<String>
+    /// The id in Photos of each download.
+    private var saved: [String: String]
+    var asksStart = false
     var notice: Notice?
     var selection: Set<String> = []
     var isSelecting = false {
@@ -64,14 +75,21 @@ final class GalleryModel {
     private var downloadTask: Task<Void, Never>?
     private let thumbnails = NSCache<NSString, UIImage>()
     private let previews = NSCache<NSString, NSData>()
+    private var pageTask: Task<Void, any Error>?
     private var downloadedKey: String { "downloaded-\(camera.rawValue)" }
+    private var seenKey: String { "seen-\(camera.rawValue)" }
+    private var savedKey: String { "saved-\(camera.rawValue)" }
 
     init(camera: CameraID) {
         self.camera = camera
         previews.countLimit = 12
-        downloaded = Set(UserDefaults.standard.stringArray(forKey: "downloaded-\(camera.rawValue)") ?? [])
+        let defaults = UserDefaults.standard
+        downloaded = Set(defaults.stringArray(forKey: "downloaded-\(camera.rawValue)") ?? [])
+        seen = Set(defaults.stringArray(forKey: "seen-\(camera.rawValue)") ?? [])
+        saved = defaults.dictionary(forKey: "saved-\(camera.rawValue)") as? [String: String] ?? [:]
     }
 
+    var isBusy: Bool { transfer != nil || listed != nil }
     var selectedShots: [Shot] { shots.filter { selection.contains($0.id) } }
 
     // MARK: - Connection
@@ -134,12 +152,20 @@ final class GalleryModel {
     // MARK: - Photos
 
     func loadMore() async {
+        do { try await loadPage() } catch { check(error) }
+    }
+
+    /// Scrolling and looking for new photos can both ask for the next page, which should come once.
+    private func loadPage() async throws {
+        if let pageTask { return try await pageTask.value }
         guard let session, !reachedEnd else { return }
-        do {
-            append(try await session.nextShots(30))
-        } catch {
-            check(error)
+        let task = Task {
+            let more = try await session.nextShots(30)
+            if self.session === session { append(more) }
         }
+        pageTask = task
+        defer { pageTask = nil }
+        try await task.value
     }
 
     private func append(_ more: [Shot]) {
@@ -202,7 +228,7 @@ final class GalleryModel {
         guard let index = all.firstIndex(where: { $0.id == shot.id }) else { return }
         for neighbour in [index + 1, index - 1] where all.indices.contains(neighbour) {
             // Downloads come first, since the camera sends one thing at a time.
-            guard transfer == nil, !Task.isCancelled else { return }
+            guard !isBusy, !Task.isCancelled else { return }
             _ = try? await previewData(all[neighbour])
         }
     }
@@ -222,7 +248,7 @@ final class GalleryModel {
             details[shot.id] = known
             return
         }
-        guard transfer == nil, !Task.isCancelled, let session else { return }
+        guard !isBusy, !Task.isCancelled, let session else { return }
         do { details[shot.id] = ShotDetails(try await session.beginning(of: shot)) } catch { check(error) }
     }
 
@@ -240,23 +266,99 @@ final class GalleryModel {
     // MARK: - Downloading
 
     func download(_ wanted: [Shot], as format: DownloadFormat) {
-        guard transfer == nil, !wanted.isEmpty, let session else { return }
+        guard !isBusy, !wanted.isEmpty, let session else { return }
         transfer = Transfer(number: 1, count: wanted.count, fraction: 0)
         notice = nil
         downloadTask = Task {
-            await run(wanted, format, session)
+            _ = await run(wanted, format, session)
             transfer = nil
         }
     }
 
     func cancelDownload() { downloadTask?.cancel() }
 
-    private func run(_ wanted: [Shot], _ format: DownloadFormat, _ session: any CameraSession) async {
+    func isSaved(_ shot: Shot) -> Bool { saved[shot.id] != nil }
+
+    /// Nil when it was never downloaded, or was deleted from Photos since.
+    func savedVideo(_ shot: Shot) -> PHAsset? {
+        saved[shot.id].flatMap { PHAsset.fetchAssets(withLocalIdentifiers: [$0], options: nil).firstObject }
+    }
+
+    // MARK: - Everything new
+
+    /// The new photos listed so far, and whether that is all of them.
+    var new: (shots: [Shot], isComplete: Bool) {
+        let fresh = shots.before(seen)
+        return ((fresh ?? shots).filter { !downloaded.contains($0.id) }, fresh != nil || reachedEnd)
+    }
+
+    /// Without a start, this gets what was taken since the last time.
+    func downloadNew(from start: Start? = nil, as format: DownloadFormat) {
+        guard !isBusy, let session else { return }
+        if start == nil, seen.isEmpty { return asksStart = true }
+        notice = nil
+        listed = shots.count
+        downloadTask = Task {
+            let wanted: [Shot]?
+            do {
+                wanted = try await findNew(from: start)
+                listed = nil
+            } catch {
+                listed = nil
+                check(error)
+                if !(error is CancellationError) { notice = Notice(text: error.localizedDescription, isError: true) }
+                return
+            }
+            guard let wanted else { return asksStart = true }
+            guard !wanted.isEmpty else {
+                notice = Notice(text: "Nothing new on the camera", isError: false)
+                return rememberSeen()
+            }
+            transfer = Transfer(number: 1, count: wanted.count, fraction: 0)
+            // After a stop or a problem, the next time still offers what is missing.
+            if await run(wanted, format, session) { rememberSeen() }
+            transfer = nil
+        }
+    }
+
+    /// Nil when the last photos seen aren't on the card and it holds too much to download without asking.
+    private func findNew(from start: Start?) async throws -> [Shot]? {
+        while true {
+            try Task.checkCancellation()
+            guard session != nil else { throw CameraError.connectionLost }
+            var found: ArraySlice<Shot>?
+            switch start {
+            case nil:
+                found = shots.before(seen)
+                if found == nil, shots.count >= 300 { return nil }
+            case .latestDay:
+                let day = shots.first?.date.map(Calendar.current.startOfDay)
+                let end = shots.firstIndex { $0.date.map(Calendar.current.startOfDay) != day }
+                found = end.map { shots[..<$0] }
+            case .newest: found = shots.count >= 20 ? shots.prefix(20) : nil
+            case .everything: break
+            }
+            if let wanted = found ?? (reachedEnd ? shots[...] : nil) {
+                return wanted.filter { !downloaded.contains($0.id) }
+            }
+            try await loadPage()
+            listed = shots.count
+        }
+    }
+
+    /// Several, since the newest one may be deleted on the camera.
+    private func rememberSeen() {
+        seen = Set(shots.prefix(50).map(\.id))
+        UserDefaults.standard.set(Array(seen), forKey: seenKey)
+    }
+
+    /// Returns whether everything was saved.
+    private func run(_ wanted: [Shot], _ format: DownloadFormat, _ session: any CameraSession) async -> Bool {
         guard await PhotoLibrary.requestAccess() else {
             notice = Notice(text: "Allow \(appName) to use Photos in Settings, then download again.", isError: true)
-            return
+            return false
         }
-        var saved = 0
+        var count = 0
         var videos = 0
         var reduced = false
         var problem: (any Error)?
@@ -265,7 +367,7 @@ final class GalleryModel {
             transfer = Transfer(number: index + 1, count: wanted.count, fraction: 0)
             do {
                 reduced = try await fetch(shot, format, session) || reduced
-                saved += 1
+                count += 1
                 if shot.video != nil { videos += 1 }
                 selection.remove(shot.id)
                 downloaded.insert(shot.id)
@@ -280,7 +382,8 @@ final class GalleryModel {
             }
         }
         regroup()
-        finish(saved: saved, videos: videos, of: wanted.count, reduced: reduced, problem: problem)
+        finish(saved: count, videos: videos, of: wanted.count, reduced: reduced, problem: problem)
+        return count == wanted.count
     }
 
     private func finish(saved: Int, videos: Int, of count: Int, reduced: Bool, problem: (any Error)?) {
@@ -324,7 +427,8 @@ final class GalleryModel {
             urls.append(result.url)
             reduced = reduced || result.isReduced
         }
-        try await PhotoLibrary.save(urls, from: camera.name)
+        saved[shot.id] = try await PhotoLibrary.save(urls, from: camera.name)
+        UserDefaults.standard.set(saved, forKey: savedKey)
         return reduced
     }
 }

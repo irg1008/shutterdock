@@ -47,7 +47,7 @@ struct GalleryScreen: View {
             ToolbarSpacer(.fixed, placement: .topBarTrailing)
             ToolbarItem(placement: .topBarTrailing) {
                 Button(model.isSelecting ? "Cancel" : "Select") { withAnimation { model.isSelecting.toggle() } }
-                    .disabled(model.transfer != nil)
+                    .disabled(model.isBusy)
             }
         }
     }
@@ -115,7 +115,7 @@ struct GalleryScreen: View {
             }
         }
         .safeAreaBar(edge: .bottom) {
-            DownloadBar(model: model, shots: model.selectedShots)
+            DownloadBar(model: model, shots: model.selectedShots, offersNew: !model.isSelecting)
         }
     }
 
@@ -126,7 +126,7 @@ struct GalleryScreen: View {
             withAnimation { model.isSelecting = true }
             model.toggle(shot)
         }
-        .disabled(model.transfer != nil)
+        .disabled(model.isBusy)
     }
 
     private func tap(_ shot: Shot) {
@@ -284,16 +284,21 @@ extension CameraFile.Kind {
 struct DownloadBar: View {
     @Bindable var model: GalleryModel
     let shots: [Shot]
+    var offersNew = false
     @AppStorage("format") private var format = DownloadFormat.jpeg
 
     var body: some View {
         Group {
             if let transfer = model.transfer {
                 progress(transfer)
+            } else if let listed = model.listed {
+                looking(listed)
             } else if let notice = model.notice {
                 message(notice)
             } else if !shots.isEmpty {
                 ready
+            } else if hasOffer {
+                offer
             }
         }
         .padding(.leading, 20)
@@ -305,21 +310,37 @@ struct DownloadBar: View {
         .padding(.horizontal)
         .padding(.bottom, isEmpty ? 0 : 4)
         .animation(.snappy, value: isEmpty)
+        .confirmationDialog("Which photos do you want?", isPresented: $model.asksStart, titleVisibility: .visible) {
+            // The GX8 doesn't say when its photos were taken.
+            if model.shots.first?.date == nil {
+                Button("The newest 20") { model.downloadNew(from: .newest, as: format) }
+            } else {
+                Button("The latest day") { model.downloadNew(from: .latestDay, as: format) }
+            }
+            Button("Everything on the card") { model.downloadNew(from: .everything, as: format) }
+        } message: {
+            Text("From then on, you get what you took since the last time.")
+        }
         .sensoryFeedback(trigger: model.notice) { _, new in
             new.map { $0.isError ? .error : .success }
         }
     }
 
-    private var isEmpty: Bool { model.transfer == nil && model.notice == nil && shots.isEmpty }
-    private var canChoose: Bool { shots.contains { $0.raw != nil && $0.jpeg != nil } }
+    private var isEmpty: Bool { !model.isBusy && model.notice == nil && shots.isEmpty && !hasOffer }
+    private var hasOffer: Bool {
+        let new = model.new
+        return offersNew && !(new.shots.isEmpty && new.isComplete)
+    }
     private var files: [CameraFile] { shots.flatMap { $0.files(for: format) } }
+
+    private func canChoose(_ shots: [Shot]) -> Bool { shots.contains { $0.raw != nil && $0.jpeg != nil } }
 
     private var title: String {
         guard shots.count == 1 else { return countText(shots.count, videos: shots.count { $0.video != nil }) }
         return files.first?.kind.title ?? "JPEG"
     }
 
-    private var ready: some View {
+    private func estimateText(_ files: [CameraFile]) -> String {
         let estimate = model.camera.estimate(files)
         let exact = files.allSatisfy { $0.size != nil }
         let size = Int64(estimate.bytes).formatted(.byteCount(style: .file))
@@ -327,26 +348,75 @@ struct DownloadBar: View {
             .formatted(.units(allowed: [.hours, .minutes, .seconds], width: .narrow, maximumUnitCount: 2))
         // Videos vary too much in size for a guess.
         let isUnknown = files.contains { $0.kind == .video && $0.size == nil }
+        return isUnknown ? "Can take minutes" : "\(exact ? "" : "About ")\(size), \(time)"
+    }
+
+    private var formatMenu: some View {
+        Menu {
+            Picker("Format", selection: $format) {
+                ForEach(DownloadFormat.allCases, id: \.self) { Text($0.rawValue) }
+            }
+        } label: {
+            HStack(spacing: 4) {
+                Text(format.rawValue)
+                Image(systemName: "chevron.up.chevron.down").imageScale(.small)
+            }
+        }
+        .accessibilityLabel("Format, \(format.rawValue)")
+    }
+
+    private var offer: some View {
+        let new = model.new
+        let isKnown = !model.seen.isEmpty && new.isComplete
         return HStack {
             VStack(alignment: .leading, spacing: 1) {
-                if canChoose {
-                    Menu {
-                        Picker("Format", selection: $format) {
-                            ForEach(DownloadFormat.allCases, id: \.self) { Text($0.rawValue) }
-                        }
-                    } label: {
-                        HStack(spacing: 4) {
-                            Text(format.rawValue)
-                            Image(systemName: "chevron.up.chevron.down").imageScale(.small)
-                        }
-                        .font(.headline)
+                Text(isKnown ? "\(new.shots.count) new" : "New photos").font(.headline)
+                HStack(spacing: 8) {
+                    if canChoose(new.shots) { formatMenu.font(.footnote.weight(.semibold)) }
+                    if isKnown {
+                        Text(estimateText(new.shots.flatMap { $0.files(for: format) }))
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
                     }
-                    .accessibilityLabel("Format, \(format.rawValue)")
+                }
+            }
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
+            Spacer()
+            Button { model.downloadNew(as: format) } label: {
+                Label("Get all new", systemImage: "arrow.down").font(.headline)
+            }
+            .buttonStyle(.glassProminent)
+            .controlSize(.large)
+        }
+    }
+
+    private func looking(_ count: Int) -> some View {
+        HStack(spacing: 14) {
+            ProgressView()
+            Text("Looking for new photos, \(count) so far").font(.subheadline).monospacedDigit()
+            Spacer()
+            stopButton
+        }
+    }
+
+    private var stopButton: some View {
+        Button("Stop downloading", systemImage: "xmark") { model.cancelDownload() }
+            .labelStyle(.iconOnly)
+            .buttonStyle(.glass)
+            .controlSize(.large)
+    }
+
+    private var ready: some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 1) {
+                if canChoose(shots) {
+                    formatMenu.font(.headline)
                 } else {
                     Text(title)
                         .font(.headline)
                 }
-                Text(isUnknown ? "Can take minutes" : "\(exact ? "" : "About ")\(size), \(time)").font(.footnote).foregroundStyle(.secondary)
+                Text(estimateText(files)).font(.footnote).foregroundStyle(.secondary)
             }
             .lineLimit(1)
             Spacer()
@@ -374,10 +444,7 @@ struct DownloadBar: View {
                 .lineLimit(1)
                 ProgressView(value: transfer.fraction)
             }
-            Button("Stop downloading", systemImage: "xmark") { model.cancelDownload() }
-                .labelStyle(.iconOnly)
-                .buttonStyle(.glass)
-                .controlSize(.large)
+            stopButton
         }
     }
 

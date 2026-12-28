@@ -116,6 +116,16 @@ struct CameraTests {
         #expect(wide.oriented(8).exifOrientation == 8)
     }
 
+    @Test func newPhotosEndAtTheOnesSeen() {
+        struct Item: Identifiable { let id: Int }
+        let items = [5, 4, 3, 2].map(Item.init)
+        // Number 4 was deleted from the card, or never seen.
+        #expect(items.before([3, 2])?.map(\.id) == [5, 4])
+        #expect(items.before([5])?.isEmpty == true)
+        #expect(items.before([9]) == nil)
+        #expect(items.before([]) == nil)
+    }
+
     @Test func brokenDetailsAreIgnored() {
         #expect(ShotDetails(Data()) == nil)
         #expect(ShotDetails(Data("II*\0".utf8) + Data(repeating: 0xFF, count: 40)) == nil)

@@ -71,7 +71,7 @@ The camera speaks standard PTP/IP on port 15740 at 192.168.1.1. The starting poi
 
 ## iPhone app
 
-ShutterDock, in `ios/`, connects to a camera, shows its photos newest first, and downloads JPEG, RAW or both. It also downloads videos (MOV and MP4), which play in its Library afterwards. Each photo shows its shutter speed, aperture, ISO, focal length, camera and lens, and the Library can group by day, month or camera. It needs iOS 26 or later.
+ShutterDock, in `ios/`, connects to a camera, shows its photos newest first, and downloads JPEG, RAW or both. It also downloads videos (MOV and MP4), which play in its Library afterwards. "Get all new" downloads everything taken since the last time. Each photo shows its shutter speed, aperture, ISO, focal length, camera and lens, and the Library can group by day, month or camera. It needs iOS 26 or later.
 
 Downloads go to Apple Photos, into a folder named ShutterDock with one album for all downloads and the albums made in the app. They stay there if the app expires or is deleted. The app only reads from the camera.
 

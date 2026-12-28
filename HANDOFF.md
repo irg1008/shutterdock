@@ -55,7 +55,7 @@ Try ShutterDock with the real cameras, the X30 first, and fix what differs from 
 - Videos on all three cameras: whether they list them, send a still image, and send the file. The GX8 part follows what https://github.com/klausweiss/lumix-upnp-dump found on a GX800. The app hides AVCHD (MTS), which Apple Photos can't open, and refuses files over 4 GB on the X30 and D5300.
 - Everything on the GX8, since the simulated one is the least detailed.
 
-The editor and photo versions are phase 2, and the owner wants to check phase 1 first. Sharing to Instagram, TikTok and others was suggested for later. So was a "Your cameras" list with a plus button to add more cameras, grouped by protocol, with pictures of each camera that we are allowed to use. The owner wants a brainstorm about the app once the current work is done.
+The editor and photo versions are phase 2, and the owner wants to check phase 1 first. Sharing to Instagram, TikTok and others was suggested for later. So was a "Your cameras" list with a plus button to add more cameras, grouped by protocol, with pictures of each camera that we are allowed to use. The owner had a brainstorm on 2026-12-28 and chose the one-tap download first ("Get all new", now built). Suggested after it: stars and comparing two photos side by side, then the editor with versions, then sharing at Instagram and TikTok sizes, then more cameras.
 
 The project folders were tidied on 2026-12-28 at the owner's request: the Python scripts and their tests are in `laptop/`, and `ios/Sources` is split by screen.
 

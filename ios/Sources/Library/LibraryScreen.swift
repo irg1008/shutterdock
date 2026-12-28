@@ -437,7 +437,7 @@ private struct AssetPage: View {
     }
 }
 
-private struct PlayerScreen: View {
+struct PlayerScreen: View {
     @Environment(\.dismiss) private var dismiss
     let asset: PHAsset
     @State private var player: AVPlayer?

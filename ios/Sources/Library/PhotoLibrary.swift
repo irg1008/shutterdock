@@ -31,8 +31,8 @@ nonisolated enum PhotoLibrary {
 
     static var hasFullAccess: Bool { PHPhotoLibrary.authorizationStatus(for: .readWrite) == .authorized }
 
-    /// Save a JPEG, a RAW, or both as one photo. Or save a video.
-    static func save(_ files: [URL], from camera: String) async throws {
+    /// Save a JPEG, a RAW, or both as one photo. Or save a video. Returns its id in Photos.
+    static func save(_ files: [URL], from camera: String) async throws -> String {
         let album = hasFullAccess ? try await downloadsAlbum() : nil
         let saved = Created()
         try await PHPhotoLibrary.shared().performChanges {
@@ -52,6 +52,7 @@ nonisolated enum PhotoLibrary {
             }
         }
         remember([saved.id: camera])
+        return saved.id
     }
 
     // MARK: - Albums
