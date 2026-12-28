@@ -20,7 +20,10 @@ struct ViewerScreen: View {
             if let shot = shots.first(where: { $0.id == id }) { ShotPage(model: model, shot: shot) }
         }
         .safeAreaInset(edge: .bottom) {
-            DownloadBar(model: model, shots: shot.map { [$0] } ?? [])
+            VStack(spacing: 8) {
+                if let details = current.flatMap({ model.details[$0] }) { ExposureLine(details: details) }
+                DownloadBar(model: model, shots: shot.map { [$0] } ?? [])
+            }
         }
         .navigationTitle(shot?.date?.formatted(.dateTime.day().month().hour().minute()) ?? shot?.name ?? "")
         .navigationBarTitleDisplayMode(.inline)
@@ -28,7 +31,7 @@ struct ViewerScreen: View {
             Button("Photo details", systemImage: "info.circle") { showsInfo = true }
         }
         .toolbarVisibility(.hidden, for: .tabBar)
-        .sheet(isPresented: $showsInfo) { if let shot { ShotInfo(shot: shot) } }
+        .sheet(isPresented: $showsInfo) { if let shot { ShotInfo(shot: shot, details: model.details[shot.id]) } }
     }
 }
 
@@ -73,13 +76,46 @@ private struct ShotPage: View {
             .task {
                 preview = await model.preview(shot)
                 isLoading = false
+                await model.loadDetails(of: shot)
                 await model.prepareNeighbours(of: shot)
             }
     }
 }
 
+/// Shutter speed, aperture, ISO and focal length, with the camera and lens below.
+struct ExposureLine: View {
+    let details: ShotDetails
+
+    var body: some View {
+        VStack(spacing: 2) {
+            if !details.summary.isEmpty {
+                Text(details.summary.joined(separator: "   ")).font(.subheadline.weight(.semibold)).monospacedDigit()
+            }
+            Text([details.camera, details.lens].compactMap(\.self).joined(separator: ", "))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
+        .padding(.horizontal, 20)
+        .padding(.vertical, 8)
+        .glassEffect(.regular, in: .capsule)
+        .padding(.horizontal)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+struct DetailRows: View {
+    let details: ShotDetails
+
+    var body: some View {
+        ForEach(details.rows, id: \.name) { LabeledContent($0.name, value: $0.value) }
+    }
+}
+
 private struct ShotInfo: View {
     let shot: Shot
+    let details: ShotDetails?
 
     var body: some View {
         NavigationStack {
@@ -91,6 +127,7 @@ private struct ShotInfo: View {
                 if let width = shot.width, let height = shot.height {
                     LabeledContent("Dimensions", value: "\(width) × \(height)")
                 }
+                if let details { DetailRows(details: details) }
                 ForEach(shot.files(for: .both), id: \.self) { file in
                     LabeledContent(
                         file.kind.title,
@@ -101,7 +138,7 @@ private struct ShotInfo: View {
             .navigationTitle("Details")
             .navigationBarTitleDisplayMode(.inline)
         }
-        .presentationDetents([.medium])
+        .presentationDetents([.medium, .large])
     }
 }
 

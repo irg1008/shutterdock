@@ -1,4 +1,6 @@
+import CameraKit
 import Photos
+import Synchronization
 import UIKit
 import UniformTypeIdentifiers
 
@@ -30,8 +32,9 @@ nonisolated enum PhotoLibrary {
     static var hasFullAccess: Bool { PHPhotoLibrary.authorizationStatus(for: .readWrite) == .authorized }
 
     /// Save a JPEG, a RAW, or both as one photo. Or save a video.
-    static func save(_ files: [URL]) async throws {
+    static func save(_ files: [URL], from camera: String) async throws {
         let album = hasFullAccess ? try await downloadsAlbum() : nil
+        let saved = Created()
         try await PHPhotoLibrary.shared().performChanges {
             let request = PHAssetCreationRequest.forAsset()
             for (index, file) in files.enumerated() {
@@ -42,10 +45,13 @@ nonisolated enum PhotoLibrary {
                 options.shouldMoveFile = isVideo
                 request.addResource(with: isVideo ? .video : index == 0 ? .photo : .alternatePhoto, fileURL: file, options: options)
             }
-            if let album, let photo = request.placeholderForCreatedAsset, let collection = collection(album) {
+            guard let photo = request.placeholderForCreatedAsset else { return }
+            saved.id = photo.localIdentifier
+            if let album, let collection = collection(album) {
                 PHAssetCollectionChangeRequest(for: collection)?.addAssets([photo] as NSArray)
             }
         }
+        remember([saved.id: camera])
     }
 
     // MARK: - Albums
@@ -148,14 +154,80 @@ nonisolated enum PhotoLibrary {
     /// Carries the new album's id out of the change block, which finishes before it is read.
     private final class Created: @unchecked Sendable { var id = "" }
 
+    // MARK: - Details
+
+    /// The camera of each photo. Photos doesn't tell, so it comes from the download or from the file.
+    static func cameras(of assets: [String]) async -> [String: String] {
+        let known = UserDefaults.standard.dictionary(forKey: camerasKey) as? [String: String] ?? [:]
+        var found: [String: String] = [:]
+        for asset in assets where known[asset] == nil {
+            if Task.isCancelled { break }
+            found[asset] = await details(of: asset)?.camera
+        }
+        remember(found)
+        return known.merging(found) { $1 }
+    }
+
+    private static let camerasKey = "cameras"
+
+    private static func remember(_ cameras: [String: String]) {
+        guard !cameras.isEmpty else { return }
+        let known = UserDefaults.standard.dictionary(forKey: camerasKey) as? [String: String] ?? [:]
+        UserDefaults.standard.set(known.merging(cameras) { $1 }, forKey: camerasKey)
+    }
+
+    static func names(of asset: PHAsset) -> [String] {
+        PHAssetResource.assetResources(for: asset).map(\.originalFilename)
+    }
+
+    /// How a photo was taken, or nil for videos.
+    static func details(of asset: String) async -> ShotDetails? {
+        guard let asset = PHAsset.fetchAssets(withLocalIdentifiers: [asset], options: nil).firstObject,
+            let file = PHAssetResource.assetResources(for: asset).first(where: { $0.type == .photo })
+        else { return nil }
+        let options = PHAssetResourceRequestOptions()
+        options.isNetworkAccessAllowed = true
+        let start = Beginning()
+        return ShotDetails(await withCheckedContinuation { continuation in
+            PHAssetResourceManager.default().requestData(for: file, options: options) { part in
+                if let data = start.add(part) { continuation.resume(returning: data) }
+            } completionHandler: { _ in
+                if let data = start.finish() { continuation.resume(returning: data) }
+            }
+        })
+    }
+
+    /// Collects the start of a file, and hands it over once.
+    private final class Beginning: Sendable {
+        private let state = Mutex<Data?>(Data())
+
+        func add(_ part: Data) -> Data? {
+            let isEnough = state.withLock { data in
+                data?.append(part)
+                return (data?.count ?? 0) >= 65536
+            }
+            return isEnough ? finish() : nil
+        }
+
+        func finish() -> Data? {
+            state.withLock { data in
+                defer { data = nil }
+                return data
+            }
+        }
+    }
+
     // MARK: - Pictures
 
-    static func video(for asset: PHAsset) async -> AVAsset? {
+    /// Photos hands over a video that nothing else uses, but the compiler can't know that.
+    struct Video: @unchecked Sendable { let asset: AVAsset }
+
+    static func video(for asset: PHAsset) async -> Video? {
         let options = PHVideoRequestOptions()
         options.isNetworkAccessAllowed = true
         return await withCheckedContinuation { continuation in
             PHImageManager.default().requestAVAsset(forVideo: asset, options: options) { video, _, _ in
-                continuation.resume(returning: video)
+                continuation.resume(returning: video.map(Video.init))
             }
         }
     }

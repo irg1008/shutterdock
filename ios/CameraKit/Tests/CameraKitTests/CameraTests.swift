@@ -90,6 +90,29 @@ struct CameraTests {
         }
     }
 
+    @Test(arguments: CameraID.allCases) func shootingDetailsAreRead(_ id: CameraID) async throws {
+        try await withCamera(id) { camera in
+            let shots = try await camera.nextShots(4)
+            // Of the GX8's newest photos, the first has only a RAW.
+            for shot in shots where shot.video == nil {
+                let details = try #require(ShotDetails(try await camera.beginning(of: shot)))
+                #expect(details.camera == id.name)
+                #expect(details.summary.count == 4)
+                #expect(details.lens == (id == .d5300 ? "18–140 mm ƒ/3.5–5.6" : nil))
+            }
+            if id == .x30 {
+                let details = ShotDetails(try await camera.beginning(of: shots[0]))
+                #expect(details?.summary == ["1/60 s", "ƒ/2.8", "ISO 200", "7.1 mm"])
+            }
+            #expect(try await camera.thumbnail(of: shots[0]).isJPEG)
+        }
+    }
+
+    @Test func brokenDetailsAreIgnored() {
+        #expect(ShotDetails(Data()) == nil)
+        #expect(ShotDetails(Data("II*\0".utf8) + Data(repeating: 0xFF, count: 40)) == nil)
+    }
+
     @Test func d5300PairsRawWithJPEG() async throws {
         try await withCamera(.d5300) { camera in
             let shots = try await allShots(camera)

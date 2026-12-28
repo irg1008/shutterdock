@@ -98,7 +98,8 @@ struct GalleryScreen: View {
                             .contextMenu { selectButton(shot) } preview: { ShotPeek(model: model, shot: shot) }
                         }
                     } header: {
-                        DayHeader(model: model, day: day)
+                        let isAll = day.shots.allSatisfy { model.selection.contains($0.id) }
+                        GridHeader(title: day.title, isAllSelected: model.isSelecting ? isAll : nil) { model.toggle(day) }
                     }
                 }
             }
@@ -133,17 +134,19 @@ struct GalleryScreen: View {
     }
 }
 
-private struct DayHeader: View {
-    let model: GalleryModel
-    let day: GalleryModel.Day
+/// The title above a group of photos, with a button to select them all.
+struct GridHeader: View {
+    let title: String
+    /// Nil while not selecting.
+    let isAllSelected: Bool?
+    let toggle: () -> Void
 
     var body: some View {
         HStack {
-            Text(day.title).font(.headline)
+            Text(title).font(.headline)
             Spacer()
-            if model.isSelecting {
-                let all = day.shots.allSatisfy { model.selection.contains($0.id) }
-                Button(all ? "Deselect" : "Select all") { model.toggle(day) }.font(.subheadline)
+            if let isAllSelected {
+                Button(isAllSelected ? "Deselect" : "Select all", action: toggle).font(.subheadline)
             }
         }
         .frame(minHeight: 44)

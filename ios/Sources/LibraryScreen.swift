@@ -1,4 +1,5 @@
 import AVKit
+import CameraKit
 import Photos
 import SwiftUI
 
@@ -153,13 +154,18 @@ private struct AlbumScreen: View {
     }
 }
 
+private enum Grouping: String, CaseIterable {
+    case day = "Day", month = "Month", camera = "Camera", none = "No groups"
+}
+
 /// A grid of photos from Apple Photos, with selecting and sorting into albums.
 private struct AlbumPhotos<Header: View>: View {
     @Environment(LibraryModel.self) private var library
     let album: AlbumInfo
     let isDownloads: Bool
     @ViewBuilder let header: Header
-    @State private var assets: [PHAsset] = []
+    @AppStorage("grouping") private var grouping = Grouping.day
+    @State private var groups: [PhotoGroup] = []
     @State private var isSelecting = false
     @State private var selection: Set<String> = []
     @State private var opened: OpenedPhoto?
@@ -167,25 +173,58 @@ private struct AlbumPhotos<Header: View>: View {
 
     private struct OpenedPhoto: Identifiable, Hashable { let id: String }
 
+    private struct PhotoGroup: Identifiable {
+        let id: String
+        var assets: [PHAsset]
+    }
+
+    private struct Contents: Equatable {
+        let version: Int
+        let grouping: Grouping
+    }
+
+    /// In the order shown, so that swiping follows the grid.
+    private var assets: [PHAsset] { groups.flatMap(\.assets) }
+
     var body: some View {
         ScrollView {
             header
             LazyVGrid(columns: photoColumns, spacing: 2) {
-                ForEach(assets, id: \.localIdentifier) { asset in
-                    Button { tap(asset.localIdentifier) } label: {
-                        tile(asset).matchedTransitionSource(id: asset.localIdentifier, in: zoom)
+                ForEach(groups) { group in
+                    Section {
+                        ForEach(group.assets, id: \.localIdentifier) { asset in
+                            Button { tap(asset.localIdentifier) } label: {
+                                tile(asset).matchedTransitionSource(id: asset.localIdentifier, in: zoom)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    } header: {
+                        if grouping != .none {
+                            let ids = Set(group.assets.map(\.localIdentifier))
+                            let isAll = ids.isSubset(of: selection)
+                            GridHeader(title: group.id, isAllSelected: isSelecting ? isAll : nil) {
+                                if isAll { selection.subtract(ids) } else { selection.formUnion(ids) }
+                            }
+                        }
                     }
-                    .buttonStyle(.plain)
                 }
             }
-            if assets.isEmpty {
+            if groups.isEmpty {
                 ContentUnavailableView("No photos", systemImage: "photo", description: Text(
                     isDownloads ? "Download some from a camera." : "In Library, tap Select to add photos to this album."
                 ))
             }
         }
         .toolbar {
-            if !assets.isEmpty {
+            if !groups.isEmpty {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu("Group photos", systemImage: "rectangle.grid.1x2") {
+                        Picker("Group by", selection: $grouping) {
+                            ForEach(Grouping.allCases, id: \.self) { Text($0.rawValue) }
+                        }
+                    }
+                }
+                ToolbarSpacer(.fixed, placement: .topBarTrailing)
                 ToolbarItem(placement: .topBarTrailing) {
                     Button(isSelecting ? "Cancel" : "Select") {
                         isSelecting.toggle()
@@ -198,7 +237,32 @@ private struct AlbumPhotos<Header: View>: View {
         .navigationDestination(item: $opened) { photo in
             AssetViewer(assets: assets, start: photo.id).navigationTransition(.zoom(sourceID: photo.id, in: zoom))
         }
-        .task(id: library.version) { assets = PhotoLibrary.assets(in: album.id) }
+        .task(id: Contents(version: library.version, grouping: grouping)) { await load() }
+    }
+
+    private func load() async {
+        let all = PhotoLibrary.assets(in: album.id)
+        let cameras = grouping == .camera ? await PhotoLibrary.cameras(of: all.map(\.localIdentifier)) : [:]
+        guard !Task.isCancelled else { return }
+        var groups: [PhotoGroup] = []
+        for asset in all {
+            let title = title(of: asset, cameras)
+            if let index = groups.lastIndex(where: { $0.id == title }) {
+                groups[index].assets.append(asset)
+            } else {
+                groups.append(PhotoGroup(id: title, assets: [asset]))
+            }
+        }
+        self.groups = groups
+    }
+
+    private func title(of asset: PHAsset, _ cameras: [String: String]) -> String {
+        switch grouping {
+        case .day: asset.creationDate.map(dayTitle) ?? "No date"
+        case .month: asset.creationDate?.formatted(.dateTime.month(.wide).year()) ?? "No date"
+        case .camera: cameras[asset.localIdentifier] ?? "Other cameras"
+        case .none: ""
+        }
     }
 
     private func tap(_ id: String) {
@@ -287,6 +351,8 @@ struct AssetTile: View {
 private struct AssetViewer: View {
     let assets: [PHAsset]
     @State private var current: String?
+    @State private var details: ShotDetails?
+    @State private var showsInfo = false
 
     init(assets: [PHAsset], start: String) {
         self.assets = assets
@@ -301,7 +367,44 @@ private struct AssetViewer: View {
         }
         .navigationTitle(asset?.creationDate?.formatted(.dateTime.day().month().hour().minute()) ?? "")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            Button("Photo details", systemImage: "info.circle") { showsInfo = true }
+        }
         .toolbarVisibility(.hidden, for: .tabBar)
+        .safeAreaInset(edge: .bottom) { if let details { ExposureLine(details: details) } }
+        .sheet(isPresented: $showsInfo) { if let asset { AssetInfo(asset: asset, details: details) } }
+        .task(id: current) {
+            details = nil
+            guard let current else { return }
+            let found = await PhotoLibrary.details(of: current)
+            if !Task.isCancelled { details = found }
+        }
+    }
+}
+
+private struct AssetInfo: View {
+    let asset: PHAsset
+    let details: ShotDetails?
+
+    var body: some View {
+        NavigationStack {
+            List {
+                LabeledContent("Name", value: PhotoLibrary.names(of: asset).joined(separator: "\n"))
+                if let date = asset.creationDate {
+                    LabeledContent("Taken", value: date.formatted(date: .long, time: .shortened))
+                }
+                LabeledContent("Dimensions", value: "\(asset.pixelWidth) × \(asset.pixelHeight)")
+                if asset.mediaType == .video {
+                    LabeledContent(
+                        "Length", value: Duration.seconds(asset.duration).formatted(.time(pattern: .minuteSecond))
+                    )
+                }
+                if let details { DetailRows(details: details) }
+            }
+            .navigationTitle("Details")
+            .navigationBarTitleDisplayMode(.inline)
+        }
+        .presentationDetents([.medium, .large])
     }
 }
 
@@ -360,7 +463,7 @@ private struct PlayerScreen: View {
             guard let video = await PhotoLibrary.video(for: asset) else { return failed = true }
             // Without this, the silent switch also mutes videos.
             try? AVAudioSession.sharedInstance().setCategory(.playback)
-            let player = AVPlayer(playerItem: AVPlayerItem(asset: video))
+            let player = AVPlayer(playerItem: AVPlayerItem(asset: video.asset))
             self.player = player
             player.play()
         }

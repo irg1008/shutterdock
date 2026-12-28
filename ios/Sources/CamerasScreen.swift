@@ -14,7 +14,7 @@ struct CamerasScreen: View {
             ScrollView {
                 VStack(spacing: 12) {
                     ForEach(cameras) { camera in
-                        CameraCard(camera: camera, isMain: camera == lastCamera) { open(camera) }
+                        CameraCard(camera: camera) { open(camera) }
                     }
                     Label("Join the camera's wifi in Settings first, with any VPN off.", systemImage: "wifi")
                         .font(.footnote)
@@ -51,7 +51,6 @@ struct CamerasScreen: View {
 
 private struct CameraCard: View {
     let camera: CameraID
-    let isMain: Bool
     let connect: () -> Void
     @State private var showsHelp = false
 
@@ -74,21 +73,14 @@ private struct CameraCard: View {
                     .foregroundStyle(.secondary)
                     .frame(width: 44, height: 44)
             }
-            if isMain {
-                connectButton.buttonStyle(.glassProminent)
-            } else {
-                connectButton.buttonStyle(.glass)
-            }
+            Button(action: connect) { Text("Connect").font(.headline).frame(maxWidth: .infinity) }
+                .buttonStyle(.glass)
+                .controlSize(.large)
+                .accessibilityLabel("Connect to \(camera.name)")
         }
         .padding()
         .background(.background.secondary, in: .rect(cornerRadius: 26))
         .sheet(isPresented: $showsHelp) { ConnectionHelp(camera: camera) }
-    }
-
-    private var connectButton: some View {
-        Button(action: connect) { Text("Connect").font(.headline).frame(maxWidth: .infinity) }
-            .controlSize(.large)
-            .accessibilityLabel("Connect to \(camera.name)")
     }
 }
 

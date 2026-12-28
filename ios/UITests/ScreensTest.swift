@@ -27,6 +27,10 @@ final class ScreensTest: XCTestCase {
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
     }
 
+    private func exposure(_ text: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
+    }
+
     private func allowPhotos() {
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let allow = springboard.buttons["Allow Full Access"]
@@ -49,6 +53,7 @@ final class ScreensTest: XCTestCase {
 
         photo("DSCF2350").tap()
         XCTAssert(app.buttons["Download"].waitForExistence(timeout: 10))
+        XCTAssert(exposure("ISO 200").waitForExistence(timeout: 20))
         shot("04-viewer")
         app.navigationBars.buttons.firstMatch.tap()
 
@@ -73,6 +78,21 @@ final class ScreensTest: XCTestCase {
         XCTAssert(photos.firstMatch.waitForExistence(timeout: 15))
         XCTAssertEqual(photos.count, 3)
 
+        app.buttons["Group photos"].tap()
+        app.buttons["Camera"].tap()
+        XCTAssert(app.staticTexts["Fujifilm X30"].waitForExistence(timeout: 20))
+        shot("20-by-camera")
+        photos.firstMatch.tap()
+        XCTAssert(exposure("Fujifilm X30").waitForExistence(timeout: 20))
+        app.buttons["Photo details"].tap()
+        XCTAssert(app.staticTexts["Shutter speed"].waitForExistence(timeout: 10))
+        shot("21-photo-details")
+        app.swipeDown(velocity: .fast)
+        XCTAssert(app.staticTexts["Shutter speed"].waitForNonExistence(timeout: 10))
+        shot("22-library-viewer")
+        app.navigationBars.buttons.firstMatch.tap()
+
+        XCTAssert(app.buttons["New album"].waitForExistence(timeout: 10))
         app.buttons["New album"].tap()
         app.textFields["Name"].typeText("Mountains")
         app.buttons["Create"].tap()

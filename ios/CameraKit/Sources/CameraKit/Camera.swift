@@ -160,9 +160,14 @@ public protocol CameraSession: Actor {
     func thumbnail(of shot: Shot) async throws -> Data
     /// A larger JPEG for viewing.
     func preview(of shot: Shot) async throws -> Data
+    /// The start of the original file, which says how the photo was taken.
+    func beginning(of shot: Shot) async throws -> Data
     func download(_ file: CameraFile, to folder: URL, progress: @escaping ProgressHandler) async throws -> DownloadedFile
     func disconnect() async
 }
+
+/// Enough for the details in every sample file, which end within 5 KB.
+let beginningLength = 16384
 
 public enum CameraError: LocalizedError, Equatable {
     case unreachable

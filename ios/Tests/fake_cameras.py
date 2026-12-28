@@ -17,6 +17,7 @@ from pathlib import Path
 from xml.sax.saxutils import escape
 
 from PIL import Image, ImageDraw, ImageFilter
+from PIL.TiffImagePlugin import IFDRational
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 import test_d5300_test  # noqa: E402
@@ -38,7 +39,7 @@ def orientation(seed):
     return 8 if seed % 5 == 4 else 1
 
 
-def picture(seed, size=(1800, 1200), tagged=True):
+def picture(seed, size=(1800, 1200)):
     """A made-up landscape: a sky, a sun and some hills."""
     rand = random.Random(seed)
     sky, middle, front = PALETTES[seed % len(PALETTES)]
@@ -61,26 +62,45 @@ def picture(seed, size=(1800, 1200), tagged=True):
     if orientation(seed) == 8:
         # Stored on its side, like a real camera does.
         image = image.crop((250, 0, 650, 600)).rotate(-90, expand=True)
-    exif = Image.Exif()
-    if tagged:
-        exif[0x112] = orientation(seed)
     out = io.BytesIO()
-    image.resize(size).save(out, "JPEG", quality=88, exif=exif)
+    image.resize(size).save(out, "JPEG", quality=88)
     return out.getvalue()
 
 
+# Nikon only names the lens in its own part of the file: 18-140 mm f/3.5-5.6.
+NIKON_NOTES = b"Nikon\0\x02\x11\0\0II*\0" + struct.pack(
+    "<IHHHIII8I", 8, 1, 0x84, 5, 4, 26, 0, 180, 10, 1400, 10, 35, 10, 56, 10
+)
+
+
+def exif(seed, make, model):
+    """How the photo was taken, as cameras write it at the start of a file."""
+    tags = Image.Exif()
+    tags.endian = "<"
+    tags[0x10F], tags[0x110], tags[0x112] = make, model, orientation(seed)
+    photo = tags.get_ifd(0x8769)
+    photo[0x829A] = IFDRational(1, [60, 125, 250, 500][seed % 4])
+    photo[0x829D] = IFDRational([28, 40, 56, 80][seed % 4], 10)
+    photo[0x8827] = [200, 400, 800, 1600][seed % 4]
+    photo[0x920A] = IFDRational([71, 180, 350, 500][seed % 4], 10)
+    if "NIKON" in make:
+        photo[0x927C] = NIKON_NOTES
+    return tags.tobytes()
+
+
+def tagged(jpeg, tags):
+    return jpeg[:2] + b"\xff\xe1" + struct.pack(">H", len(tags) + 2) + tags + jpeg[2:]
+
+
 FULL = [picture(seed) for seed in range(24)]
-MEDIUM = [picture(seed, (1200, 800), tagged=False) for seed in range(24)]
-SMALL = [picture(seed, (320, 214), tagged=False) for seed in range(24)]
-RAW = [
-    b"MM\0*" + struct.pack(">IHHHIHHI", 8, 1, 0x112, 3, 1, orientation(seed), 0, 0) + b"r" * 1_400_000
-    for seed in range(24)
-]
-# Not checked on the real GX8: whether its thumbnails say how it was held.
-TAGGED = [picture(seed, (320, 214)) for seed in range(24)]
+MEDIUM = [picture(seed, (1200, 800)) for seed in range(24)]
+SMALL = [picture(seed, (320, 214)) for seed in range(24)]
+FUJIFILM, NIKON, PANASONIC = (
+    [exif(seed, *names) for seed in range(24)]
+    for names in (("FUJIFILM", "X30"), ("NIKON CORPORATION", "NIKON D5300"), ("Panasonic", "DMC-GX8"))
+)
 # A real three-second clip, so that Photos accepts it, padded to need several requests.
 CLIP = (Path(__file__).parent / "clip.mov").read_bytes() + struct.pack(">I4s", 1_500_008, b"free") + bytes(1_500_000)
-LUMIX_RAW = b"IIU\x00" + b"r" * 1_400_000
 
 
 def taken(index):
@@ -90,7 +110,7 @@ def taken(index):
 
 class X30(test_x30_test.FakeCamera):
     def __init__(self):
-        files = [(f"DSCF{2350 - i}.JPG", 0x3801, FULL[i], taken(i)) for i in range(24)]
+        files = [(f"DSCF{2350 - i}.JPG", 0x3801, tagged(FULL[i], FUJIFILM[i]), taken(i)) for i in range(24)]
         files[5] = ("DSCF2345.MOV", 0x300D, CLIP, taken(5))
         self.originals = files
         self.copies = [
@@ -121,8 +141,8 @@ class D5300(test_d5300_test.FakeCamera):
                 continue
             # Every third photo is RAW only, as on the owner's card.
             if i % 3 != 2:
-                items[0x291A0000 + number] = (0x3801, f"DSC_{number:04}.JPG", FULL[seed], taken(i))
-            items[0x091A0000 + number] = (0x3000, f"DSC_{number:04}.NEF", RAW[seed], taken(i))
+                items[0x291A0000 + number] = (0x3801, f"DSC_{number:04}.JPG", tagged(FULL[seed], NIKON[seed]), taken(i))
+            items[0x091A0000 + number] = (0x3000, f"DSC_{number:04}.NEF", NIKON[seed][6:] + b"r" * 1_400_000, taken(i))
         super().__init__(items=items, port=15740)
         threading.Thread(target=self.keep_serving, daemon=True).start()
 
@@ -148,9 +168,11 @@ class GX8(test_gx8_test.FakeCamera):
     def do_GET(self):
         if match := re.fullmatch(r"/D([TLO])(\d{4})\.JPG", self.path):
             seed = int(match[2]) % 24
-            return self.reply(TAGGED[seed] if match[1] == "T" else FULL[seed])
+            # Not checked on the real GX8: whether its small pictures have these details.
+            return self.reply(tagged(SMALL[seed] if match[1] == "T" else FULL[seed], PANASONIC[seed]))
         if self.path.endswith((".RW2", ".RAW")):
-            return self.reply(LUMIX_RAW)
+            seed = int(self.path[3:7]) % 24
+            return self.reply(b"IIU\0" + PANASONIC[seed][10:] + b"r" * 1_400_000)
         if self.path.endswith(".MP4"):
             return self.reply(CLIP)
         super().do_GET()

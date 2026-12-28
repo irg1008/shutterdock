@@ -1,6 +1,12 @@
 import CameraKit
 import SwiftUI
 
+func dayTitle(_ date: Date) -> String {
+    if Calendar.current.isDateInToday(date) { return "Today" }
+    if Calendar.current.isDateInYesterday(date) { return "Yesterday" }
+    return date.formatted(.dateTime.weekday(.wide).day().month(.wide).year())
+}
+
 /// Everything shown for one connected camera.
 @MainActor @Observable
 final class GalleryModel {
@@ -20,10 +26,7 @@ final class GalleryModel {
         var shots: [Shot]
         /// The GX8 doesn't say when its photos were taken.
         var title: String {
-            if id == .distantPast { return "Newest first" }
-            if Calendar.current.isDateInToday(id) { return "Today" }
-            if Calendar.current.isDateInYesterday(id) { return "Yesterday" }
-            return id.formatted(.dateTime.weekday(.wide).day().month(.wide).year())
+            id == .distantPast ? "Newest first" : dayTitle(id)
         }
     }
 
@@ -45,6 +48,7 @@ final class GalleryModel {
     private(set) var reachedEnd = false
     private(set) var transfer: Transfer?
     private(set) var downloaded: Set<String>
+    private(set) var details: [String: ShotDetails] = [:]
     var notice: Notice?
     var selection: Set<String> = []
     var isSelecting = false {
@@ -208,6 +212,18 @@ final class GalleryModel {
         return data
     }
 
+    /// How the photo was taken. Its preview may already say it, which saves asking the camera.
+    func loadDetails(of shot: Shot) async {
+        guard shot.video == nil, details[shot.id] == nil else { return }
+        if let data = previews.object(forKey: shot.id as NSString), let known = ShotDetails(data as Data),
+            known.exposure != nil {
+            details[shot.id] = known
+            return
+        }
+        guard transfer == nil, !Task.isCancelled, let session else { return }
+        do { details[shot.id] = ShotDetails(try await session.beginning(of: shot)) } catch { check(error) }
+    }
+
     private func decode(_ data: Data) async -> UIImage? { await UIImage(data: data)?.byPreparingForDisplay() }
 
     func toggle(_ shot: Shot) {
@@ -300,7 +316,7 @@ final class GalleryModel {
             urls.append(result.url)
             reduced = reduced || result.isReduced
         }
-        try await PhotoLibrary.save(urls)
+        try await PhotoLibrary.save(urls, from: camera.name)
         return reduced
     }
 }

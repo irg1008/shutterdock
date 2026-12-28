@@ -101,6 +101,14 @@ actor X30Camera: CameraSession {
         return data.oriented(shot.orientation)
     }
 
+    func beginning(of shot: Shot) async throws -> Data {
+        guard let file = shot.jpeg, case .handle(let handle) = file.location else { throw CameraError.refused("details") }
+        if let known = viewed.first(where: { $0.file == file }) { return known.data.prefix(beginningLength) }
+        return try await prepared(small: false) {
+            try await request(PTP.getPartialObject, [handle, 0, UInt32(beginningLength)])
+        }
+    }
+
     func download(
         _ file: CameraFile, to folder: URL, progress: @escaping ProgressHandler
     ) async throws -> DownloadedFile {
@@ -127,6 +135,16 @@ actor X30Camera: CameraSession {
         _ file: CameraFile, small: Bool, to folder: URL, progress: @escaping ProgressHandler
     ) async throws -> DownloadedFile {
         guard case .handle(let handle) = file.location else { throw CameraError.refused("file") }
+        return try await prepared(small: small) {
+            guard let info = try await describe(handle) else { throw CameraError.refused(file.name) }
+            return try await fetchFile(file, size: info.size, to: folder, progress: progress) { offset, length in
+                try await request(PTP.getPartialObject, [handle, offset, length])
+            }
+        }
+    }
+
+    /// Sets the camera up to send file contents, and sets it back afterwards.
+    private func prepared<T: Sendable>(small: Bool, _ work: () async throws -> T) async throws -> T {
         await turn.enter()
         defer { turn.leave() }
         try Task.checkCancellation()
@@ -139,14 +157,9 @@ actor X30Camera: CameraSession {
             try await sendOriginals()
         }
         try await set(Property.realSizes, UInt16(1))
-        let result: Result<DownloadedFile, any Error>
+        let result: Result<T, any Error>
         do {
-            guard let info = try await describe(handle) else { throw CameraError.refused(file.name) }
-            result = .success(
-                try await fetchFile(file, size: info.size, to: folder, progress: progress) { offset, length in
-                    try await request(PTP.getPartialObject, [handle, offset, length])
-                }
-            )
+            result = .success(try await work())
         } catch {
             result = .failure(error)
         }

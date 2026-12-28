@@ -60,6 +60,31 @@ actor LumixCamera: CameraSession {
     func thumbnail(of shot: Shot) async throws -> Data { try await small(shot.thumbnail) }
     func preview(of shot: Shot) async throws -> Data { try await small(shot.preview ?? shot.thumbnail) }
 
+    func beginning(of shot: Shot) async throws -> Data {
+        guard let url = (shot.jpeg ?? shot.raw)?.url else { throw CameraError.refused("details") }
+        await turn.enter()
+        defer { turn.leave() }
+        try Task.checkCancellation()
+        var request = URLRequest(url: url)
+        request.setValue("bytes=0-\(beginningLength - 1)", forHTTPHeaderField: "Range")
+        do {
+            let (bytes, response) = try await session.bytes(for: request)
+            // The camera may ignore the range and send everything, so stop once there is enough.
+            defer { bytes.task.cancel() }
+            let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+            guard [200, 206].contains(status) else { throw CameraError.refused("\(status)") }
+            var data = Data()
+            for try await byte in bytes {
+                data.append(byte)
+                if data.count == beginningLength { break }
+            }
+            return data
+        } catch let error as URLError {
+            if error.code == .cancelled { throw CancellationError() }
+            throw CameraError.connectionLost
+        }
+    }
+
     func download(
         _ file: CameraFile, to folder: URL, progress: @escaping ProgressHandler
     ) async throws -> DownloadedFile {

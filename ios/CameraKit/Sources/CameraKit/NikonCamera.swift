@@ -87,6 +87,14 @@ actor NikonCamera: CameraSession {
         }
     }
 
+    func beginning(of shot: Shot) async throws -> Data {
+        guard case .handle(let handle)? = (shot.jpeg ?? shot.raw)?.location else { throw CameraError.refused("details") }
+        await turn.enter()
+        defer { turn.leave() }
+        try Task.checkCancellation()
+        return try await request(PTP.getPartialObject, [handle, 0, UInt32(beginningLength)])
+    }
+
     func download(
         _ file: CameraFile, to folder: URL, progress: @escaping ProgressHandler
     ) async throws -> DownloadedFile {
