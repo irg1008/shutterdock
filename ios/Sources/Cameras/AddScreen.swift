@@ -31,7 +31,8 @@ struct AddScreen: View {
     }
 
     private func row(_ offer: Offer) -> some View {
-        HStack {
+        HStack(spacing: 14) {
+            BrandLogo(name: offer.name).opacity(offer.brand == nil ? 0.45 : 1)
             VStack(alignment: .leading, spacing: 6) {
                 Text(offer.name).font(.body.weight(.medium))
                 HStack(spacing: 6) {
@@ -73,11 +74,7 @@ struct BrandGrid: View {
             ForEach(Offer.all.prefix(6)) { offer in
                 Button { if let brand = offer.brand { add(brand) } } label: {
                     VStack(spacing: 8) {
-                        Text(offer.name.prefix(1))
-                            .font(.title2.weight(.semibold))
-                            .foregroundStyle(offer.brand == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(.tint))
-                            .frame(width: 52, height: 52)
-                            .background(offer.brand == nil ? AnyShapeStyle(.fill.tertiary) : AnyShapeStyle(.tint.opacity(0.15)), in: .circle)
+                        BrandLogo(name: offer.name).opacity(offer.brand == nil ? 0.45 : 1)
                         VStack(spacing: 1) {
                             Text(offer.name).font(.subheadline.weight(.medium))
                             Text(offer.brand == nil ? "Soon" : "Add").font(.caption).foregroundStyle(.secondary)

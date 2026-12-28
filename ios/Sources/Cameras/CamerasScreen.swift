@@ -170,17 +170,8 @@ private struct BrandCard: View {
     var body: some View {
         VStack(spacing: 16) {
             HStack(spacing: 14) {
-                Image(systemName: "camera.fill")
-                    .font(.title2)
-                    .foregroundStyle(.tint)
-                    .frame(width: 48, height: 48)
-                    .background(.tint.opacity(0.15), in: .rect(cornerRadius: 14))
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(brand.name).font(.headline)
-                    Text("Tested with \(brand.tested.formatted(.list(type: .and)))")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                }
+                BrandLogo(name: brand.name)
+                Text(brand.name).font(.title3.weight(.semibold))
                 Spacer()
                 Menu {
                     Button("How to connect", systemImage: "questionmark.circle") { showsHelp = true }
@@ -253,11 +244,17 @@ struct ConnectionHelp: View {
 
     var body: some View {
         NavigationStack {
-            List(Array(steps.enumerated()), id: \.offset) { index, step in
-                Label {
-                    Text(step)
-                } icon: {
-                    Image(systemName: "\(index + 1).circle.fill").foregroundStyle(.tint)
+            List {
+                Section {
+                    ForEach(Array(steps.enumerated()), id: \.offset) { index, step in
+                        Label {
+                            Text(step)
+                        } icon: {
+                            Image(systemName: "\(index + 1).circle.fill").foregroundStyle(.tint)
+                        }
+                    }
+                } footer: {
+                    Text("Tested with \(brand.tested.formatted(.list(type: .and))). Other models may work too.")
                 }
             }
             .navigationTitle(brand.name)
