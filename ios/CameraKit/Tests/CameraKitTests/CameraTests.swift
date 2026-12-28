@@ -133,8 +133,9 @@ struct CameraTests {
     @Test func gx8ListsEveryPageAndDownloadsRawOnly() async throws {
         try await withCamera(.gx8) { camera in
             let shots = try await allShots(camera)
-            #expect(shots.count == 60)
-            #expect(Set(shots.map(\.id)).count == 60)
+            // The simulated camera lists 60, and one is an AVCHD video.
+            #expect(shots.count == 59)
+            #expect(Set(shots.map(\.id)).count == 59)
             #expect(shots.first?.name == "DO0059")
             #expect(shots[0].jpeg == nil)
             #expect(shots[1].jpeg != nil && shots[1].raw != nil)
@@ -182,7 +183,7 @@ struct CameraTests {
                 if let shots = try? await task.value { seen += shots.map(\.id) }
             }
             seen += try await allShots(camera).map(\.id)
-            #expect(seen.count == (id == .gx8 ? 60 : 24))
+            #expect(seen.count == (id == .gx8 ? 59 : 24))
             #expect(Set(seen).count == seen.count)
         }
     }

@@ -47,7 +47,9 @@ final class HTTPDownload: NSObject, URLSessionDataDelegate {
     ) {
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         state.withLock {
-            $0.expected = response.expectedContentLength
+            // Some Lumix cameras only give the size of a video in their own header.
+            let size = (response as? HTTPURLResponse)?.value(forHTTPHeaderField: "X-FILE_SIZE").flatMap { Int64($0) }
+            $0.expected = response.expectedContentLength >= 0 ? response.expectedContentLength : size ?? -1
             if status != 200 { $0.failure = .refused("\(status)") }
         }
         completionHandler(status == 200 ? .allow : .cancel)

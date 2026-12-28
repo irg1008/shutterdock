@@ -174,7 +174,12 @@ class GX8(test_gx8_test.FakeCamera):
             seed = int(self.path[3:7]) % 24
             return self.reply(b"IIU\0" + PANASONIC[seed][10:] + b"r" * 1_400_000)
         if self.path.endswith(".MP4"):
-            return self.reply(CLIP)
+            # Like the GX800, with the size only in its own header.
+            self.send_response(200)
+            self.send_header("X-FILE_SIZE", str(len(CLIP)))
+            self.end_headers()
+            self.wfile.write(CLIP)
+            return
         super().do_GET()
 
     def do_POST(self):
@@ -189,8 +194,11 @@ class GX8(test_gx8_test.FakeCamera):
             if number == self.COUNT - 1:
                 names.append(f"DO{number:04}.RAW")
             elif number == self.COUNT - 4:
-                # Not checked on the real GX8: how it lists videos.
+                # As listed by a GX800. Not checked on the real GX8.
                 names = [f"DT{number:04}.JPG", f"DO{number:04}.MP4"]
+            elif number == self.COUNT - 5:
+                # An AVCHD video on a GX800: a photo that isn't there.
+                names = ["DO193986560001.JPG"]
             else:
                 names += [f"DO{number:04}.JPG", f"DO{number:04}.RW2"]
             links = "".join(

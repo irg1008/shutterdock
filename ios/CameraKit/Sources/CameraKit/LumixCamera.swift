@@ -209,6 +209,9 @@ actor LumixCamera: CameraSession {
             // Only ever contact the camera, whatever the list says.
             guard let url = URL(string: link), url.scheme == "http", url.host() == endpoint.host else { continue }
             let name = url.lastPathComponent.uppercased()
+            // The GX800 lists AVCHD videos as photos that don't exist, with 12 digits instead of 7.
+            // Seen in https://github.com/klausweiss/lumix-upnp-dump.
+            if name.wholeMatch(of: /D[A-Z]\d{12}\.JPG/) != nil { continue }
             if CameraFile.videoExtensions.contains(url.pathExtension.uppercased()) {
                 // Like photos, the original's name starts with DO. Any other copy is only a fallback.
                 if video == nil || name.hasPrefix("DO") {

@@ -340,9 +340,6 @@ struct DownloadBar: View {
                             Image(systemName: "chevron.up.chevron.down").imageScale(.small)
                         }
                         .font(.headline)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 5)
-                        .background(.tint.opacity(0.2), in: .capsule)
                     }
                     .accessibilityLabel("Format, \(format.rawValue)")
                 } else {
