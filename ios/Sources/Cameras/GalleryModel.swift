@@ -298,27 +298,33 @@ final class GalleryModel {
         if start == nil, seen.isEmpty { return asksStart = true }
         notice = nil
         listed = shots.count
-        downloadTask = Task {
-            let wanted: [Shot]?
-            do {
-                wanted = try await findNew(from: start)
-                listed = nil
-            } catch {
-                listed = nil
-                check(error)
-                if !(error is CancellationError) { notice = Notice(text: error.localizedDescription, isError: true) }
-                return
-            }
-            guard let wanted else { return asksStart = true }
-            guard !wanted.isEmpty else {
-                notice = Notice(text: "Nothing new on the camera", isError: false)
-                return rememberSeen()
-            }
-            transfer = Transfer(number: 1, count: wanted.count, fraction: 0)
-            // After a stop or a problem, the next time still offers what is missing.
-            if await run(wanted, format, session) { rememberSeen() }
-            transfer = nil
+        downloadTask = Task { await getNew(from: start, format, session) }
+    }
+
+    private func getNew(from start: Start?, _ format: DownloadFormat, _ session: any CameraSession) async {
+        let wanted: [Shot]?
+        do {
+            wanted = try await findNew(from: start)
+            listed = nil
+        } catch {
+            listed = nil
+            check(error)
+            if !(error is CancellationError) { notice = Notice(text: error.localizedDescription, isError: true) }
+            return
         }
+        guard let wanted else {
+            asksStart = true
+            return
+        }
+        guard !wanted.isEmpty else {
+            notice = Notice(text: "Nothing new on the camera", isError: false)
+            rememberSeen()
+            return
+        }
+        transfer = Transfer(number: 1, count: wanted.count, fraction: 0)
+        // After a stop or a problem, the next time still offers what is missing.
+        if await run(wanted, format, session) { rememberSeen() }
+        transfer = nil
     }
 
     /// Nil when the last photos seen aren't on the card and it holds too much to download without asking.
