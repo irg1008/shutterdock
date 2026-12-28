@@ -217,9 +217,9 @@ actor X30Camera: CameraSession {
         let hello = Data(le: [82, 1, 0x8F53_E4F2, 0x5D48_A5AD, 0x0B7F_B287, 0xD0DE_D5D3, 0]) + name
         // It answers "busy" for a few seconds, or until someone presses OK on it.
         for attempt in 0..<60 {
-            try await channel.send(hello)
             let reply: Data
             do {
+                try await channel.send(hello)
                 reply = try await channel.packet(timeout: attempt == 0 ? endpoint.firstAnswer : 60)
             } catch where attempt == 0 {
                 throw CameraError.unreachable

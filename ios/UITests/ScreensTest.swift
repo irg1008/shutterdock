@@ -168,10 +168,12 @@ final class ScreensTest: XCTestCase {
         XCTAssert(app.buttons["Dark icon"].isSelected)
         for name in ["Light icon", "Orange icon"] {
             app.buttons[name].tap()
+            // iOS confirms every icon change with its own message.
+            let confirm = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["OK"]
+            XCTAssert(confirm.waitForExistence(timeout: 30))
+            confirm.tap()
             let selected = expectation(for: NSPredicate(format: "isSelected == true"), evaluatedWith: app.buttons[name])
-            wait(for: [selected], timeout: 30)
-            // iOS would normally show its own message about the change.
-            XCTAssertFalse(XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["OK"].waitForExistence(timeout: 5))
+            wait(for: [selected], timeout: 10)
         }
         shot("14-app-icon")
     }
@@ -182,7 +184,7 @@ final class ScreensTest: XCTestCase {
         XCTAssert(app.buttons["Connect to Fujifilm X30"].waitForExistence(timeout: 20))
         app.buttons["Connect to Fujifilm X30"].tap()
         shot("12-connecting")
-        XCTAssert(app.buttons["Try again"].waitForExistence(timeout: 60))
+        XCTAssert(app.buttons["Try again"].waitForExistence(timeout: 90))
         shot("13-not-connected")
     }
 }

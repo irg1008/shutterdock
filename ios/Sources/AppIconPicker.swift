@@ -12,24 +12,6 @@ enum AppIcon: String, CaseIterable, Identifiable {
     @MainActor static var current: AppIcon {
         allCases.first { $0.alternateName == UIApplication.shared.alternateIconName } ?? .dark
     }
-
-    /// Changes the icon without the message iOS shows about it.
-    /// Apple doesn't document this call, so use only `setAlternateIconName` in an App Store version.
-    @MainActor func use() async throws {
-        typealias Done = @convention(block) @Sendable (NSError?) -> Void
-        typealias Change = @convention(c) (NSObject, Selector, NSString?, @escaping Done) -> Void
-        let app = UIApplication.shared
-        let selector = NSSelectorFromString("_setAlternateIconName:completionHandler:")
-        guard app.responds(to: selector), let method = app.method(for: selector) else {
-            return try await app.setAlternateIconName(alternateName)
-        }
-        let change = unsafeBitCast(method, to: Change.self)
-        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
-            change(app, selector, alternateName as NSString?) { error in
-                if let error { continuation.resume(throwing: error) } else { continuation.resume() }
-            }
-        }
-    }
 }
 
 struct AppIconPicker: View {
@@ -79,7 +61,7 @@ struct AppIconPicker: View {
         guard icon != current else { return }
         Task {
             do {
-                try await icon.use()
+                try await UIApplication.shared.setAlternateIconName(icon.alternateName)
                 current = icon
             } catch {
                 failed = true
