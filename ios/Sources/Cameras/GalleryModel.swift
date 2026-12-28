@@ -289,7 +289,8 @@ final class GalleryModel {
     /// The new photos listed so far, and whether that is all of them.
     var new: (shots: [Shot], isComplete: Bool) {
         let fresh = shots.before(seen)
-        return ((fresh ?? shots).filter { !downloaded.contains($0.id) }, fresh != nil || reachedEnd)
+        let unsaved = (fresh ?? shots[...]).filter { !downloaded.contains($0.id) }
+        return (unsaved, fresh != nil || reachedEnd)
     }
 
     /// Without a start, this gets what was taken since the last time.
