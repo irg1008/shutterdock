@@ -53,7 +53,13 @@ final class ScreensTest: XCTestCase {
         app.navigationBars.buttons.firstMatch.tap()
 
         app.buttons["Select"].tap()
-        for name in ["DSCF2349", "DSCF2348", "DSCF2347"] { photo(name).tap() }
+        // A long press shows the photo larger, and its button selects it.
+        photo("DSCF2349").press(forDuration: 1.5)
+        XCTAssert(app.buttons["Select photo"].waitForExistence(timeout: 10))
+        shot("16-long-press")
+        app.buttons["Select photo"].tap()
+        XCTAssert(app.navigationBars["1 selected"].waitForExistence(timeout: 10))
+        for name in ["DSCF2348", "DSCF2347"] { photo(name).tap() }
         shot("05-selected")
         app.buttons["Download"].tap()
         allowPhotos()

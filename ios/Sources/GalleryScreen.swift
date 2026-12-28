@@ -95,6 +95,7 @@ struct GalleryScreen: View {
                                 ShotTile(model: model, shot: shot).matchedTransitionSource(id: shot.id, in: zoom)
                             }
                             .buttonStyle(.plain)
+                            .contextMenu { selectButton(shot) } preview: { ShotPeek(model: model, shot: shot) }
                         }
                     } header: {
                         DayHeader(model: model, day: day)
@@ -115,6 +116,15 @@ struct GalleryScreen: View {
         .safeAreaBar(edge: .bottom) {
             DownloadBar(model: model, shots: model.selectedShots)
         }
+    }
+
+    private func selectButton(_ shot: Shot) -> some View {
+        let isSelected = model.selection.contains(shot.id)
+        return Button(isSelected ? "Deselect photo" : "Select photo", systemImage: isSelected ? "circle" : "checkmark.circle") {
+            withAnimation { model.isSelecting = true }
+            model.toggle(shot)
+        }
+        .disabled(model.transfer != nil)
     }
 
     private func tap(_ shot: Shot) {
@@ -199,6 +209,40 @@ private struct ShotTile: View {
             .foregroundStyle(.white, isSelected ? Color.accentColor : .white)
             .shadow(radius: 2)
             .padding(5)
+    }
+}
+
+/// The larger photo shown by a long press, which leaves the selection alone.
+private struct ShotPeek: View {
+    let model: GalleryModel
+    let shot: Shot
+    @State private var preview: UIImage?
+    @State private var isLoading = true
+
+    // The shape has to be right from the start, since the popup keeps its first size.
+    private var shape: CGSize {
+        if let width = shot.width, let height = shot.height, width > 0, height > 0 {
+            return CGSize(width: width, height: height)
+        }
+        return model.cachedThumbnail(shot)?.size ?? CGSize(width: 4, height: 3)
+    }
+
+    var body: some View {
+        let scale = min(360 / shape.width, 480 / shape.height)
+        Color(.secondarySystemBackground)
+            .frame(width: shape.width * scale, height: shape.height * scale)
+            .overlay {
+                if let image = preview ?? model.cachedThumbnail(shot) {
+                    Image(uiImage: image).resizable().scaledToFill()
+                }
+            }
+            .clipped()
+            .overlay(alignment: .bottomTrailing) { if isLoading { ProgressView().tint(.white).padding(12) } }
+            .accessibilityLabel(shot.name)
+            .task {
+                preview = await model.preview(shot)
+                isLoading = false
+            }
     }
 }
 
