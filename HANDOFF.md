@@ -23,7 +23,7 @@ The living checklist is a Claude Doc: https://claude.ai/artifact/2FK2GXGEqqzsEDk
 - **GX8 laptop test: works on the real camera.** It listed the card and downloaded a complete full-size JPEG and RAW.
 - **D5300 and X30: nothing tested.** From general knowledge, not checked: the D5300 speaks PTP/IP, and the X30 speaks Fuji's own variant and probably sends JPEG only.
 - **iPhone app: not started.**
-- **Git:** the code is committed on `main`. Its intended home is a private GitHub repository under `irg1008`; `git remote -v` shows the address.
+- **Git:** `main` is pushed to https://github.com/irg1008/wifi-cam, which is public by the owner's choice.
 
 Still open on the GX8:
 
@@ -41,7 +41,7 @@ The fallback is iloader, a PC tool that installs an IPA over a cable, repeated e
 Build an empty test app and get it onto the iPhone, before writing any camera code. The owner has been asked about this but has not said yes yet. To settle first:
 
 1. **What does the new computer run?** On a Mac, Xcode can build and install the app directly with a free Apple ID, so GitHub builds, iloader and SideStore may all be unnecessary. The 7-day limit still applies.
-2. **If it isn't a Mac:** should the GitHub repository become public? Public ones get free Mac builds but show the code to everyone. Private ones use up a monthly allowance quickly.
+2. **If it isn't a Mac:** build with GitHub Actions. The repository is public, so the Mac builds are free.
 
 Two alternatives were suggested, and the owner has not reported trying either:
 
