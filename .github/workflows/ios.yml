@@ -69,7 +69,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        test: [testX30DownloadAndLibrary, testVideo, testGetAllNew, testRawCameras, testCamerasOfABrand, testUnreachableCamera, testAppIcon]
+        test: [testX30DownloadAndLibrary, testVideo, testGetAllNew, testRawCameras, testCamerasOfABrand, testAddingBrands, testEditAndShare, testUnreachableCamera, testAppIcon]
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7

@@ -1,0 +1,401 @@
+import EditKit
+import Photos
+import SwiftUI
+import UniformTypeIdentifiers
+
+/// Looks, light and color, and cropping for one photo of the Library.
+struct EditorScreen: View {
+    let asset: PHAsset
+    let saved: () -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var model: EditorModel
+    @State private var tool = Tool.looks
+    @State private var showsBefore = false
+    @State private var asksDiscard = false
+
+    enum Tool: String, CaseIterable { case looks = "Looks", adjust = "Adjust", crop = "Crop" }
+
+    init(asset: PHAsset, looks: LookStore, saved: @escaping () -> Void) {
+        self.asset = asset
+        self.saved = saved
+        _model = State(initialValue: EditorModel(looks: looks))
+    }
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if case .failed(let text) = model.phase {
+                    ContentUnavailableView("Can't edit this photo", systemImage: "photo.badge.exclamationmark", description: Text(text))
+                } else {
+                    VStack(spacing: 0) {
+                        photo
+                        tools
+                    }
+                }
+            }
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { toolbar }
+        }
+        .preferredColorScheme(.dark)
+        .interactiveDismissDisabled()
+        .task { await model.open(asset) }
+        .alert("Edit", isPresented: Binding { model.problem != nil } set: { _ in model.problem = nil }) {
+            Button("OK") {}
+        } message: {
+            Text(model.problem ?? "")
+        }
+        .sensoryFeedback(.selection, trigger: tool)
+    }
+
+    @ToolbarContentBuilder private var toolbar: some ToolbarContent {
+        ToolbarItem(placement: .cancellationAction) {
+            Button("Cancel", role: .cancel) { if model.hasChanges { asksDiscard = true } else { dismiss() } }
+                .disabled(model.phase == .saving)
+                .confirmationDialog("Discard your changes?", isPresented: $asksDiscard, titleVisibility: .visible) {
+                    Button("Discard changes", role: .destructive) { dismiss() }
+                }
+        }
+        ToolbarItem(placement: .primaryAction) {
+            Menu("Reset", systemImage: "arrow.uturn.backward") {
+                Button("Clear all changes") { withAnimation { model.edit = PhotoEdit() } }
+                if model.isChanged {
+                    Button("Go back to the original", role: .destructive) { finish { await model.revert() } }
+                }
+            }
+            .disabled(model.phase != .ready || (model.edit == PhotoEdit() && !model.isChanged))
+        }
+        ToolbarSpacer(.fixed, placement: .primaryAction)
+        ToolbarItem(placement: .confirmationAction) {
+            if model.phase == .saving {
+                ProgressView()
+            } else {
+                Menu("Save") {
+                    Button("Save to this photo", systemImage: "checkmark") { finish { await model.save(asCopy: false) } }
+                    Button("Save as a copy", systemImage: "plus.square.on.square") { finish { await model.save(asCopy: true) } }
+                }
+                .buttonStyle(.glassProminent)
+                .disabled(model.phase != .ready || !model.hasChanges)
+            }
+        }
+    }
+
+    private func finish(_ work: @escaping () async -> Bool) {
+        Task {
+            guard await work() else { return }
+            saved()
+            dismiss()
+        }
+    }
+
+    @ViewBuilder private var photo: some View {
+        ZStack {
+            if let picture = showsBefore ? model.before : model.picture {
+                Image(decorative: picture, scale: 1).resizable().scaledToFit()
+                    .accessibilityElement()
+                    .accessibilityLabel(showsBefore ? "Original photo" : "Edited photo")
+            } else {
+                ProgressView().controlSize(.large)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .padding(.horizontal, tool == .crop ? 16 : 0)
+        .contentShape(.rect)
+        .modifier(CropGestures(crop: $model.edit.crop, shape: model.shape, isActive: tool == .crop))
+        .onLongPressGesture(minimumDuration: 0.25, maximumDistance: 20) {} onPressingChanged: { isPressing in
+            if tool != .crop { showsBefore = isPressing }
+        }
+        .overlay(alignment: .top) {
+            if showsBefore {
+                Text("Original").font(.footnote.weight(.semibold)).padding(.horizontal, 12).padding(.vertical, 6).glassEffect()
+            }
+        }
+    }
+
+    private var tools: some View {
+        VStack(spacing: 14) {
+            Group {
+                switch tool {
+                case .looks: LooksTool(model: model)
+                case .adjust: AdjustTool(edit: $model.edit)
+                case .crop: CropTool(crop: $model.edit.crop)
+                }
+            }
+            .frame(height: 142)
+            Picker("Tool", selection: $tool.animation(.snappy)) {
+                ForEach(Tool.allCases, id: \.self) { Text($0.rawValue) }
+            }
+            .pickerStyle(.segmented)
+            .padding(.horizontal)
+        }
+        .padding(.vertical, 12)
+        .disabled(model.phase != .ready)
+    }
+}
+
+/// Drag and pinch to choose the part to keep.
+private struct CropGestures: ViewModifier {
+    @Binding var crop: Crop
+    let shape: Double
+    let isActive: Bool
+    @State private var start: Crop?
+    @State private var size = CGSize(width: 1, height: 1)
+
+    func body(content: Content) -> some View {
+        content
+            .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
+            .gesture(drag.simultaneously(with: pinch), isEnabled: isActive)
+    }
+
+    private var drag: some Gesture {
+        DragGesture()
+            .onChanged { value in
+                let from = start ?? crop
+                start = from
+                // About half the hidden part for a drag across half the screen.
+                let speed = 4 / max(1, crop.zoom)
+                crop.x = min(1, max(-1, from.x - value.translation.width / size.width * speed))
+                crop.y = min(1, max(-1, from.y + value.translation.height / size.height * speed))
+            }
+            .onEnded { _ in start = nil }
+    }
+
+    private var pinch: some Gesture {
+        MagnifyGesture()
+            .onChanged { value in
+                let from = start ?? crop
+                start = from
+                crop.zoom = min(5, max(1, from.zoom * value.magnification))
+            }
+            .onEnded { _ in start = nil }
+    }
+}
+
+private struct LooksTool: View {
+    @Bindable var model: EditorModel
+    @State private var isImporting = false
+    @State private var isNaming = false
+    @State private var name = ""
+    @State private var deleting: Look?
+
+    var body: some View {
+        VStack(spacing: 10) {
+            ScrollView(.horizontal) {
+                HStack(spacing: 10) {
+                    Menu {
+                        Button("Import a LUT (.cube)", systemImage: "square.and.arrow.down") { isImporting = true }
+                        Button("Save these colors as a look", systemImage: "plus") { isNaming = true }
+                            .disabled(model.edit.color == ColorEdit() && model.edit.look == nil)
+                    } label: {
+                        tile("Add", isOn: false) { Image(systemName: "plus").font(.title2) }
+                    }
+                    Button { model.edit.look = nil } label: {
+                        tile("None", isOn: model.edit.look == nil) {
+                            if let before = model.before { Image(decorative: before, scale: 1).resizable().scaledToFill() }
+                        }
+                    }
+                    ForEach(model.looks.looks) { look in button(look) }
+                }
+                .padding(.horizontal)
+                .buttonStyle(.plain)
+            }
+            .scrollIndicators(.hidden)
+            if model.edit.look != nil {
+                LabeledSlider(name: "Strength", value: $model.edit.strength, range: 0...1)
+            } else {
+                Text("Hold the photo to see the original").font(.footnote).foregroundStyle(.secondary).frame(height: 32)
+            }
+        }
+        .fileImporter(isPresented: $isImporting, allowedContentTypes: [UTType(filenameExtension: "cube") ?? .data, .data]) {
+            if case .success(let file) = $0 { open(file) }
+        }
+        .alert("Name this look", isPresented: $isNaming) {
+            TextField("Name", text: $name)
+            Button("Cancel", role: .cancel) { name = "" }
+            Button("Save", action: save)
+        } message: {
+            Text("It keeps light and color, not cropping, sharpness or vignette.")
+        }
+        .confirmationDialog("Delete this look?", isPresented: Binding { deleting != nil } set: { _ in deleting = nil }, titleVisibility: .visible) {
+            Button("Delete look", role: .destructive) {
+                guard let look = deleting else { return }
+                if model.edit.look == look.id { model.edit.look = nil }
+                do { try model.looks.delete(look) } catch { model.problem = error.localizedDescription }
+            }
+        } message: {
+            Text("Photos already saved with it don't change.")
+        }
+    }
+
+    private func button(_ look: Look) -> some View {
+        Button { model.edit.look = look.id } label: {
+            tile(look.name, isOn: model.edit.look == look.id) {
+                if let sample = model.samples[look.id] { Image(decorative: sample, scale: 1).resizable().scaledToFill() }
+            }
+        }
+        .contextMenu {
+            if let file = look.file {
+                ShareLink("Export LUT", item: file)
+                Button("Delete", systemImage: "trash", role: .destructive) { deleting = look }
+            }
+        }
+    }
+
+    private func tile(_ name: String, isOn: Bool, @ViewBuilder picture: () -> some View) -> some View {
+        VStack(spacing: 5) {
+            ZStack {
+                Rectangle().fill(.fill.tertiary)
+                picture()
+            }
+            .frame(width: 68, height: 68)
+            .clipShape(.rect(cornerRadius: 14))
+            .overlay { if isOn { RoundedRectangle(cornerRadius: 14).strokeBorder(.tint, lineWidth: 3) } }
+            Text(name).font(.caption.weight(isOn ? .semibold : .regular)).lineLimit(1).frame(width: 68)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(name == "Add" ? "Add a look" : name == "None" ? "No look" : "Look \(name)")
+        .accessibilityAddTraits(isOn ? [.isButton, .isSelected] : .isButton)
+    }
+
+    private func open(_ file: URL) {
+        Task {
+            do {
+                model.edit.look = try await model.looks.importLook(from: file)
+                model.edit.strength = 1
+                await model.loadSamples()
+            } catch {
+                model.problem = error.localizedDescription
+            }
+        }
+    }
+
+    private func save() {
+        let title = name.trimmingCharacters(in: .whitespaces)
+        name = ""
+        guard !title.isEmpty else { return }
+        Task {
+            do {
+                try model.looks.save(await model.currentCube(), named: title)
+                await model.loadSamples()
+            } catch {
+                model.problem = error.localizedDescription
+            }
+        }
+    }
+}
+
+private struct AdjustTool: View {
+    @Binding var edit: PhotoEdit
+    @State private var chosen = "Exposure"
+
+    private struct Setting: Identifiable {
+        let name: String
+        let symbol: String
+        let path: WritableKeyPath<PhotoEdit, Double>
+        var range = -1.0...1.0
+        var id: String { name }
+    }
+
+    private static let settings = [
+        Setting(name: "Exposure", symbol: "plusminus.circle", path: \.color.exposure),
+        Setting(name: "Contrast", symbol: "circle.lefthalf.filled", path: \.color.contrast),
+        Setting(name: "Highlights", symbol: "sun.max", path: \.color.highlights),
+        Setting(name: "Shadows", symbol: "moon", path: \.color.shadows),
+        Setting(name: "Warmth", symbol: "thermometer.medium", path: \.color.warmth),
+        Setting(name: "Tint", symbol: "drop.halffull", path: \.color.tint),
+        Setting(name: "Vibrance", symbol: "wand.and.sparkles", path: \.color.vibrance),
+        Setting(name: "Saturation", symbol: "paintpalette", path: \.color.saturation),
+        Setting(name: "Sharpness", symbol: "triangle", path: \.sharpness, range: 0...1),
+        Setting(name: "Vignette", symbol: "camera.filters", path: \.vignette, range: 0...1),
+    ]
+
+    var body: some View {
+        VStack(spacing: 14) {
+            ScrollView(.horizontal) {
+                HStack(spacing: 6) {
+                    ForEach(Self.settings) { setting in
+                        let isOn = chosen == setting.name
+                        Button { chosen = setting.name } label: {
+                            VStack(spacing: 5) {
+                                Image(systemName: setting.symbol)
+                                    .font(.title3)
+                                    .frame(width: 46, height: 46)
+                                    .background(isOn ? AnyShapeStyle(.tint.opacity(0.25)) : AnyShapeStyle(.fill.tertiary), in: .circle)
+                                    .overlay(alignment: .topTrailing) {
+                                        if edit[keyPath: setting.path] != 0 { Circle().fill(.tint).frame(width: 8, height: 8) }
+                                    }
+                                Text(setting.name).font(.caption).lineLimit(1)
+                            }
+                            .frame(width: 74)
+                            .foregroundStyle(isOn ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(isOn ? .isSelected : [])
+                    }
+                }
+                .padding(.horizontal, 10)
+            }
+            .scrollIndicators(.hidden)
+            if let setting = Self.settings.first(where: { $0.name == chosen }) {
+                LabeledSlider(name: setting.name, value: Binding { edit[keyPath: setting.path] } set: { edit[keyPath: setting.path] = $0 }, range: setting.range)
+            }
+        }
+    }
+}
+
+private struct CropTool: View {
+    @Binding var crop: Crop
+
+    private static let shapes: [(name: String, aspect: Double?)] = [
+        ("Original", nil), ("Square", 1), ("4:5", 4.0 / 5), ("9:16", 9.0 / 16), ("3:4", 3.0 / 4),
+        ("16:9", 16.0 / 9), ("3:2", 3.0 / 2),
+    ]
+
+    var body: some View {
+        VStack(spacing: 14) {
+            ScrollView(.horizontal) {
+                HStack(spacing: 8) {
+                    Button("Turn right", systemImage: "rotate.right") { withAnimation { crop.turns = (crop.turns + 1) % 4 } }
+                    Button("Flip", systemImage: "arrow.left.and.right.righttriangle.left.righttriangle.right") { crop.isFlipped.toggle() }
+                        .padding(.trailing, 6)
+                    ForEach(Self.shapes, id: \.name) { shape in
+                        Button { crop.aspect = shape.aspect } label: { Text(shape.name).labelStyle(.titleOnly) }
+                            .tint(crop.aspect == shape.aspect ? .orange : .primary)
+                            .accessibilityAddTraits(crop.aspect == shape.aspect ? .isSelected : [])
+                    }
+                }
+                .labelStyle(.iconOnly)
+                .buttonStyle(.glass)
+                .padding(.horizontal)
+            }
+            .scrollIndicators(.hidden)
+            LabeledSlider(name: "Straighten", value: $crop.angle, range: -20...20, unit: "°")
+            Text("Drag and pinch the photo to choose what stays").font(.footnote).foregroundStyle(.secondary)
+        }
+    }
+}
+
+/// A slider with its name and number. Tapping the number sets it back.
+private struct LabeledSlider: View {
+    let name: String
+    @Binding var value: Double
+    let range: ClosedRange<Double>
+    var unit = ""
+
+    private var number: String {
+        let shown = unit.isEmpty ? value * 100 : value
+        return (shown > 0.5 && range.lowerBound < 0 ? "+" : "") + shown.formatted(.number.precision(.fractionLength(0))) + unit
+    }
+
+    var body: some View {
+        HStack(spacing: 14) {
+            Slider(value: $value, in: range) { Text(name) }
+            Button(number) { value = name == "Strength" ? 1 : 0 }
+                .font(.subheadline.weight(.medium))
+                .monospacedDigit()
+                .frame(width: 48, alignment: .trailing)
+                .accessibilityLabel("Set \(name) back")
+        }
+        .frame(height: 32)
+        .padding(.horizontal)
+    }
+}

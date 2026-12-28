@@ -164,6 +164,12 @@ struct CameraTests {
         #expect(ShotDetails.name(make: nil, model: "X") == "X")
     }
 
+    @Test func filesOfOnePhotoAreJoined() {
+        let files = ["a/IMG_1.CR3", "a/IMG_1.JPG", "b/IMG_1.JPG", "a/IMG_1.MOV", "a/IMG_2.HEIC"].map { URL(filePath: "/" + $0) }
+        let groups = joinedByName(files).map { $0.map { String($0.path.dropFirst()) } }
+        #expect(groups == [["a/IMG_1.JPG", "a/IMG_1.CR3"], ["b/IMG_1.JPG"], ["a/IMG_1.MOV"], ["a/IMG_2.HEIC"]])
+    }
+
     @Test func brokenDetailsAreIgnored() {
         #expect(ShotDetails(Data()) == nil)
         #expect(ShotDetails(Data("II*\0".utf8) + Data(repeating: 0xFF, count: 40)) == nil)

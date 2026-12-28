@@ -286,30 +286,36 @@ struct DownloadBar: View {
     let shots: [Shot]
     var offersNew = false
     @AppStorage("format") private var format = DownloadFormat.jpeg
+    @Environment(\.accessibilityReduceMotion) private var reducesMotion
+
+    private enum Stage { case none, downloading, looking, message, ready, offer }
+
+    private var stage: Stage {
+        if model.transfer != nil { return .downloading }
+        if model.listed != nil { return .looking }
+        if model.notice != nil { return .message }
+        if !shots.isEmpty { return .ready }
+        return hasOffer ? .offer : .none
+    }
 
     var body: some View {
-        Group {
-            if let transfer = model.transfer {
-                progress(transfer)
-            } else if let listed = model.listed {
-                looking(listed)
-            } else if let notice = model.notice {
-                message(notice)
-            } else if !shots.isEmpty {
-                ready
-            } else if hasOffer {
-                offer
+        ZStack {
+            if !isEmpty {
+                bar
+                    .padding(.leading, 20)
+                    .padding(.trailing, 8)
+                    .padding(.vertical, 8)
+                    .frame(maxWidth: .infinity, minHeight: 60)
+                    .glassEffect(.regular, in: .rect(cornerRadius: 30))
+                    .padding(.horizontal)
+                    .padding(.bottom, 4)
+                    // Slides in and out like a notification.
+                    .transition(reducesMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
             }
         }
-        .padding(.leading, 20)
-        .padding(.trailing, 8)
-        .padding(.vertical, 8)
-        .frame(maxWidth: .infinity, minHeight: 60)
-        .glassEffect(isEmpty ? .identity : .regular, in: .rect(cornerRadius: 30))
-        .frame(height: isEmpty ? 0 : nil)
-        .padding(.horizontal)
-        .padding(.bottom, isEmpty ? 0 : 4)
-        .animation(.snappy, value: isEmpty)
+        .frame(maxWidth: .infinity)
+        .animation(.spring(duration: 0.45, bounce: 0.25), value: stage)
+        .task(id: shots.map(\.id)) { await model.loadSizes(of: shots) }
         .confirmationDialog("Which photos do you want?", isPresented: $model.asksStart, titleVisibility: .visible) {
             // The GX8 doesn't say when its photos were taken.
             if model.shots.first?.date == nil {
@@ -326,29 +332,44 @@ struct DownloadBar: View {
         }
     }
 
-    private var isEmpty: Bool { !model.isBusy && model.notice == nil && shots.isEmpty && !hasOffer }
+    private var isEmpty: Bool { stage == .none }
+
+    @ViewBuilder private var bar: some View {
+        if let transfer = model.transfer {
+            progress(transfer).transition(.blurReplace)
+        } else if let listed = model.listed {
+            looking(listed).transition(.blurReplace)
+        } else if let notice = model.notice {
+            message(notice).transition(.blurReplace)
+        } else if !shots.isEmpty {
+            ready.transition(.blurReplace)
+        } else {
+            offer.transition(.blurReplace)
+        }
+    }
+
     private var hasOffer: Bool {
         let new = model.new
         return offersNew && !(new.shots.isEmpty && new.isComplete)
     }
     private var files: [CameraFile] { shots.flatMap { $0.files(for: format) } }
 
-    private func canChoose(_ shots: [Shot]) -> Bool { shots.contains { $0.raw != nil && $0.jpeg != nil } }
+    private func canChoose(_ shots: [Shot]) -> Bool { shots.contains { $0.raw != nil } }
 
     private var title: String {
         guard shots.count == 1 else { return countText(shots.count, videos: shots.count { $0.video != nil }) }
         return files.first?.kind.title ?? "JPEG"
     }
 
-    private func estimateText(_ files: [CameraFile]) -> String {
+    private func estimateText(_ listed: [CameraFile]) -> String {
+        let files = model.sized(listed)
         let estimate = model.brand.estimate(files)
         let exact = files.allSatisfy { $0.size != nil }
         let size = Int64(estimate.bytes).formatted(.byteCount(style: .file))
         let time = Duration.seconds(max(1, estimate.seconds.rounded()))
             .formatted(.units(allowed: [.hours, .minutes, .seconds], width: .narrow, maximumUnitCount: 2))
-        // Videos vary too much in size for a guess.
-        let isUnknown = files.contains { $0.kind == .video && $0.size == nil }
-        return isUnknown ? "Can take minutes" : "\(exact ? "" : "About ")\(size), \(time)"
+        let source = files.contains(where: \.isFromRAW) ? "From RAW, " : ""
+        return source + "\(exact ? "" : source.isEmpty ? "About " : "about ")\(size), \(time)"
     }
 
     private var formatMenu: some View {
@@ -429,21 +450,23 @@ struct DownloadBar: View {
     }
 
     private func progress(_ transfer: GalleryModel.Transfer) -> some View {
-        HStack(spacing: 14) {
-            VStack(alignment: .leading, spacing: 6) {
+        let amounts = [transfer.done, transfer.total].map { Int64($0).formatted(.byteCount(style: .file)) }
+        return HStack(spacing: 14) {
+            VStack(alignment: .leading, spacing: 5) {
                 HStack {
-                    Text("Downloading \(transfer.number) of \(transfer.count)").font(.subheadline.weight(.semibold))
+                    Text(transfer.count == 1 ? "Downloading" : "Downloading \(transfer.number) of \(transfer.count)")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.primary)
                     Spacer()
-                    if let speed = transfer.speed {
-                        Text("\(Int64(speed).formatted(.byteCount(style: .file)))/s")
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                            .monospacedDigit()
-                    }
+                    if let speed = transfer.speed { Text("\(Int64(speed).formatted(.byteCount(style: .file)))/s") }
                 }
-                .lineLimit(1)
                 ProgressView(value: transfer.fraction)
+                Text("\(amounts[0]) of \(transfer.isExact ? "" : "about ")\(amounts[1])")
             }
+            .font(.footnote)
+            .foregroundStyle(.secondary)
+            .monospacedDigit()
+            .lineLimit(1)
             stopButton
         }
     }

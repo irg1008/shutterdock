@@ -32,9 +32,18 @@ final class GalleryModel {
     }
 
     struct Transfer: Equatable {
-        var number: Int
+        var number = 1
         var count: Int
-        var fraction: Double
+        /// Bytes of the files that are done, of the current one, and of the ones that follow.
+        var finished = 0
+        var current = 0
+        var currentTotal = 0
+        var rest = 0
+        /// False while some sizes are only estimates.
+        var isExact = true
+        var done: Int { finished + current }
+        var total: Int { finished + max(current, currentTotal) + rest }
+        var fraction: Double { total > 0 ? Double(done) / Double(total) : 0 }
         /// In bytes per second. Nil when the camera doesn't say how big the file is.
         var speed: Double?
     }
@@ -74,6 +83,9 @@ final class GalleryModel {
     }
 
     private var session: (any CameraSession)?
+    private var sizes: [CameraFile: Int] = [:]
+    /// The file being downloaded.
+    private var current: CameraFile?
     private var downloadTask: Task<Void, Never>?
     private let thumbnails = NSCache<NSString, UIImage>()
     private let previews = NSCache<NSString, NSData>()
@@ -272,7 +284,7 @@ final class GalleryModel {
 
     func download(_ wanted: [Shot], as format: DownloadFormat) {
         guard !isBusy, !wanted.isEmpty, let session else { return }
-        transfer = Transfer(number: 1, count: wanted.count, fraction: 0)
+        transfer = Transfer(count: wanted.count)
         notice = nil
         downloadTask = Task {
             _ = await run(wanted, format, session)
@@ -327,7 +339,7 @@ final class GalleryModel {
             rememberSeen()
             return
         }
-        transfer = Transfer(number: 1, count: wanted.count, fraction: 0)
+        transfer = Transfer(count: wanted.count)
         // After a stop or a problem, the next time still offers what is missing.
         if await run(wanted, format, session) { rememberSeen() }
         transfer = nil
@@ -377,11 +389,14 @@ final class GalleryModel {
         var videos = 0
         var reduced = false
         var problem: (any Error)?
+        let sizes = wanted.map { sized($0.files(for: format)) }
+        transfer = Transfer(count: wanted.count, isExact: sizes.joined().allSatisfy { $0.size != nil })
         for (index, shot) in wanted.enumerated() {
             if Task.isCancelled { break }
-            transfer = Transfer(number: index + 1, count: wanted.count, fraction: 0)
+            transfer?.number = index + 1
+            let later = brand.estimate(Array(sizes[(index + 1)...].joined())).bytes
             do {
-                reduced = try await fetch(shot, format, session) || reduced
+                reduced = try await fetch(shot, sizes[index], later: later, session) || reduced
                 count += 1
                 if shot.video != nil { videos += 1 }
                 selection.remove(shot.id)
@@ -412,6 +427,11 @@ final class GalleryModel {
                 text: "\(result), but smaller than the originals. Turn off RESIZE IMAGE FOR SMARTPHONE on the camera.",
                 isError: true
             )
+        } else if reduced, brand != .fujifilm {
+            notice = Notice(
+                text: "\(result). Some are smaller copies, because this iPhone can't convert their RAW files.",
+                isError: true
+            )
         } else {
             notice = Notice(text: result, isError: false)
         }
@@ -419,38 +439,60 @@ final class GalleryModel {
     }
 
     /// Download one photo and save it to Photos. Returns whether the camera sent a smaller copy.
-    private func fetch(_ shot: Shot, _ format: DownloadFormat, _ session: any CameraSession) async throws -> Bool {
+    private func fetch(
+        _ shot: Shot, _ files: [CameraFile], later: Int, _ session: any CameraSession
+    ) async throws -> Bool {
         let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
-        let files = shot.files(for: format)
         var urls: [URL] = []
         var reduced = false
         for (index, file) in files.enumerated() {
+            transfer?.current = 0
+            transfer?.currentTotal = brand.estimate([file]).bytes
+            transfer?.rest = later + brand.estimate(Array(files[(index + 1)...])).bytes
+            current = file
             let start = ContinuousClock.now
-            let result = try await session.download(file, to: folder) { [weak self] fraction in
+            let result = try await session.download(file, to: folder) { [weak self] received in
                 let seconds = (ContinuousClock.now - start) / .seconds(1)
-                let speed = file.size.map { fraction * Double($0) / max(seconds, 0.001) }
-                Task { @MainActor in
-                    let total = (Double(index) + fraction) / Double(files.count)
-                    if let known = self?.transfer?.fraction, total > known {
-                        self?.transfer?.fraction = total
-                        self?.transfer?.speed = speed
-                    }
-                }
+                Task { @MainActor in self?.show(received, of: file, after: seconds) }
             }
+            // The converted or sent file can differ from what was announced.
+            transfer?.finished += max(transfer?.current ?? 0, transfer?.currentTotal ?? 0)
+            transfer?.current = 0
+            transfer?.currentTotal = 0
+            current = nil
             urls.append(result.url)
             reduced = reduced || result.isReduced
         }
-        saved[shot.id] = try await PhotoLibrary.save(urls, from: photographed(by: urls) ?? title)
+        // The file knows best: a card can hold photos from another camera.
+        let camera = await PhotoLibrary.camera(of: urls[0])
+        saved[shot.id] = try await PhotoLibrary.save(urls, from: camera ?? title)
         UserDefaults.standard.set(saved, forKey: savedKey)
         return reduced
     }
 
-    /// The file knows best: a card can hold photos from another camera.
-    private func photographed(by files: [URL]) -> String? {
-        guard let file = files.first, let handle = try? FileHandle(forReadingFrom: file) else { return nil }
-        defer { try? handle.close() }
-        return (try? handle.read(upToCount: 65536)).flatMap { ShotDetails($0) }?.camera
+    private func show(_ received: Received, of file: CameraFile, after seconds: Double) {
+        // News of an earlier file can arrive late.
+        guard file == current, var next = transfer, received.done > next.current else { return }
+        next.current = received.done
+        if let total = received.total { next.currentTotal = total }
+        next.speed = Double(received.done) / max(seconds, 0.001)
+        transfer = next
+    }
+
+    // MARK: - Sizes
+
+    /// With the sizes asked for since the camera listed the files.
+    func sized(_ files: [CameraFile]) -> [CameraFile] {
+        files.map { file in file.size == nil ? sizes[file].map(file.with) ?? file : file }
+    }
+
+    /// The X30 and the GX8 list videos without their size, which is too different each time to guess.
+    func loadSizes(of shots: [Shot]) async {
+        for file in shots.compactMap(\.video).prefix(20) where file.size == nil && sizes[file] == nil {
+            guard !isBusy, !Task.isCancelled, let session else { return }
+            do { sizes[file] = try await session.size(of: file) } catch { check(error) }
+        }
     }
 }

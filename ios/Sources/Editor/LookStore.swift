@@ -1,0 +1,87 @@
+import EditKit
+import Foundation
+import Observation
+
+/// A ready-made set of colors: one that comes with the app, or a LUT in a .cube file.
+struct Look: Identifiable, Hashable {
+    let id: String
+    let name: String
+    /// Nil for the ones that come with the app.
+    var file: URL?
+}
+
+/// The looks to choose from. Imported and saved ones are plain .cube files, so other programs can use them.
+@MainActor @Observable
+final class LookStore {
+    private(set) var looks: [Look] = []
+    private var cubes: [String: Cube] = [:]
+    private static let folder = URL.applicationSupportDirectory.appending(path: "Looks")
+
+    private static let included: [(name: String, change: (inout ColorEdit) -> Void)] = [
+        ("Vivid", { $0.vibrance = 0.5; $0.contrast = 0.25; $0.saturation = 0.1 }),
+        ("Golden", { $0.warmth = 0.55; $0.shadows = 0.2; $0.vibrance = 0.2 }),
+        ("Cool", { $0.warmth = -0.45; $0.contrast = 0.15 }),
+        ("Soft", { $0.contrast = -0.4; $0.saturation = -0.2; $0.shadows = 0.35 }),
+        ("Mono", { $0.saturation = -1; $0.contrast = 0.15 }),
+        ("Noir", { $0.saturation = -1; $0.contrast = 0.8; $0.shadows = -0.3 }),
+    ]
+
+    init() { reload() }
+
+    private func reload() {
+        let files = (try? FileManager.default.contentsOfDirectory(at: Self.folder, includingPropertiesForKeys: nil)) ?? []
+        let own = files.filter { $0.pathExtension.lowercased() == "cube" }
+            .map { Look(id: "file:" + $0.lastPathComponent, name: $0.deletingPathExtension().lastPathComponent, file: $0) }
+            .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+        looks = own + Self.included.map { Look(id: "app:" + $0.name, name: $0.name) }
+    }
+
+    func cube(_ id: String) -> Cube? {
+        if let known = cubes[id] { return known }
+        guard let look = looks.first(where: { $0.id == id }) else { return nil }
+        if let file = look.file {
+            cubes[id] = (try? String(contentsOf: file, encoding: .utf8)).flatMap { try? Cube(text: $0) }
+        } else if let change = Self.included.first(where: { "app:" + $0.name == id })?.change {
+            var color = ColorEdit()
+            change(&color)
+            cubes[id] = Cube(color)
+        }
+        return cubes[id]
+    }
+
+    /// Returns the new look's id.
+    func importLook(from file: URL) async throws -> String {
+        let isOpen = file.startAccessingSecurityScopedResource()
+        defer { if isOpen { file.stopAccessingSecurityScopedResource() } }
+        let data = try Data(contentsOf: file)
+        // Some programs write names in older encodings.
+        let text = String(data: data, encoding: .utf8) ?? String(decoding: data, as: UTF8.self)
+        _ = try await Task.detached { try Cube(text: text) }.value
+        return try write(text, named: file.deletingPathExtension().lastPathComponent)
+    }
+
+    @discardableResult
+    func save(_ cube: Cube, named name: String) throws -> String { try write(cube.text(title: name), named: name) }
+
+    func delete(_ look: Look) throws {
+        guard let file = look.file else { return }
+        try FileManager.default.removeItem(at: file)
+        cubes[look.id] = nil
+        reload()
+    }
+
+    private func write(_ text: String, named name: String) throws -> String {
+        try FileManager.default.createDirectory(at: Self.folder, withIntermediateDirectories: true)
+        let safe = name.replacing(/[\/:\\]/, with: "-").trimmingCharacters(in: .whitespaces.union(["."]))
+        let base = safe.isEmpty ? "Look" : safe
+        var file = Self.folder.appending(path: base + ".cube")
+        var number = 2
+        while FileManager.default.fileExists(atPath: file.path) {
+            file = Self.folder.appending(path: "\(base) \(number).cube")
+            number += 1
+        }
+        try text.write(to: file, atomically: true, encoding: .utf8)
+        reload()
+        return "file:" + file.lastPathComponent
+    }
+}

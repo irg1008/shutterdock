@@ -1,4 +1,5 @@
 import CameraKit
+import ImageIO
 import Photos
 import Synchronization
 import UIKit
@@ -42,17 +43,18 @@ nonisolated enum PhotoLibrary {
     static var hasFullAccess: Bool { PHPhotoLibrary.authorizationStatus(for: .readWrite) == .authorized }
 
     /// Save a JPEG, a RAW, or both as one photo. Or save a video. Returns its id in Photos.
-    static func save(_ files: [URL], from camera: String) async throws -> String {
+    static func save(_ files: [URL], from camera: String, keepsOriginals: Bool = false, taken: Date? = nil) async throws -> String {
         let album = hasFullAccess ? try await downloadsAlbum() : nil
         let saved = Created()
         try await PHPhotoLibrary.shared().performChanges {
             let request = PHAssetCreationRequest.forAsset()
+            if let taken { request.creationDate = taken }
             for (index, file) in files.enumerated() {
                 let options = PHAssetResourceCreationOptions()
                 options.originalFilename = file.lastPathComponent
                 let isVideo = UTType(filenameExtension: file.pathExtension)?.conforms(to: .movie) == true
                 // A second copy of a long video may not fit on the iPhone.
-                options.shouldMoveFile = isVideo
+                options.shouldMoveFile = isVideo && !keepsOriginals
                 request.addResource(with: isVideo ? .video : index == 0 ? .photo : .alternatePhoto, fileURL: file, options: options)
             }
             guard let photo = request.placeholderForCreatedAsset else { return }
@@ -202,6 +204,13 @@ nonisolated enum PhotoLibrary {
         UserDefaults.standard.set(known.merging(cameras) { $1 }, forKey: camerasKey)
     }
 
+    /// What the start of a photo says. Nil for videos.
+    static func camera(of file: URL) async -> String? {
+        guard let handle = try? FileHandle(forReadingFrom: file) else { return nil }
+        defer { try? handle.close() }
+        return (try? handle.read(upToCount: 65536)).flatMap { ShotDetails($0) }?.camera
+    }
+
     static func names(of asset: PHAsset) -> [String] {
         PHAssetResource.assetResources(for: asset).map(\.originalFilename)
     }
@@ -256,6 +265,52 @@ nonisolated enum PhotoLibrary {
                 continuation.resume(returning: video.map(Video.init))
             }
         }
+    }
+
+    /// As it looks now, with any edits.
+    static func image(of asset: PHAsset, longestSide: Double) async -> UIImage? {
+        let options = PHImageRequestOptions()
+        options.deliveryMode = .highQualityFormat
+        options.resizeMode = .exact
+        options.isNetworkAccessAllowed = true
+        return await withCheckedContinuation { continuation in
+            PHImageManager.default().requestImage(
+                for: asset, targetSize: CGSize(width: longestSide, height: longestSide), contentMode: .aspectFit, options: options
+            ) { image, _ in continuation.resume(returning: image) }
+        }
+    }
+
+    /// A full-size JPEG as the photo looks now, that doesn't say where it was taken.
+    static func writeWithoutPlace(_ asset: PHAsset, to file: URL) async throws {
+        let options = PHImageRequestOptions()
+        options.version = .current
+        options.deliveryMode = .highQualityFormat
+        options.isNetworkAccessAllowed = true
+        let (data, type) = await withCheckedContinuation { (continuation: CheckedContinuation<(Data?, String?), Never>) in
+            PHImageManager.default().requestImageDataAndOrientation(for: asset, options: options) { data, type, _, _ in
+                continuation.resume(returning: (data, type))
+            }
+        }
+        if let data, type.flatMap({ UTType($0) }) == .jpeg, let source = CGImageSourceCreateWithData(data as CFData, nil),
+            let target = CGImageDestinationCreateWithURL(file as CFURL, UTType.jpeg.identifier as CFString, 1, nil) {
+            // Copies the pixels as they are, so nothing gets worse.
+            let changes = [kCGImageMetadataShouldExcludeGPS: true] as CFDictionary
+            if CGImageDestinationCopyImageSource(target, source, changes, nil) { return }
+        }
+        guard let image = await image(of: asset, longestSide: 12000), let jpeg = image.jpegData(compressionQuality: 0.95) else {
+            throw CocoaError(.fileReadUnknown)
+        }
+        try jpeg.write(to: file)
+    }
+
+    static func export(_ asset: PHAsset, to file: URL) async throws -> URL {
+        guard let resource = PHAssetResource.assetResources(for: asset).first(where: { $0.type == .video }) else {
+            throw CocoaError(.fileReadNoSuchFile)
+        }
+        let options = PHAssetResourceRequestOptions()
+        options.isNetworkAccessAllowed = true
+        try await PHAssetResourceManager.default().writeData(for: resource, toFile: file, options: options)
+        return file
     }
 
     /// A quick small version first, then a sharp one.

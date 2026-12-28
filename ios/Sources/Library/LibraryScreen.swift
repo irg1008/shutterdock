@@ -185,9 +185,13 @@ private struct AlbumPhotos<Header: View>: View {
     @State private var isSelecting = false
     @State private var selection: Set<String> = []
     @State private var opened: OpenedPhoto?
+    @State private var sharing: SharedPhotos?
+    @State private var hidesShared = false
+    @Environment(SharedLog.self) private var log
     @Namespace private var zoom
 
     private struct OpenedPhoto: Identifiable, Hashable { let id: String }
+    private struct SharedPhotos: Identifiable { let id = UUID(); let assets: [PHAsset] }
 
     private struct PhotoGroup: Identifiable {
         let id: String
@@ -197,6 +201,7 @@ private struct AlbumPhotos<Header: View>: View {
     private struct Contents: Equatable {
         let version: Int
         let grouping: Grouping
+        let hidesShared: Bool
     }
 
     /// In the order shown, so that swiping follows the grid.
@@ -227,14 +232,15 @@ private struct AlbumPhotos<Header: View>: View {
             }
             if groups.isEmpty {
                 ContentUnavailableView("No photos", systemImage: "photo", description: Text(
-                    isDownloads ? "Download some from a camera." : "In Library, tap Select to add photos to this album."
+                    hidesShared ? "You shared all of these." : isDownloads ? "Download some from a camera." : "In Library, tap Select to add photos to this album."
                 ))
             }
         }
         .toolbar {
-            if !groups.isEmpty {
+            if !groups.isEmpty || hidesShared {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Menu("Group photos", systemImage: "rectangle.grid.1x2") {
+                    Menu("Group photos", systemImage: hidesShared ? "rectangle.grid.1x2.fill" : "rectangle.grid.1x2") {
+                        Toggle("Only not shared yet", systemImage: "square.and.arrow.up", isOn: $hidesShared)
                         Picker("Group by", selection: $grouping) {
                             ForEach(Grouping.allCases, id: \.self) { Text($0.rawValue) }
                         }
@@ -253,13 +259,15 @@ private struct AlbumPhotos<Header: View>: View {
         .navigationDestination(item: $opened) { photo in
             AssetViewer(assets: assets, start: photo.id).navigationTransition(.zoom(sourceID: photo.id, in: zoom))
         }
-        .task(id: Contents(version: library.version, grouping: grouping)) { await load() }
+        .sheet(item: $sharing) { ShareScreen(assets: $0.assets) }
+        .task(id: Contents(version: library.version, grouping: grouping, hidesShared: hidesShared)) { await load() }
     }
 
     private func load() async {
         var all = PhotoLibrary.assets(in: album.id)
         let cameras = grouping == .camera || camera != nil ? await PhotoLibrary.cameras(of: all.map(\.localIdentifier)) : [:]
         guard !Task.isCancelled else { return }
+        if hidesShared { all.removeAll { log.entries[$0.localIdentifier] != nil } }
         if let camera { all.removeAll { cameras[$0.localIdentifier] != camera } }
         var groups: [PhotoGroup] = []
         for asset in all {
@@ -288,7 +296,16 @@ private struct AlbumPhotos<Header: View>: View {
 
     private func tile(_ asset: PHAsset) -> some View {
         let isSelected = selection.contains(asset.localIdentifier)
+        let isShared = log.entries[asset.localIdentifier] != nil
         return AssetTile(asset: asset)
+            .overlay(alignment: .bottomLeading) {
+                if isShared {
+                    Image(systemName: "arrow.up.circle.fill")
+                        .symbolRenderingMode(.palette)
+                        .foregroundStyle(.white, .black.opacity(0.55))
+                        .padding(5)
+                }
+            }
             .overlay { if isSelected { Color.black.opacity(0.3) } }
             .overlay(alignment: .bottomTrailing) {
                 if isSelecting {
@@ -301,7 +318,7 @@ private struct AlbumPhotos<Header: View>: View {
                 }
             }
             .accessibilityElement()
-            .accessibilityLabel("\(asset.mediaType == .video ? "Video" : "Photo"), \(asset.creationDate?.formatted(date: .abbreviated, time: .shortened) ?? "")")
+            .accessibilityLabel("\(asset.mediaType == .video ? "Video" : "Photo"), \(asset.creationDate?.formatted(date: .abbreviated, time: .shortened) ?? "")\(isShared ? ", shared" : "")")
             .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
     }
 
@@ -315,6 +332,11 @@ private struct AlbumPhotos<Header: View>: View {
                 }
                 .buttonStyle(.glass)
             }
+            Button("Share", systemImage: "square.and.arrow.up") {
+                sharing = SharedPhotos(assets: assets.filter { selection.contains($0.localIdentifier) })
+            }
+            .labelStyle(.iconOnly)
+            .buttonStyle(.glass)
             Menu {
                 ForEach(library.albums.filter { $0.id != album.id }) { target in
                     Button(target.title) { act { try await PhotoLibrary.add($0, to: target.id) } }
@@ -371,6 +393,13 @@ private struct AssetViewer: View {
     @State private var current: String?
     @State private var details: ShotDetails?
     @State private var showsInfo = false
+    @State private var isSharing = false
+    @State private var editing: EditedPhoto?
+    @Environment(SharedLog.self) private var log
+    @Environment(LookStore.self) private var looks
+    @Environment(LibraryModel.self) private var library
+
+    private struct EditedPhoto: Identifiable { let asset: PHAsset; var id: String { asset.localIdentifier } }
 
     init(assets: [PHAsset], start: String) {
         self.assets = assets
@@ -386,8 +415,14 @@ private struct AssetViewer: View {
         .navigationTitle(asset?.creationDate?.formatted(.dateTime.day().month().hour().minute()) ?? "")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            Button("Share", systemImage: "square.and.arrow.up") { isSharing = true }
+            if let asset, asset.mediaType == .image {
+                Button("Edit", systemImage: "slider.horizontal.3") { editing = EditedPhoto(asset: asset) }
+            }
             Button("Photo details", systemImage: "info.circle") { showsInfo = true }
         }
+        .sheet(isPresented: $isSharing) { if let asset { ShareScreen(assets: [asset]) } }
+        .fullScreenCover(item: $editing) { photo in EditorScreen(asset: photo.asset, looks: looks) { library.reload() } }
         .toolbarVisibility(.hidden, for: .tabBar)
         .safeAreaInset(edge: .bottom) {
             if let details { ExposureLine(details: details) { showsInfo = true } }
@@ -412,11 +447,13 @@ private struct AssetViewer: View {
         } else {
             rows.append(("Dimensions", sizeText(asset.pixelWidth, asset.pixelHeight)))
         }
+        if let text = log.text(for: asset.localIdentifier) { rows.append(("Shared", text)) }
         return rows
     }
 }
 
 private struct AssetPage: View {
+    @Environment(LibraryModel.self) private var library
     let asset: PHAsset
     @State private var image: UIImage?
     @State private var isPlaying = false
@@ -437,7 +474,9 @@ private struct AssetPage: View {
                 }
             }
             .fullScreenCover(isPresented: $isPlaying) { PlayerScreen(asset: asset) }
-            .task {
+            .task(id: library.version) {
+                // An edit gives the photo a new version, which the old reference doesn't know.
+                let asset = PHAsset.fetchAssets(withLocalIdentifiers: [asset.localIdentifier], options: nil).firstObject ?? asset
                 for await next in PhotoLibrary.images(for: asset, size: CGSize(width: 3000, height: 3000), fill: false) {
                     image = next
                 }

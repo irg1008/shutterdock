@@ -1,0 +1,163 @@
+import CameraKit
+import SwiftUI
+import UniformTypeIdentifiers
+
+/// Every brand, with the ways it connects, and importing from a card.
+struct AddScreen: View {
+    let added: [Brand]
+    let add: (Brand) -> Void
+    let openFiles: () -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    Button("Import from an SD card or Files", systemImage: "sdcard") {
+                        openFiles()
+                        dismiss()
+                    }
+                } footer: {
+                    Text("Works with photos from any camera. Connect a card reader to this iPhone first.")
+                }
+                Section("Connect a camera") {
+                    ForEach(Offer.all) { offer in row(offer) }
+                }
+            }
+            .navigationTitle("Add")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done", role: .close) { dismiss() } } }
+        }
+    }
+
+    private func row(_ offer: Offer) -> some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(offer.name).font(.body.weight(.medium))
+                HStack(spacing: 6) {
+                    ForEach(Connection.allCases) { connection in
+                        let works = offer.works(with: connection)
+                        Text(works ? connection.rawValue : "\(connection.rawValue) soon")
+                            .font(.caption.weight(.medium))
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 3)
+                            .foregroundStyle(works ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
+                            .background(works ? AnyShapeStyle(.tint.opacity(0.15)) : AnyShapeStyle(.fill.tertiary), in: .capsule)
+                    }
+                }
+            }
+            Spacer()
+            if let brand = offer.brand {
+                if added.contains(brand) {
+                    Image(systemName: "checkmark").foregroundStyle(.secondary).accessibilityLabel("Added")
+                } else {
+                    Button("Add") {
+                        add(brand)
+                        dismiss()
+                    }
+                    .buttonStyle(.glassProminent)
+                    .accessibilityLabel("Add \(offer.name)")
+                }
+            }
+        }
+        .padding(.vertical, 2)
+    }
+}
+
+/// The best known brands as small cards, for a home screen without cameras.
+struct BrandGrid: View {
+    let add: (Brand) -> Void
+
+    var body: some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 3), spacing: 12) {
+            ForEach(Offer.all.prefix(6)) { offer in
+                Button { if let brand = offer.brand { add(brand) } } label: {
+                    VStack(spacing: 8) {
+                        Text(offer.name.prefix(1))
+                            .font(.title2.weight(.semibold))
+                            .foregroundStyle(offer.brand == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(.tint))
+                            .frame(width: 52, height: 52)
+                            .background(offer.brand == nil ? AnyShapeStyle(.fill.tertiary) : AnyShapeStyle(.tint.opacity(0.15)), in: .circle)
+                        VStack(spacing: 1) {
+                            Text(offer.name).font(.subheadline.weight(.medium))
+                            Text(offer.brand == nil ? "Soon" : "Add").font(.caption).foregroundStyle(.secondary)
+                        }
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                    }
+                    .padding(.vertical, 14)
+                    .frame(maxWidth: .infinity)
+                    .background(.background.secondary, in: .rect(cornerRadius: 22))
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .disabled(offer.brand == nil)
+                .accessibilityLabel(offer.brand == nil ? "\(offer.name), soon" : "Add \(offer.name)")
+            }
+        }
+    }
+}
+
+/// Copies photos from a card or Files into the Library. The originals stay where they are.
+@MainActor @Observable
+final class FileImport {
+    private(set) var progress: (done: Int, count: Int)?
+    var message: String?
+    private var task: Task<Void, Never>?
+    private static let key = "imported"
+
+    static let types: [UTType] = [.image, .rawImage, .movie]
+
+    func start(_ files: [URL], library: LibraryModel) {
+        guard task == nil, !files.isEmpty else { return }
+        progress = (0, files.count)
+        task = Task {
+            await run(files)
+            progress = nil
+            task = nil
+            library.reload()
+        }
+    }
+
+    func cancel() { task?.cancel() }
+
+    private func run(_ files: [URL]) async {
+        guard await PhotoLibrary.requestAccess() else {
+            message = "Allow \(appName) to use Photos in Settings, then import again."
+            return
+        }
+        let opened = files.filter { $0.startAccessingSecurityScopedResource() }
+        defer { for file in opened { file.stopAccessingSecurityScopedResource() } }
+        var known = Set(UserDefaults.standard.stringArray(forKey: Self.key) ?? [])
+        var (saved, skipped, failed) = (0, 0, 0)
+        for group in joinedByName(files) {
+            if Task.isCancelled { break }
+            let marks = group.map(Self.mark)
+            if marks.allSatisfy(known.contains) {
+                skipped += 1
+            } else {
+                do {
+                    let camera = await PhotoLibrary.camera(of: group[0])
+                    _ = try await PhotoLibrary.save(group, from: camera ?? "Other cameras", keepsOriginals: true)
+                    known.formUnion(marks)
+                    UserDefaults.standard.set(Array(known), forKey: Self.key)
+                    saved += 1
+                } catch {
+                    failed += 1
+                }
+            }
+            progress?.done += group.count
+        }
+        var parts = ["\(saved) imported"]
+        if skipped > 0 { parts.append("\(skipped) already here") }
+        if failed > 0 { parts.append("\(failed) refused by Photos") }
+        message = parts.joined(separator: ", ") + "."
+    }
+
+    /// Cameras reuse names, so the size and date count too.
+    private static func mark(_ file: URL) -> String {
+        let values = try? file.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey])
+        let date = values?.contentModificationDate.map { Int($0.timeIntervalSince1970) } ?? 0
+        return "\(file.lastPathComponent)-\(values?.fileSize ?? 0)-\(date)"
+    }
+}

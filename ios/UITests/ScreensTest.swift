@@ -8,6 +8,8 @@ final class ScreensTest: XCTestCase {
     override func setUp() async throws {
         continueAfterFailure = false
         app.launchEnvironment["SIMULATED_CAMERAS"] = "1"
+        // As if these brands had been added.
+        app.launchArguments = ["-brands", "x30,d5300,gx8"]
     }
 
     override func tearDown() async throws {
@@ -43,7 +45,8 @@ final class ScreensTest: XCTestCase {
         app.launch()
         XCTAssert(app.buttons["Connect to Fujifilm"].waitForExistence(timeout: 20))
         shot("01-cameras")
-        app.buttons["How to connect Fujifilm"].tap()
+        app.buttons["Fujifilm options"].tap()
+        app.buttons["How to connect"].tap()
         shot("02-help")
         app.buttons["Done"].firstMatch.tap()
 
@@ -66,8 +69,13 @@ final class ScreensTest: XCTestCase {
 
         app.buttons["Select"].tap()
         // A long press shows the photo larger, and its button selects it.
-        photo("DSCF2349").press(forDuration: 1.5)
-        XCTAssert(app.buttons["Select photo"].waitForExistence(timeout: 10))
+        for _ in 0..<3 {
+            photo("DSCF2349").press(forDuration: 1.5)
+            if app.buttons["Select photo"].waitForExistence(timeout: 10) { break }
+            // A busy computer can turn it into a tap, which selects the photo.
+            if app.navigationBars["1 selected"].exists { photo("DSCF2349").tap() }
+        }
+        XCTAssert(app.buttons["Select photo"].exists)
         shot("16-long-press")
         app.buttons["Select photo"].tap()
         XCTAssert(app.navigationBars["1 selected"].waitForExistence(timeout: 10))
@@ -229,6 +237,112 @@ final class ScreensTest: XCTestCase {
         XCTAssert(photos.firstMatch.waitForExistence(timeout: 15))
         XCTAssertEqual(photos.count, 1)
         shot("31-one-camera")
+    }
+
+    func testAddingBrands() {
+        app.launchArguments = []
+        app.launch()
+        XCTAssert(app.buttons["Add Nikon"].waitForExistence(timeout: 20))
+        XCTAssertFalse(app.buttons["Canon, soon"].isEnabled)
+        shot("32-no-brands")
+        app.buttons["Add Nikon"].tap()
+        XCTAssert(app.buttons["Connect to Nikon"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["Connect to Fujifilm"].exists)
+        app.buttons["Add"].tap()
+        XCTAssert(app.buttons["Add Panasonic"].waitForExistence(timeout: 10))
+        shot("33-add")
+        app.buttons["Add Panasonic"].tap()
+        XCTAssert(app.buttons["Connect to Panasonic"].waitForExistence(timeout: 10))
+        app.buttons["Nikon options"].tap()
+        app.buttons["Remove Nikon"].tap()
+        XCTAssert(app.buttons["Connect to Nikon"].waitForNonExistence(timeout: 10))
+        // It stays that way.
+        app.terminate()
+        app.launch()
+        XCTAssert(app.buttons["Connect to Panasonic"].waitForExistence(timeout: 20))
+        XCTAssertFalse(app.buttons["Connect to Nikon"].exists)
+        app.buttons["Add"].tap()
+        app.buttons["Import from an SD card or Files"].tap()
+        // The file picker of iOS.
+        XCTAssert(app.buttons["Cancel"].firstMatch.waitForExistence(timeout: 30))
+        shot("34-import")
+    }
+
+    func testEditAndShare() {
+        app.launch()
+        // Only in RAW on the simulated Nikon, so the JPEG has to come out of it.
+        app.buttons["Connect to Nikon"].tap()
+        XCTAssert(photo("DSC_0774").waitForExistence(timeout: 30))
+        photo("DSC_0774").tap()
+        XCTAssert(app.buttons["Download"].waitForExistence(timeout: 20))
+        shot("35-jpeg-from-raw")
+        app.buttons["Download"].tap()
+        allowPhotos()
+        XCTAssert(app.staticTexts.matching(NSPredicate(format: "label CONTAINS '1 photo saved'")).firstMatch.waitForExistence(timeout: 60))
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssert(app.buttons["Select"].waitForExistence(timeout: 10))
+        app.navigationBars.buttons.firstMatch.tap()
+        app.tabBars.buttons["Library"].tap()
+        let photos = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Photo,'"))
+        XCTAssert(photos.firstMatch.waitForExistence(timeout: 20))
+        photos.firstMatch.tap()
+
+        app.buttons["Edit"].tap()
+        XCTAssert(app.buttons["Look Mono"].waitForExistence(timeout: 40))
+        app.buttons["Look Mono"].tap()
+        shot("36-looks")
+        app.buttons["Adjust"].tap()
+        app.sliders.firstMatch.adjust(toNormalizedSliderPosition: 0.7)
+        shot("37-adjust")
+        app.buttons["Crop"].tap()
+        app.buttons["Square"].tap()
+        shot("38-crop")
+        app.buttons["Save"].tap()
+        app.buttons["Save as a copy"].tap()
+        XCTAssert(app.buttons["Save"].waitForNonExistence(timeout: 60))
+        app.navigationBars.buttons.firstMatch.tap()
+        let both = expectation(for: NSPredicate(format: "count == 2"), evaluatedWith: photos)
+        wait(for: [both], timeout: 30)
+        shot("39-copy")
+
+        // Changing the photo itself, which Photos asks about.
+        photos.element(boundBy: 0).tap()
+        app.buttons["Edit"].tap()
+        XCTAssert(app.buttons["Look Golden"].waitForExistence(timeout: 40))
+        app.buttons["Look Golden"].tap()
+        app.buttons["Save"].tap()
+        app.buttons["Save to this photo"].tap()
+        let modify = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Modify"]
+        XCTAssert(modify.waitForExistence(timeout: 60))
+        modify.tap()
+        XCTAssert(app.buttons["Save"].waitForNonExistence(timeout: 60))
+        shot("40-changed")
+
+        app.buttons["Share"].tap()
+        XCTAssert(app.images["Preview"].waitForExistence(timeout: 20))
+        app.buttons["Story 9:16"].tap()
+        app.buttons["White border"].tap()
+        let settings = app.switches["Show camera and settings"]
+        XCTAssert(settings.waitForExistence(timeout: 10))
+        settings.switches.firstMatch.tap()
+        shot("41-share")
+        app.buttons["Mark as already shared"].tap()
+        XCTAssert(app.buttons["Mark as not shared"].waitForExistence(timeout: 10))
+        app.buttons["Share now"].tap()
+        XCTAssert(app.otherElements["ActivityListView"].waitForExistence(timeout: 60))
+        shot("42-share-sheet")
+        app.swipeDown(velocity: .fast)
+        if app.buttons["Close"].firstMatch.waitForExistence(timeout: 10) { app.buttons["Close"].firstMatch.tap() }
+        app.terminate()
+        app.launch()
+        app.tabBars.buttons["Library"].tap()
+        XCTAssert(photos.firstMatch.waitForExistence(timeout: 20))
+        XCTAssertEqual(photos.count, 2)
+        app.buttons["Group photos"].tap()
+        app.buttons["Only not shared yet"].tap()
+        let one = expectation(for: NSPredicate(format: "count == 1"), evaluatedWith: photos)
+        wait(for: [one], timeout: 15)
+        shot("43-not-shared")
     }
 
     func testAppIcon() {

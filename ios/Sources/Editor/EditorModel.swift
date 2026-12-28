@@ -1,0 +1,146 @@
+import CoreImage
+import EditKit
+import Photos
+import SwiftUI
+
+@MainActor @Observable
+final class EditorModel {
+    enum Phase: Equatable { case opening, ready, saving, failed(String) }
+
+    let looks: LookStore
+    private(set) var phase = Phase.opening
+    private(set) var picture: CGImage?
+    private(set) var before: CGImage?
+    private(set) var samples: [String: CGImage] = [:]
+    private(set) var isChanged = false
+    var problem: String?
+    var edit = PhotoEdit() {
+        didSet { if edit != oldValue { draw() } }
+    }
+
+    private var opened = PhotoEdit()
+    private var source: PhotoSource?
+    private var small: CIImage?
+    private var drawing: Task<Void, Never>?
+    private var cube: (color: ColorEdit, look: String?, strength: Double, value: Cube)?
+    private let context = CIContext()
+
+    init(looks: LookStore) { self.looks = looks }
+
+    var hasChanges: Bool { edit != opened }
+
+    /// The photo's shape after quarter turns.
+    var shape: Double {
+        guard let extent = small?.extent, extent.height > 0 else { return 1.5 }
+        return edit.crop.turns % 2 == 0 ? extent.width / extent.height : extent.height / extent.width
+    }
+
+    func open(_ asset: PHAsset) async {
+        guard source == nil else { return }
+        guard let source = await PhotoSource.open(asset) else {
+            phase = .failed("Photos couldn't open this photo.")
+            return
+        }
+        let context = self.context
+        // Keeps the finished pixels, so that sliders don't read the file again.
+        let small = await Task.detached { () -> CIImage? in
+            guard let image = source.image(longestSide: 1400),
+                let pixels = context.createCGImage(image, from: image.extent)
+            else { return nil }
+            return CIImage(cgImage: pixels)
+        }.value
+        guard let small else {
+            phase = .failed("This iPhone can't open this photo's file.")
+            return
+        }
+        self.source = source
+        self.small = small
+        isChanged = source.isChanged
+        opened = source.edit ?? PhotoEdit()
+        if let look = opened.look, looks.cube(look) == nil {
+            problem = "The look used last time was deleted, so it's not shown."
+            opened.look = nil
+        }
+        edit = opened
+        before = await Self.render(PhotoEdit(), small, Cube(ColorEdit()), context)
+        phase = .ready
+        draw()
+        await loadSamples()
+    }
+
+    func loadSamples() async {
+        guard let small else { return }
+        let tiny = small.fitted(to: 200)
+        for look in looks.looks where samples[look.id] == nil {
+            guard let cube = looks.cube(look.id) else { continue }
+            samples[look.id] = await Self.render(PhotoEdit(), tiny, cube, context)
+        }
+    }
+
+    /// Draws the newest change, and skips the ones it can't keep up with.
+    private func draw() {
+        guard drawing == nil, let small else { return }
+        drawing = Task {
+            var drawn: PhotoEdit?
+            while drawn != edit {
+                let now = edit
+                let cube = await currentCube()
+                if let image = await Self.render(now, small, cube, context) { picture = image }
+                drawn = now
+            }
+            drawing = nil
+        }
+    }
+
+    /// The colors of this edit as one table.
+    func currentCube() async -> Cube {
+        let (color, look, strength) = (edit.color, edit.look, edit.strength)
+        if let cube, cube.color == color, cube.look == look, cube.strength == strength { return cube.value }
+        let base = look.flatMap(looks.cube)
+        let value = await Task.detached(priority: .userInitiated) { Cube(color, look: base, strength: strength) }.value
+        cube = (color, look, strength, value)
+        return value
+    }
+
+    nonisolated private static func render(
+        _ edit: PhotoEdit, _ image: CIImage, _ cube: Cube, _ context: CIContext
+    ) async -> CGImage? {
+        await Task.detached(priority: .userInitiated) {
+            let result = edit.apply(to: image, cube: cube)
+            return context.createCGImage(result, from: result.extent)
+        }.value
+    }
+
+    /// Returns whether it worked.
+    func save(asCopy: Bool) async -> Bool {
+        guard let source else { return false }
+        let (edit, cube, context) = (self.edit, await currentCube(), self.context)
+        return await run {
+            if asCopy {
+                try await source.saveCopy(edit, cube: cube, with: context)
+            } else if edit == PhotoEdit(), source.isChanged {
+                try await source.revert()
+            } else {
+                try await source.save(edit, cube: cube, with: context)
+            }
+        }
+    }
+
+    func revert() async -> Bool {
+        guard let source else { return false }
+        return await run { try await source.revert() }
+    }
+
+    private func run(_ work: @escaping @Sendable () async throws -> Void) async -> Bool {
+        phase = .saving
+        defer { phase = .ready }
+        do {
+            try await Task.detached(operation: work).value
+            return true
+        } catch {
+            // Photos asks before changing a photo, and saying no isn't a problem.
+            if (error as? PHPhotosError)?.code != .userCancelled { problem = error.localizedDescription }
+            return false
+        }
+    }
+}

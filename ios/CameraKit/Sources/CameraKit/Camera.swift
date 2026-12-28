@@ -24,6 +24,8 @@ public enum Brand: String, CaseIterable, Codable, Identifiable, Sendable {
         }
     }
 
+    public var connections: [Connection] { [.wifi] }
+
     public var sendsRAW: Bool { self != .fujifilm }
 
     /// Used when the camera doesn't say how big a file is. Measured on the real cameras.
