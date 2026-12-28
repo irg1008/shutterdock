@@ -35,14 +35,16 @@ def text(value):
 
 
 class FakeCamera:
-    def __init__(self, state=6, waits=0, files=FILES, short=False, ignore_remote=False):
+    def __init__(self, state=6, waits=0, files=FILES, short=False, ignore_remote=False, ports=(0, 0, 0)):
         self.state, self.waits, self.files, self.short = state, waits, files, short
         self.ignore_remote = ignore_remote
         self.properties = {0xDF01: 0, 0xDF21: 3, 0xDF22: 3, 0xD227: 0}
         if state == 6:
             self.properties |= {0xDF24: 0x20002, 0xDF25: 1}
         self.codes, self.ready, self.said_goodbye, self.last_number = [], False, False, 0
-        self.command, self.event, self.video = (socket.create_server(("127.0.0.1", 0)) for _ in range(3))
+        self.command, self.event, self.video = (
+            socket.create_server(("127.0.0.1", port)) for port in ports
+        )
         self.live_view = False
         self.thread = threading.Thread(target=self.serve, daemon=True)
         self.thread.start()

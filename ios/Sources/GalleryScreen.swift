@@ -1,0 +1,294 @@
+import CameraKit
+import SwiftUI
+
+let photoColumns = Array(repeating: GridItem(.flexible(), spacing: 2), count: 3)
+
+struct GalleryScreen: View {
+    @Bindable var model: GalleryModel
+    @State private var opened: Shot?
+    @Namespace private var zoom
+
+    var body: some View {
+        Group {
+            switch model.phase {
+            case .connecting(let text): connecting(text)
+            case .failed(let text): failed(text)
+            case .ready: photos
+            }
+        }
+        .navigationTitle(model.isSelecting ? selectionTitle : model.camera.name)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbarVisibility(.hidden, for: .tabBar)
+        .toolbar { toolbar }
+        .navigationDestination(item: $opened) { shot in
+            ViewerScreen(model: model, start: shot).navigationTransition(.zoom(sourceID: shot.id, in: zoom))
+        }
+        .task { await model.connect() }
+    }
+
+    private var selectionTitle: String {
+        model.selection.isEmpty ? "Select photos" : "\(model.selection.count) selected"
+    }
+
+    @ToolbarContentBuilder private var toolbar: some ToolbarContent {
+        if model.phase == .ready {
+            ToolbarItem(placement: .topBarTrailing) {
+                Menu("Filter", systemImage: model.filter == .all
+                    ? "line.3.horizontal.decrease" : "line.3.horizontal.decrease.circle.fill") {
+                    Picker("Filter", selection: $model.filter) {
+                        ForEach(GalleryModel.Filter.allCases.filter { $0 != .raw || model.camera.sendsRAW }, id: \.self) {
+                            Text($0.rawValue)
+                        }
+                    }
+                }
+            }
+            ToolbarSpacer(.fixed, placement: .topBarTrailing)
+            ToolbarItem(placement: .topBarTrailing) {
+                Button(model.isSelecting ? "Cancel" : "Select") { withAnimation { model.isSelecting.toggle() } }
+                    .disabled(model.transfer != nil)
+            }
+        }
+    }
+
+    private func connecting(_ text: String) -> some View {
+        VStack(spacing: 20) {
+            ProgressView().controlSize(.large)
+            Text(text).multilineTextAlignment(.center).foregroundStyle(.secondary)
+        }
+        .padding(40)
+        .frame(maxHeight: .infinity)
+    }
+
+    private func failed(_ text: String) -> some View {
+        ContentUnavailableView {
+            Label("Not connected", systemImage: "wifi.exclamationmark")
+        } description: {
+            Text(text)
+        } actions: {
+            Button { Task { await model.connect() } } label: { Text("Try again").padding(.horizontal) }
+                .buttonStyle(.glassProminent)
+                .controlSize(.large)
+        }
+    }
+
+    private var photos: some View {
+        ScrollView {
+            LazyVGrid(columns: photoColumns, spacing: 2) {
+                ForEach(model.days) { day in
+                    Section {
+                        ForEach(day.shots) { shot in
+                            Button { tap(shot) } label: {
+                                ShotTile(model: model, shot: shot).matchedTransitionSource(id: shot.id, in: zoom)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    } header: {
+                        DayHeader(model: model, day: day)
+                    }
+                }
+            }
+            if model.reachedEnd {
+                if model.days.isEmpty {
+                    ContentUnavailableView("No photos here", systemImage: "photo", description: Text(
+                        model.filter == .all ? "The camera listed no photos." : "Nothing matches this filter."
+                    ))
+                }
+            } else {
+                // Runs again after each page while it stays on screen.
+                ProgressView().padding(30).task(id: model.shots.count) { await model.loadMore() }
+            }
+        }
+        .safeAreaBar(edge: .bottom) {
+            DownloadBar(model: model, shots: model.selectedShots)
+        }
+    }
+
+    private func tap(_ shot: Shot) {
+        if model.isSelecting { model.toggle(shot) } else { opened = shot }
+    }
+}
+
+private struct DayHeader: View {
+    let model: GalleryModel
+    let day: GalleryModel.Day
+
+    var body: some View {
+        HStack {
+            Text(day.title).font(.headline)
+            Spacer()
+            if model.isSelecting {
+                let all = day.shots.allSatisfy { model.selection.contains($0.id) }
+                Button(all ? "Deselect" : "Select all") { model.toggle(day) }.font(.subheadline)
+            }
+        }
+        .frame(minHeight: 44)
+        .padding(.horizontal)
+    }
+}
+
+private struct ShotTile: View {
+    let model: GalleryModel
+    let shot: Shot
+    @State private var image: UIImage?
+
+    private var isSelected: Bool { model.selection.contains(shot.id) }
+
+    var body: some View {
+        Color(.secondarySystemBackground)
+            .aspectRatio(1, contentMode: .fit)
+            .overlay {
+                if let image = image ?? model.cachedThumbnail(shot) {
+                    Image(uiImage: image).resizable().scaledToFill()
+                }
+            }
+            .clipped()
+            .overlay { if isSelected { Color.black.opacity(0.3) } }
+            .overlay(alignment: .topLeading) { if shot.raw != nil { rawBadge } }
+            .overlay(alignment: .bottomLeading) { if model.downloaded.contains(shot.id) { savedBadge } }
+            .overlay(alignment: .bottomTrailing) { if model.isSelecting { checkmark } }
+            .contentShape(.rect)
+            .accessibilityElement()
+            .accessibilityLabel(label)
+            .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
+            .task { image = await model.thumbnail(shot) }
+    }
+
+    private var label: String {
+        var parts = [shot.name]
+        if let date = shot.date { parts.append(date.formatted(date: .abbreviated, time: .shortened)) }
+        if shot.raw != nil { parts.append("RAW") }
+        if model.downloaded.contains(shot.id) { parts.append("downloaded") }
+        return parts.joined(separator: ", ")
+    }
+
+    private var rawBadge: some View {
+        Text(shot.jpeg == nil ? "RAW" : "R+J")
+            .font(.caption2.bold())
+            .foregroundStyle(.white)
+            .padding(.horizontal, 5)
+            .padding(.vertical, 2)
+            .background(.black.opacity(0.55), in: .capsule)
+            .padding(5)
+    }
+
+    private var savedBadge: some View {
+        Image(systemName: "arrow.down.circle.fill")
+            .symbolRenderingMode(.palette)
+            .foregroundStyle(.white, .black.opacity(0.55))
+            .padding(5)
+    }
+
+    private var checkmark: some View {
+        Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+            .font(.title3)
+            .symbolRenderingMode(.palette)
+            .foregroundStyle(.white, isSelected ? Color.accentColor : .white)
+            .shadow(radius: 2)
+            .padding(5)
+    }
+}
+
+/// The bottom bar: what will be downloaded, how it's going, or how it went.
+struct DownloadBar: View {
+    @Bindable var model: GalleryModel
+    let shots: [Shot]
+    @AppStorage("format") private var format = DownloadFormat.jpeg
+
+    var body: some View {
+        Group {
+            if let transfer = model.transfer {
+                progress(transfer)
+            } else if let notice = model.notice {
+                message(notice)
+            } else if !shots.isEmpty {
+                ready
+            }
+        }
+        .padding(.leading, 20)
+        .padding(.trailing, 8)
+        .padding(.vertical, 8)
+        .frame(maxWidth: .infinity, minHeight: 60)
+        .glassEffect(isEmpty ? .identity : .regular, in: .rect(cornerRadius: 30))
+        .frame(height: isEmpty ? 0 : nil)
+        .padding(.horizontal)
+        .padding(.bottom, isEmpty ? 0 : 4)
+        .animation(.snappy, value: isEmpty)
+        .sensoryFeedback(trigger: model.notice) { _, new in
+            new.map { $0.isError ? .error : .success }
+        }
+    }
+
+    private var isEmpty: Bool { model.transfer == nil && model.notice == nil && shots.isEmpty }
+    private var canChoose: Bool { shots.contains { $0.raw != nil && $0.jpeg != nil } }
+    private var files: [CameraFile] { shots.flatMap { $0.files(for: format) } }
+
+    private var ready: some View {
+        let estimate = model.camera.estimate(files)
+        let exact = files.allSatisfy { $0.size != nil }
+        let size = Int64(estimate.bytes).formatted(.byteCount(style: .file))
+        let time = Duration.seconds(max(1, estimate.seconds.rounded()))
+            .formatted(.units(allowed: [.hours, .minutes, .seconds], width: .narrow, maximumUnitCount: 2))
+        return HStack {
+            VStack(alignment: .leading, spacing: 1) {
+                if canChoose {
+                    Menu {
+                        Picker("Format", selection: $format) {
+                            ForEach(DownloadFormat.allCases, id: \.self) { Text($0.rawValue) }
+                        }
+                    } label: {
+                        HStack(spacing: 4) {
+                            Text(format.rawValue)
+                            Image(systemName: "chevron.up.chevron.down").imageScale(.small)
+                        }
+                        .font(.headline)
+                    }
+                    .accessibilityLabel("Format, \(format.rawValue)")
+                } else {
+                    Text(shots.count == 1 ? (files.first?.kind == .raw ? "RAW" : "JPEG") : "\(shots.count) photos")
+                        .font(.headline)
+                }
+                Text("\(exact ? "" : "About ")\(size), \(time)").font(.footnote).foregroundStyle(.secondary)
+            }
+            .lineLimit(1)
+            Spacer()
+            Button { model.download(shots, as: format) } label: {
+                Label("Download", systemImage: "arrow.down").font(.headline)
+            }
+            .buttonStyle(.glassProminent)
+            .controlSize(.large)
+        }
+    }
+
+    private func progress(_ transfer: GalleryModel.Transfer) -> some View {
+        HStack(spacing: 14) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Downloading \(transfer.number) of \(transfer.count)").font(.subheadline.weight(.semibold))
+                ProgressView(value: transfer.fraction)
+            }
+            Button("Stop downloading", systemImage: "xmark") { model.cancelDownload() }
+                .labelStyle(.iconOnly)
+                .buttonStyle(.glass)
+                .controlSize(.large)
+        }
+    }
+
+    private func message(_ notice: GalleryModel.Notice) -> some View {
+        HStack {
+            Label {
+                Text(notice.text).font(.subheadline)
+            } icon: {
+                Image(systemName: notice.isError ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
+                    .foregroundStyle(notice.isError ? .yellow : .green)
+            }
+            Spacer()
+            Button("Close", systemImage: "xmark") { model.notice = nil }
+                .labelStyle(.iconOnly)
+                .frame(width: 44, height: 44)
+        }
+        .task(id: notice) {
+            guard !notice.isError else { return }
+            try? await Task.sleep(for: .seconds(4))
+            if !Task.isCancelled { model.notice = nil }
+        }
+    }
+}

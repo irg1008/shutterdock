@@ -1,0 +1,150 @@
+import CameraKit
+import SwiftUI
+
+/// One photo at a time, with swiping to the next.
+struct ViewerScreen: View {
+    let model: GalleryModel
+    @State private var current: String?
+    @State private var showsInfo = false
+
+    init(model: GalleryModel, start: Shot) {
+        self.model = model
+        _current = State(initialValue: start.id)
+    }
+
+    private var shots: [Shot] { model.days.flatMap(\.shots) }
+    private var shot: Shot? { shots.first { $0.id == current } }
+
+    var body: some View {
+        PagedPhotos(ids: shots.map(\.id), current: $current) { id in
+            if let shot = shots.first(where: { $0.id == id }) { ShotPage(model: model, shot: shot) }
+        }
+        .safeAreaInset(edge: .bottom) {
+            DownloadBar(model: model, shots: shot.map { [$0] } ?? [])
+        }
+        .navigationTitle(shot?.date?.formatted(.dateTime.day().month().hour().minute()) ?? shot?.name ?? "")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            Button("Photo details", systemImage: "info.circle") { showsInfo = true }
+        }
+        .toolbarVisibility(.hidden, for: .tabBar)
+        .sheet(isPresented: $showsInfo) { if let shot { ShotInfo(shot: shot) } }
+    }
+}
+
+/// Full-screen pages that only build the photos near the current one.
+struct PagedPhotos<Page: View>: View {
+    let ids: [String]
+    @Binding var current: String?
+    @ViewBuilder let page: (String) -> Page
+
+    var body: some View {
+        ScrollView(.horizontal) {
+            LazyHStack(spacing: 0) {
+                ForEach(ids, id: \.self) { id in
+                    page(id).containerRelativeFrame([.horizontal, .vertical])
+                }
+            }
+            .scrollTargetLayout()
+        }
+        .scrollTargetBehavior(.paging)
+        .scrollPosition(id: $current)
+        .scrollIndicators(.hidden)
+        .ignoresSafeArea()
+        .background(.background)
+    }
+}
+
+private struct ShotPage: View {
+    let model: GalleryModel
+    let shot: Shot
+    @State private var preview: UIImage?
+    @State private var isLoading = true
+
+    var body: some View {
+        ZoomableImage(image: preview ?? model.cachedThumbnail(shot))
+            .overlay { if isLoading { ProgressView().controlSize(.large).tint(.white).padding(16).glassEffect() } }
+            .accessibilityLabel(shot.name)
+            .task {
+                preview = await model.preview(shot)
+                isLoading = false
+            }
+    }
+}
+
+private struct ShotInfo: View {
+    let shot: Shot
+
+    var body: some View {
+        NavigationStack {
+            List {
+                LabeledContent("Name", value: shot.name)
+                if let date = shot.date {
+                    LabeledContent("Taken", value: date.formatted(date: .long, time: .shortened))
+                }
+                if let width = shot.width, let height = shot.height {
+                    LabeledContent("Dimensions", value: "\(width) × \(height)")
+                }
+                ForEach(shot.files(for: .both), id: \.self) { file in
+                    LabeledContent(
+                        file.kind == .raw ? "RAW" : "JPEG",
+                        value: file.size.map { Int64($0).formatted(.byteCount(style: .file)) } ?? "Available"
+                    )
+                }
+            }
+            .navigationTitle("Details")
+            .navigationBarTitleDisplayMode(.inline)
+        }
+        .presentationDetents([.medium])
+    }
+}
+
+/// Pinch or double-tap to zoom, as in Photos.
+struct ZoomableImage: UIViewRepresentable {
+    let image: UIImage?
+
+    func makeUIView(context: Context) -> ZoomView { ZoomView() }
+    func updateUIView(_ view: ZoomView, context: Context) { view.show(image) }
+
+    final class ZoomView: UIScrollView, UIScrollViewDelegate {
+        private let imageView = UIImageView()
+
+        init() {
+            super.init(frame: .zero)
+            delegate = self
+            maximumZoomScale = 6
+            showsHorizontalScrollIndicator = false
+            showsVerticalScrollIndicator = false
+            contentInsetAdjustmentBehavior = .never
+            imageView.contentMode = .scaleAspectFit
+            addSubview(imageView)
+            let tap = UITapGestureRecognizer(target: self, action: #selector(doubleTap))
+            tap.numberOfTapsRequired = 2
+            addGestureRecognizer(tap)
+        }
+
+        @available(*, unavailable) required init?(coder: NSCoder) { fatalError("Not used") }
+
+        func show(_ image: UIImage?) {
+            if imageView.image !== image { imageView.image = image }
+        }
+
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            // Only while not zoomed, or this would undo the zoom.
+            if zoomScale == 1, imageView.frame.size != bounds.size {
+                imageView.frame = CGRect(origin: .zero, size: bounds.size)
+                contentSize = bounds.size
+            }
+        }
+
+        func viewForZooming(in scrollView: UIScrollView) -> UIView? { imageView }
+
+        @objc private func doubleTap(_ tap: UITapGestureRecognizer) {
+            if zoomScale > 1 { return setZoomScale(1, animated: true) }
+            let point = tap.location(in: imageView)
+            let size = CGSize(width: bounds.width / 3, height: bounds.height / 3)
+            zoom(to: CGRect(x: point.x - size.width / 2, y: point.y - size.height / 2, width: size.width, height: size.height), animated: true)
+        }
+    }
+}

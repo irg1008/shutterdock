@@ -1,0 +1,316 @@
+import Photos
+import SwiftUI
+
+struct LibraryScreen: View {
+    @Environment(LibraryModel.self) private var library
+    @State private var isNaming = false
+    @State private var newName = ""
+
+    var body: some View {
+        @Bindable var library = library
+        NavigationStack {
+            Group {
+                if library.access == .authorized {
+                    if let downloads = library.downloads {
+                        AlbumPhotos(album: downloads, isDownloads: true) { albumRow }
+                    } else {
+                        ContentUnavailableView(
+                            "No photos yet", systemImage: "photo.on.rectangle.angled",
+                            description: Text("Photos you download from a camera appear here and in Apple Photos.")
+                        )
+                    }
+                } else if library.access != .notDetermined {
+                    noAccess
+                }
+            }
+            .navigationTitle("Library")
+            .navigationDestination(for: AlbumInfo.self) { AlbumScreen(id: $0.id, title: $0.title) }
+        }
+        .task { await library.start() }
+        .alert("New album", isPresented: $isNaming) {
+            TextField("Name", text: $newName)
+            Button("Cancel", role: .cancel) { newName = "" }
+            Button("Create", action: create)
+        }
+        .alert("That didn't work", isPresented: Binding { library.problem != nil } set: { _ in library.problem = nil }) {
+            Button("OK") {}
+        } message: {
+            Text(library.problem ?? "")
+        }
+    }
+
+    private func create() {
+        let name = newName.trimmingCharacters(in: .whitespaces)
+        newName = ""
+        guard !name.isEmpty else { return }
+        library.change { try await PhotoLibrary.createAlbum(name) }
+    }
+
+    private var noAccess: some View {
+        ContentUnavailableView {
+            Label("No access to Photos", systemImage: "lock")
+        } description: {
+            Text("The library and albums need full access to Photos.")
+        } actions: {
+            if let url = URL(string: UIApplication.openSettingsURLString) {
+                Link("Open Settings", destination: url).buttonStyle(.glassProminent)
+            }
+        }
+    }
+
+    private var albumRow: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("Albums").font(.title3.bold()).padding(.horizontal)
+            ScrollView(.horizontal) {
+                HStack(alignment: .top, spacing: 12) {
+                    Button { isNaming = true } label: {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Image(systemName: "plus")
+                                .font(.title)
+                                .frame(width: 116, height: 116)
+                                .background(.background.secondary, in: .rect(cornerRadius: 20))
+                            Text("New album").font(.subheadline.weight(.semibold))
+                        }
+                    }
+                    ForEach(library.albums) { album in
+                        NavigationLink(value: album) { AlbumCard(album: album) }
+                    }
+                }
+                .padding(.horizontal)
+            }
+            .scrollIndicators(.hidden)
+            Text("All downloads").font(.title3.bold()).padding([.horizontal, .top])
+        }
+        .buttonStyle(.plain)
+        .padding(.bottom, 8)
+    }
+}
+
+private struct AlbumCard: View {
+    @Environment(LibraryModel.self) private var library
+    let album: AlbumInfo
+    @State private var cover: PHAsset?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 1) {
+            ZStack {
+                Rectangle().fill(.background.secondary)
+                if let cover { AssetTile(asset: cover) } else { Image(systemName: "photo").foregroundStyle(.secondary) }
+            }
+            .frame(width: 116, height: 116)
+            .clipShape(.rect(cornerRadius: 20))
+            .padding(.bottom, 5)
+            Text(album.title).font(.subheadline.weight(.semibold)).lineLimit(1)
+            Text(album.count == 1 ? "1 photo" : "\(album.count) photos").font(.caption).foregroundStyle(.secondary)
+        }
+        .frame(width: 116, alignment: .leading)
+        .accessibilityElement(children: .combine)
+        .task(id: library.version) { cover = PhotoLibrary.assets(in: album.id).first }
+    }
+}
+
+private struct AlbumScreen: View {
+    @Environment(LibraryModel.self) private var library
+    @Environment(\.dismiss) private var dismiss
+    let id: String
+    let title: String
+    @State private var isRenaming = false
+    @State private var isDeleting = false
+    @State private var newName = ""
+
+    private var album: AlbumInfo? { library.albums.first { $0.id == id } }
+
+    var body: some View {
+        AlbumPhotos(album: album ?? AlbumInfo(id: id, title: title, count: 0), isDownloads: false) { EmptyView() }
+            .navigationTitle(album?.title ?? title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                Menu("Album options", systemImage: "ellipsis") {
+                    Button("Rename", systemImage: "pencil") {
+                        newName = album?.title ?? title
+                        isRenaming = true
+                    }
+                    Button("Delete album", systemImage: "trash", role: .destructive) { isDeleting = true }
+                }
+            }
+            .alert("Rename album", isPresented: $isRenaming) {
+                TextField("Name", text: $newName)
+                Button("Cancel", role: .cancel) {}
+                Button("Save") {
+                    let name = newName.trimmingCharacters(in: .whitespaces)
+                    if !name.isEmpty { library.change { [id] in try await PhotoLibrary.rename(id, to: name) } }
+                }
+            }
+            .confirmationDialog("Delete this album?", isPresented: $isDeleting, titleVisibility: .visible) {
+                Button("Delete album", role: .destructive) {
+                    library.change { [id] in try await PhotoLibrary.delete(id) }
+                    dismiss()
+                }
+            } message: {
+                Text("The photos stay in your library.")
+            }
+    }
+}
+
+/// A grid of photos from Apple Photos, with selecting and sorting into albums.
+private struct AlbumPhotos<Header: View>: View {
+    @Environment(LibraryModel.self) private var library
+    let album: AlbumInfo
+    let isDownloads: Bool
+    @ViewBuilder let header: Header
+    @State private var assets: [PHAsset] = []
+    @State private var isSelecting = false
+    @State private var selection: Set<String> = []
+    @State private var opened: OpenedPhoto?
+    @Namespace private var zoom
+
+    private struct OpenedPhoto: Identifiable, Hashable { let id: String }
+
+    var body: some View {
+        ScrollView {
+            header
+            LazyVGrid(columns: photoColumns, spacing: 2) {
+                ForEach(assets, id: \.localIdentifier) { asset in
+                    Button { tap(asset.localIdentifier) } label: {
+                        tile(asset).matchedTransitionSource(id: asset.localIdentifier, in: zoom)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            if assets.isEmpty {
+                ContentUnavailableView("No photos", systemImage: "photo", description: Text(
+                    isDownloads ? "Download some from a camera." : "In Library, tap Select to add photos to this album."
+                ))
+            }
+        }
+        .toolbar {
+            if !assets.isEmpty {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button(isSelecting ? "Cancel" : "Select") {
+                        isSelecting.toggle()
+                        selection = []
+                    }
+                }
+            }
+        }
+        .safeAreaBar(edge: .bottom) { if isSelecting, !selection.isEmpty { actions } }
+        .navigationDestination(item: $opened) { photo in
+            AssetViewer(assets: assets, start: photo.id).navigationTransition(.zoom(sourceID: photo.id, in: zoom))
+        }
+        .task(id: library.version) { assets = PhotoLibrary.assets(in: album.id) }
+    }
+
+    private func tap(_ id: String) {
+        if !isSelecting { opened = OpenedPhoto(id: id) } else if selection.remove(id) == nil { selection.insert(id) }
+    }
+
+    private func tile(_ asset: PHAsset) -> some View {
+        let isSelected = selection.contains(asset.localIdentifier)
+        return AssetTile(asset: asset)
+            .overlay { if isSelected { Color.black.opacity(0.3) } }
+            .overlay(alignment: .bottomTrailing) {
+                if isSelecting {
+                    Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                        .font(.title3)
+                        .symbolRenderingMode(.palette)
+                        .foregroundStyle(.white, isSelected ? Color.accentColor : .white)
+                        .shadow(radius: 2)
+                        .padding(5)
+                }
+            }
+            .accessibilityElement()
+            .accessibilityLabel("Photo, \(asset.creationDate?.formatted(date: .abbreviated, time: .shortened) ?? "")")
+            .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
+    }
+
+    private var actions: some View {
+        HStack {
+            Text("\(selection.count) selected").font(.headline)
+            Spacer()
+            if !isDownloads {
+                Button("Remove") {
+                    act { [id = album.id] photos in try await PhotoLibrary.remove(photos, from: id) }
+                }
+                .buttonStyle(.glass)
+            }
+            Menu {
+                ForEach(library.albums.filter { $0.id != album.id }) { target in
+                    Button(target.title) { act { try await PhotoLibrary.add($0, to: target.id) } }
+                }
+                if library.albums.isEmpty { Text("Create an album first") }
+            } label: {
+                Label("Add to album", systemImage: "rectangle.stack.badge.plus").font(.headline)
+            }
+            .buttonStyle(.glassProminent)
+        }
+        .controlSize(.large)
+        .padding(.leading, 20)
+        .padding(.trailing, 8)
+        .padding(.vertical, 8)
+        .glassEffect(.regular, in: .rect(cornerRadius: 30))
+        .padding(.horizontal)
+        .padding(.bottom, 4)
+    }
+
+    private func act(_ work: @escaping @Sendable ([String]) async throws -> Void) {
+        let photos = Array(selection)
+        library.change { try await work(photos) }
+        isSelecting = false
+        selection = []
+    }
+}
+
+struct AssetTile: View {
+    let asset: PHAsset
+    @State private var image: UIImage?
+
+    var body: some View {
+        Color(.secondarySystemBackground)
+            .aspectRatio(1, contentMode: .fit)
+            .overlay { if let image { Image(uiImage: image).resizable().scaledToFill() } }
+            .clipped()
+            .contentShape(.rect)
+            .task(id: asset.localIdentifier) {
+                for await next in PhotoLibrary.images(for: asset, size: CGSize(width: 400, height: 400), fill: true) {
+                    image = next
+                }
+            }
+    }
+}
+
+private struct AssetViewer: View {
+    let assets: [PHAsset]
+    @State private var current: String?
+
+    init(assets: [PHAsset], start: String) {
+        self.assets = assets
+        _current = State(initialValue: start)
+    }
+
+    private var asset: PHAsset? { assets.first { $0.localIdentifier == current } }
+
+    var body: some View {
+        PagedPhotos(ids: assets.map(\.localIdentifier), current: $current) { id in
+            if let asset = assets.first(where: { $0.localIdentifier == id }) { AssetPage(asset: asset) }
+        }
+        .navigationTitle(asset?.creationDate?.formatted(.dateTime.day().month().hour().minute()) ?? "")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbarVisibility(.hidden, for: .tabBar)
+    }
+}
+
+private struct AssetPage: View {
+    let asset: PHAsset
+    @State private var image: UIImage?
+
+    var body: some View {
+        ZoomableImage(image: image)
+            .overlay { if image == nil { ProgressView() } }
+            .accessibilityLabel("Photo")
+            .task {
+                for await next in PhotoLibrary.images(for: asset, size: CGSize(width: 3000, height: 3000), fill: false) {
+                    image = next
+                }
+            }
+    }
+}

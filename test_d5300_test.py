@@ -27,10 +27,10 @@ ITEMS = {
 
 
 class FakeCamera:
-    def __init__(self, items=ITEMS, number=7, refuse=False, short=False, reject_number=False):
+    def __init__(self, items=ITEMS, number=7, refuse=False, short=False, reject_number=False, port=0):
         self.items, self.number, self.refuse, self.short = items, number, refuse, short
         self.reject_number = reject_number
-        self.server = socket.create_server(("127.0.0.1", 0))
+        self.server = socket.create_server(("127.0.0.1", port))
         self.codes, self.probed, self.closed = [], False, False
         self.thread = threading.Thread(target=self.serve, daemon=True)
         self.thread.start()

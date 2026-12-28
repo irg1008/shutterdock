@@ -1,0 +1,281 @@
+import CameraKit
+import SwiftUI
+
+/// Everything shown for one connected camera.
+@MainActor @Observable
+final class GalleryModel {
+    enum Phase: Equatable {
+        case connecting(String)
+        case failed(String)
+        case ready
+    }
+
+    enum Filter: String, CaseIterable {
+        case all = "All photos", new = "Not downloaded", raw = "With RAW"
+    }
+
+    struct Day: Identifiable {
+        let id: Date
+        var shots: [Shot]
+        /// The GX8 doesn't say when its photos were taken.
+        var title: String {
+            if id == .distantPast { return "Newest first" }
+            if Calendar.current.isDateInToday(id) { return "Today" }
+            if Calendar.current.isDateInYesterday(id) { return "Yesterday" }
+            return id.formatted(.dateTime.weekday(.wide).day().month(.wide).year())
+        }
+    }
+
+    struct Transfer: Equatable {
+        var number: Int
+        var count: Int
+        var fraction: Double
+    }
+
+    struct Notice: Equatable {
+        let text: String
+        let isError: Bool
+    }
+
+    let camera: CameraID
+    private(set) var phase = Phase.connecting("Reaching the camera…")
+    private(set) var shots: [Shot] = []
+    private(set) var days: [Day] = []
+    private(set) var reachedEnd = false
+    private(set) var transfer: Transfer?
+    private(set) var downloaded: Set<String>
+    var notice: Notice?
+    var selection: Set<String> = []
+    var isSelecting = false {
+        didSet { if !isSelecting { selection = [] } }
+    }
+    var filter = Filter.all {
+        didSet { regroup() }
+    }
+
+    private var session: (any CameraSession)?
+    private var downloadTask: Task<Void, Never>?
+    private let thumbnails = NSCache<NSString, UIImage>()
+    private var downloadedKey: String { "downloaded-\(camera.rawValue)" }
+
+    init(camera: CameraID) {
+        self.camera = camera
+        downloaded = Set(UserDefaults.standard.stringArray(forKey: "downloaded-\(camera.rawValue)") ?? [])
+    }
+
+    var selectedShots: [Shot] { shots.filter { selection.contains($0.id) } }
+
+    // MARK: - Connection
+
+    func connect() async {
+        guard session == nil else { return }
+        let session = ShutterDockApp.session(for: camera)
+        self.session = session
+        phase = .connecting("Reaching the camera…")
+        shots = []
+        days = []
+        reachedEnd = false
+        do {
+            try await session.connect { [weak self] step in
+                Task { @MainActor in self?.show(step) }
+            }
+            let first = try await session.nextShots(30)
+            guard self.session === session else { return }
+            append(first)
+            phase = .ready
+            // The connection dies when the iPhone locks itself.
+            UIApplication.shared.isIdleTimerDisabled = true
+        } catch {
+            guard self.session === session else { return }
+            await session.disconnect()
+            self.session = nil
+            phase = .failed(error is CancellationError ? "Connecting was stopped." : error.localizedDescription)
+        }
+    }
+
+    func disconnect() async {
+        downloadTask?.cancel()
+        UIApplication.shared.isIdleTimerDisabled = false
+        let old = session
+        session = nil
+        await old?.disconnect()
+    }
+
+    private func show(_ step: ConnectionStep) {
+        guard case .connecting = phase else { return }
+        phase = .connecting(
+            switch step {
+            case .reaching: "Reaching the camera…"
+            case .waitingForCamera: "Waiting for the camera. If it asks to allow a connection, accept on the camera."
+            case .preparing: "Reading the photos…"
+            }
+        )
+    }
+
+    private func check(_ error: any Error) {
+        guard error as? CameraError == .connectionLost, phase == .ready else { return }
+        let old = session
+        session = nil
+        UIApplication.shared.isIdleTimerDisabled = false
+        phase = .failed(error.localizedDescription)
+        Task { await old?.disconnect() }
+    }
+
+    // MARK: - Photos
+
+    func loadMore() async {
+        guard let session, !reachedEnd else { return }
+        do {
+            append(try await session.nextShots(30))
+        } catch {
+            check(error)
+        }
+    }
+
+    private func append(_ more: [Shot]) {
+        reachedEnd = more.isEmpty
+        let known = Set(shots.map(\.id))
+        shots += more.filter { !known.contains($0.id) }
+        regroup()
+    }
+
+    private func regroup() {
+        var days: [Day] = []
+        for shot in shots where matches(shot) {
+            let day = shot.date.map(Calendar.current.startOfDay) ?? .distantPast
+            if let index = days.lastIndex(where: { $0.id == day }) {
+                days[index].shots.append(shot)
+            } else {
+                days.append(Day(id: day, shots: [shot]))
+            }
+        }
+        self.days = days
+    }
+
+    private func matches(_ shot: Shot) -> Bool {
+        switch filter {
+        case .all: true
+        case .new: !downloaded.contains(shot.id)
+        case .raw: shot.raw != nil
+        }
+    }
+
+    func cachedThumbnail(_ shot: Shot) -> UIImage? { thumbnails.object(forKey: shot.id as NSString) }
+
+    func thumbnail(_ shot: Shot) async -> UIImage? {
+        if let known = cachedThumbnail(shot) { return known }
+        guard let session else { return nil }
+        do {
+            guard let image = await decode(try await session.thumbnail(of: shot)) else { return nil }
+            thumbnails.setObject(image, forKey: shot.id as NSString)
+            return image
+        } catch {
+            check(error)
+            return nil
+        }
+    }
+
+    func preview(_ shot: Shot) async -> UIImage? {
+        guard let session else { return nil }
+        do {
+            return await decode(try await session.preview(of: shot))
+        } catch {
+            check(error)
+            return nil
+        }
+    }
+
+    private func decode(_ data: Data) async -> UIImage? { await UIImage(data: data)?.byPreparingForDisplay() }
+
+    func toggle(_ shot: Shot) {
+        if selection.remove(shot.id) == nil { selection.insert(shot.id) }
+    }
+
+    func toggle(_ day: Day) {
+        let ids = Set(day.shots.map(\.id))
+        if ids.isSubset(of: selection) { selection.subtract(ids) } else { selection.formUnion(ids) }
+    }
+
+    // MARK: - Downloading
+
+    func download(_ wanted: [Shot], as format: DownloadFormat) {
+        guard transfer == nil, !wanted.isEmpty, let session else { return }
+        transfer = Transfer(number: 1, count: wanted.count, fraction: 0)
+        notice = nil
+        downloadTask = Task {
+            await run(wanted, format, session)
+            transfer = nil
+        }
+    }
+
+    func cancelDownload() { downloadTask?.cancel() }
+
+    private func run(_ wanted: [Shot], _ format: DownloadFormat, _ session: any CameraSession) async {
+        guard await PhotoLibrary.requestAccess() else {
+            notice = Notice(text: "Allow \(appName) to use Photos in Settings, then download again.", isError: true)
+            return
+        }
+        var saved = 0
+        var reduced = false
+        var problem: (any Error)?
+        for (index, shot) in wanted.enumerated() {
+            if Task.isCancelled { break }
+            transfer = Transfer(number: index + 1, count: wanted.count, fraction: 0)
+            do {
+                reduced = try await fetch(shot, format, session) || reduced
+                saved += 1
+                selection.remove(shot.id)
+                downloaded.insert(shot.id)
+                UserDefaults.standard.set(Array(downloaded), forKey: downloadedKey)
+            } catch is CancellationError {
+                break
+            } catch {
+                problem = error
+                check(error)
+                // Later photos can still work when only this one was refused.
+                if self.session == nil { break }
+            }
+        }
+        regroup()
+        finish(saved: saved, of: wanted.count, reduced: reduced, problem: problem)
+    }
+
+    private func finish(saved: Int, of count: Int, reduced: Bool, problem: (any Error)?) {
+        let result = saved == 1 ? "1 photo saved" : "\(saved) photos saved"
+        if let problem {
+            notice = Notice(text: "\(result), \(count - saved) left. \(problem.localizedDescription)", isError: true)
+        } else if saved < count {
+            notice = Notice(text: "Stopped. \(result).", isError: false)
+        } else if reduced, camera == .x30 {
+            notice = Notice(
+                text: "\(result), but smaller than the originals. Turn off RESIZE IMAGE FOR SMARTPHONE on the X30.",
+                isError: true
+            )
+        } else {
+            notice = Notice(text: result, isError: false)
+        }
+        if saved == count { isSelecting = false }
+    }
+
+    /// Download one photo and save it to Photos. Returns whether the camera sent a smaller copy.
+    private func fetch(_ shot: Shot, _ format: DownloadFormat, _ session: any CameraSession) async throws -> Bool {
+        let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let files = shot.files(for: format)
+        var urls: [URL] = []
+        var reduced = false
+        for (index, file) in files.enumerated() {
+            let result = try await session.download(file, to: folder) { [weak self] fraction in
+                Task { @MainActor in
+                    let total = (Double(index) + fraction) / Double(files.count)
+                    if let known = self?.transfer?.fraction, total > known { self?.transfer?.fraction = total }
+                }
+            }
+            urls.append(result.url)
+            reduced = reduced || result.isReduced
+        }
+        try await PhotoLibrary.save(urls)
+        return reduced
+    }
+}

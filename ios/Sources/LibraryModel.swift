@@ -1,0 +1,51 @@
+import Photos
+import SwiftUI
+
+@MainActor @Observable
+final class LibraryModel {
+    private(set) var albums: [AlbumInfo] = []
+    private(set) var downloads: AlbumInfo?
+    private(set) var access = PHPhotoLibrary.authorizationStatus(for: .readWrite)
+    /// Goes up when Photos changes, so that screens read their photos again.
+    private(set) var version = 0
+    var problem: String?
+    @ObservationIgnored private var observer: ChangeObserver?
+
+    func start() async {
+        if access == .notDetermined { _ = await PhotoLibrary.requestAccess() }
+        reload()
+        if observer == nil, access == .authorized {
+            observer = ChangeObserver { [weak self] in
+                Task { @MainActor in self?.reload() }
+            }
+        }
+    }
+
+    func reload() {
+        access = PHPhotoLibrary.authorizationStatus(for: .readWrite)
+        guard access == .authorized else { return }
+        let all = PhotoLibrary.albums()
+        downloads = all.first { $0.title == PhotoLibrary.downloadsTitle }
+        albums = all.filter { $0.title != PhotoLibrary.downloadsTitle }
+        version += 1
+    }
+
+    func change(_ work: @escaping @Sendable () async throws -> Void) {
+        Task {
+            do { try await work() } catch { problem = error.localizedDescription }
+            reload()
+        }
+    }
+}
+
+nonisolated private final class ChangeObserver: NSObject, PHPhotoLibraryChangeObserver {
+    private let changed: @Sendable () -> Void
+
+    init(_ changed: @escaping @Sendable () -> Void) {
+        self.changed = changed
+        super.init()
+        PHPhotoLibrary.shared().register(self)
+    }
+
+    func photoLibraryDidChange(_ changeInstance: PHChange) { changed() }
+}

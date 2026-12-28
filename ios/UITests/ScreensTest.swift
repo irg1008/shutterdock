@@ -1,0 +1,108 @@
+import XCTest
+
+/// Walks through the app with the simulated cameras, and keeps a screenshot of every screen.
+@MainActor
+final class ScreensTest: XCTestCase {
+    private let app = XCUIApplication()
+
+    override func setUp() async throws {
+        continueAfterFailure = false
+        app.launchEnvironment["SIMULATED_CAMERAS"] = "1"
+    }
+
+    private func shot(_ name: String) {
+        // Lets animations and thumbnails settle.
+        Thread.sleep(forTimeInterval: 1.5)
+        let picture = XCTAttachment(screenshot: app.screenshot())
+        picture.name = name
+        picture.lifetime = .keepAlways
+        add(picture)
+    }
+
+    private func photo(_ name: String) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
+    }
+
+    private func allowPhotos() {
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let allow = springboard.buttons["Allow Full Access"]
+        if allow.waitForExistence(timeout: 5) { allow.tap() }
+    }
+
+    func testX30DownloadAndLibrary() {
+        app.launch()
+        XCTAssert(app.buttons["Connect to Fujifilm X30"].waitForExistence(timeout: 20))
+        shot("01-cameras")
+        app.buttons["How to connect the Fujifilm X30"].tap()
+        shot("02-help")
+        app.buttons["Done"].firstMatch.tap()
+
+        app.buttons["Connect to Fujifilm X30"].tap()
+        XCTAssert(photo("DSCF2350").waitForExistence(timeout: 30))
+        shot("03-gallery")
+
+        photo("DSCF2350").tap()
+        XCTAssert(app.buttons["Download"].waitForExistence(timeout: 10))
+        shot("04-viewer")
+        app.navigationBars.buttons.firstMatch.tap()
+
+        app.buttons["Select"].tap()
+        for name in ["DSCF2349", "DSCF2348", "DSCF2347"] { photo(name).tap() }
+        shot("05-selected")
+        app.buttons["Download"].tap()
+        allowPhotos()
+        let saved = app.staticTexts.matching(NSPredicate(format: "label CONTAINS '3 photos saved'")).firstMatch
+        XCTAssert(saved.waitForExistence(timeout: 30))
+        shot("06-saved")
+
+        app.navigationBars.buttons.firstMatch.tap()
+        app.tabBars.buttons["Library"].tap()
+        let photos = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Photo,'"))
+        XCTAssert(photos.firstMatch.waitForExistence(timeout: 15))
+        XCTAssertEqual(photos.count, 3)
+
+        app.buttons["New album"].tap()
+        app.textFields["Name"].typeText("Mountains")
+        app.buttons["Create"].tap()
+        XCTAssert(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Mountains'")).firstMatch.waitForExistence(timeout: 10))
+        app.buttons["Select"].tap()
+        photos.element(boundBy: 0).tap()
+        photos.element(boundBy: 1).tap()
+        shot("07-library-selecting")
+        app.buttons["Add to album"].tap()
+        app.buttons["Mountains"].firstMatch.tap()
+        let album = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Mountains' AND label CONTAINS '2 photos'")).firstMatch
+        XCTAssert(album.waitForExistence(timeout: 10))
+        shot("08-library")
+        album.tap()
+        XCTAssert(app.navigationBars["Mountains"].waitForExistence(timeout: 10))
+        shot("09-album")
+    }
+
+    func testRawCameras() {
+        app.launch()
+        for (camera, first) in [("Nikon D5300", "DSC_0776"), ("Panasonic GX8", "DO0058")] {
+            let connect = app.buttons["Connect to \(camera)"]
+            XCTAssert(connect.waitForExistence(timeout: 20))
+            connect.tap()
+            XCTAssert(photo(first).waitForExistence(timeout: 30))
+            app.buttons["Select"].tap()
+            photo(first).tap()
+            XCTAssert(app.buttons["Format, JPEG"].waitForExistence(timeout: 5))
+            shot("10-\(camera)")
+            app.buttons["Format, JPEG"].tap()
+            shot("11-\(camera)-format")
+            app.buttons["JPEG"].firstMatch.tap()
+            app.navigationBars.buttons.firstMatch.tap()
+        }
+    }
+
+    func testUnreachableCamera() {
+        app.launchEnvironment["SIMULATED_CAMERAS"] = nil
+        app.launch()
+        app.buttons["Connect to Fujifilm X30"].tap()
+        shot("12-connecting")
+        XCTAssert(app.buttons["Try again"].waitForExistence(timeout: 60))
+        shot("13-not-connected")
+    }
+}

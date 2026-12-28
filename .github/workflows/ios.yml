@@ -2,19 +2,20 @@ name: iPhone app
 
 on:
   push:
-    paths: ["ios/**", ".github/workflows/ios.yml"]
+    paths: ["ios/**", "test_*.py", ".github/workflows/ios.yml"]
   workflow_dispatch:
 
 permissions:
   contents: read
 
+defaults:
+  run:
+    working-directory: ios
+
 jobs:
   build:
     runs-on: macos-26
     timeout-minutes: 20
-    defaults:
-      run:
-        working-directory: ios
     steps:
       - uses: actions/checkout@v7
       - name: Create the Xcode project
@@ -24,18 +25,58 @@ jobs:
       # Unsigned on purpose: iloader signs it with the owner's Apple ID when installing.
       - name: Build
         run: |
-          xcodebuild build \
-            -project WifiCam.xcodeproj -scheme WifiCam -configuration Release \
+          xcodebuild build -quiet \
+            -project ShutterDock.xcodeproj -scheme ShutterDock -configuration Release \
             -destination "generic/platform=iOS" -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO CURRENT_PROJECT_VERSION=${{ github.run_number }}
       - name: Package the IPA
         run: |
           mkdir Payload
-          cp -R build/Build/Products/Release-iphoneos/WifiCam.app Payload/
-          plutil -p Payload/WifiCam.app/Info.plist
-          zip -qry WifiCam.ipa Payload
+          cp -R build/Build/Products/Release-iphoneos/ShutterDock.app Payload/
+          plutil -p Payload/ShutterDock.app/Info.plist
+          zip -qry ShutterDock.ipa Payload
       - uses: actions/upload-artifact@v7
         with:
-          name: WifiCam
-          path: ios/WifiCam.ipa
+          name: ShutterDock
+          path: ios/ShutterDock.ipa
           if-no-files-found: error
+
+  camera-tests:
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - &fakes
+        name: Start the simulated cameras
+        run: |
+          python3 -m venv /tmp/venv && /tmp/venv/bin/pip install -q pillow
+          nohup /tmp/venv/bin/python Tests/fake_cameras.py > /tmp/fakes.log 2>&1 &
+          for _ in $(seq 60); do grep -q ready /tmp/fakes.log && exit 0; sleep 1; done
+          cat /tmp/fakes.log; exit 1
+      - run: swift test --package-path CameraKit
+      - if: failure()
+        run: cat /tmp/fakes.log
+
+  screens:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - *fakes
+      - name: Walk through the app on an iPhone 13 mini
+        run: |
+          command -v xcodegen || brew install xcodegen
+          xcodegen generate
+          device=$(xcrun simctl create mini "iPhone 13 mini")
+          xcodebuild test -quiet -project ShutterDock.xcodeproj -scheme ShutterDock \
+            -destination "id=$device" -derivedDataPath build -resultBundlePath result.xcresult
+      - name: Collect the screenshots
+        if: always()
+        run: |
+          xcrun xcresulttool export attachments --path result.xcresult --output-path screenshots
+          cat /tmp/fakes.log
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: screenshots
+          path: ios/screenshots

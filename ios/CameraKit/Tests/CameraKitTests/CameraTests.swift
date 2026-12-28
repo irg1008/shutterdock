@@ -1,0 +1,141 @@
+import Foundation
+import Testing
+
+@testable import CameraKit
+
+/// These need ios/Tests/fake_cameras.py running. They check the code, not the real cameras.
+@Suite(.serialized, .timeLimit(.minutes(1)))
+struct CameraTests {
+    private func withCamera(_ id: CameraID, _ body: (any CameraSession) async throws -> Void) async throws {
+        let camera = id.makeSession(.simulated(id))
+        try await camera.connect { _ in }
+        do {
+            try await body(camera)
+        } catch {
+            await camera.disconnect()
+            throw error
+        }
+        await camera.disconnect()
+    }
+
+    private func allShots(_ camera: any CameraSession) async throws -> [Shot] {
+        var shots: [Shot] = []
+        while case let more = try await camera.nextShots(10), !more.isEmpty { shots += more }
+        return shots
+    }
+
+    private func folder() throws -> URL {
+        let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        return folder
+    }
+
+    @Test func x30ListsNewestFirstAndDownloads() async throws {
+        try await withCamera(.x30) { camera in
+            let shots = try await allShots(camera)
+            #expect(shots.count == 24)
+            #expect(shots.first?.name == "DSCF2350")
+            #expect(shots.allSatisfy { $0.jpeg != nil && $0.raw == nil && $0.jpeg?.size == nil })
+            let dates = shots.compactMap(\.date)
+            #expect(dates.count == 24 && dates == dates.sorted(by: >))
+            #expect(try await camera.thumbnail(of: shots[0]).isJPEG)
+
+            let target = try folder()
+            let progress = Highest()
+            let file = try #require(shots[1].jpeg)
+            let result = try await camera.download(file, to: target) { progress.add($0) }
+            #expect(result.url.lastPathComponent == "DSCF2349.JPG")
+            #expect(progress.value == 1)
+            // The pictures are 1800 pixels wide, so they look like the camera's reduced copies.
+            #expect(result.isReduced)
+            // Viewing gives the same bytes, and a later download reuses them.
+            let viewed = try await camera.preview(of: shots[1])
+            #expect(try Data(contentsOf: result.url) == viewed)
+        }
+    }
+
+    @Test func d5300PairsRawWithJPEG() async throws {
+        try await withCamera(.d5300) { camera in
+            let shots = try await allShots(camera)
+            #expect(shots.count == 24)
+            #expect(shots.first?.name == "DSC_0776")
+            #expect(shots.filter { $0.jpeg != nil && $0.raw != nil }.count == 16)
+            #expect(shots.filter { $0.jpeg == nil && $0.raw != nil }.count == 8)
+            #expect(try await camera.preview(of: shots[2]).isJPEG)
+
+            let target = try folder()
+            for file in shots[0].files(for: .both) {
+                let result = try await camera.download(file, to: target) { _ in }
+                #expect(try Data(contentsOf: result.url).count == file.size)
+            }
+        }
+    }
+
+    @Test func gx8ListsEveryPageAndDownloadsRawOnly() async throws {
+        try await withCamera(.gx8) { camera in
+            let shots = try await allShots(camera)
+            #expect(shots.count == 60)
+            #expect(Set(shots.map(\.id)).count == 60)
+            #expect(shots.first?.name == "DO0059")
+            #expect(shots[0].jpeg == nil)
+            #expect(shots[1].jpeg != nil && shots[1].raw != nil)
+            #expect(try await camera.thumbnail(of: shots[0]).isJPEG)
+
+            let target = try folder()
+            let raw = try await camera.download(try #require(shots[0].raw), to: target) { _ in }
+            #expect(raw.url.lastPathComponent == "DO0059.RW2")
+            let jpeg = try await camera.download(try #require(shots[1].jpeg), to: target) { _ in }
+            #expect(try Data(contentsOf: jpeg.url).isJPEG)
+        }
+    }
+
+    @Test(arguments: CameraID.allCases) func reconnectsAndHandlesManyRequestsAtOnce(_ id: CameraID) async throws {
+        for _ in 0..<2 {
+            try await withCamera(id) { camera in
+                let shots = try await camera.nextShots(12)
+                try await withThrowingTaskGroup(of: Bool.self) { group in
+                    for shot in shots { group.addTask { try await camera.thumbnail(of: shot).isJPEG } }
+                    for try await isJPEG in group { #expect(isJPEG) }
+                }
+            }
+        }
+    }
+
+    @Test(arguments: CameraID.allCases) func cancellingADownloadKeepsTheConnection(_ id: CameraID) async throws {
+        try await withCamera(id) { camera in
+            let shots = try await camera.nextShots(3)
+            let file = try #require(shots[1].files(for: .raw).first)
+            let target = try folder()
+            let task = Task { try await camera.download(file, to: target) { _ in withUnsafeCurrentTask { $0?.cancel() } } }
+            task.cancel()
+            await #expect(throws: CancellationError.self) { try await task.value }
+            #expect(try await camera.thumbnail(of: shots[0]).isJPEG)
+        }
+    }
+
+    @Test func unreachableCameraExplainsItself() async throws {
+        let camera = X30Camera(Endpoint(host: "127.0.0.1", port: 9, patience: 1))
+        await #expect(throws: CameraError.unreachable) { try await camera.connect { _ in } }
+    }
+
+    @Test func estimatesUseRealSizesWhenKnown() {
+        let known = CameraFile(kind: .jpeg, name: "A.JPG", size: 1_900_000, location: .handle(1))
+        let unknown = CameraFile(kind: .jpeg, name: "B.JPG", size: nil, location: .handle(2))
+        #expect(CameraID.d5300.estimate([known]).bytes == 1_900_000)
+        #expect(CameraID.d5300.estimate([known]).seconds == 1)
+        #expect(CameraID.x30.estimate([unknown]).bytes == 5_800_000)
+    }
+
+    @Test func namesFromTheCameraCannotLeaveTheFolder() {
+        let file = CameraFile(kind: .jpeg, name: "../../x y.JPG", size: 1, location: .handle(1))
+        let target = file.destination(in: URL(filePath: "/tmp/safe"))
+        #expect(target.deletingLastPathComponent().lastPathComponent == "safe")
+    }
+}
+
+private final class Highest: @unchecked Sendable {
+    private let lock = NSLock()
+    private var highest = 0.0
+    var value: Double { lock.withLock { highest } }
+    func add(_ value: Double) { lock.withLock { highest = max(highest, value) } }
+}

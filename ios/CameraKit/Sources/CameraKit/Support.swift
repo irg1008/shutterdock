@@ -1,0 +1,131 @@
+import Foundation
+import Synchronization
+
+/// Lets one conversation with the camera happen at a time. An actor alone doesn't, because
+/// other calls can start while it waits for a reply.
+final class Turnstile: Sendable {
+    private struct State {
+        var busy = false
+        var waiting: [CheckedContinuation<Void, Never>] = []
+    }
+
+    private let state = Mutex(State())
+
+    func enter() async {
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            let free = state.withLock { state in
+                if state.busy {
+                    state.waiting.append(continuation)
+                    return false
+                }
+                state.busy = true
+                return true
+            }
+            if free { continuation.resume() }
+        }
+    }
+
+    func leave() {
+        let next = state.withLock { state -> CheckedContinuation<Void, Never>? in
+            if state.waiting.isEmpty {
+                state.busy = false
+                return nil
+            }
+            return state.waiting.removeFirst()
+        }
+        next?.resume()
+    }
+}
+
+/// True only for the first caller.
+final class Once: Sendable {
+    private let used = Mutex(false)
+
+    func first() -> Bool {
+        used.withLock { used in
+            defer { used = true }
+            return !used
+        }
+    }
+}
+
+/// Little-endian reading that never runs past the end.
+struct Bytes {
+    private let bytes: [UInt8]
+
+    init(_ data: Data) { bytes = [UInt8](data) }
+
+    var count: Int { bytes.count }
+
+    func u16(_ offset: Int) -> UInt16 { UInt16(truncatingIfNeeded: number(offset, 2)) }
+    func u32(_ offset: Int) -> UInt32 { number(offset, 4) }
+
+    private func number(_ offset: Int, _ size: Int) -> UInt32 {
+        guard offset + size <= bytes.count else { return 0 }
+        return (0..<size).reduce(0) { $0 | UInt32(bytes[offset + $1]) << (8 * UInt32($1)) }
+    }
+
+    /// A length-prefixed UTF-16 text, and the offset after it.
+    func text(_ offset: Int) -> (String, Int) {
+        guard offset < bytes.count else { return ("", offset) }
+        let length = Int(bytes[offset])
+        let units = (0..<length).map { u16(offset + 1 + 2 * $0) }.prefix { $0 != 0 }
+        return (String(decoding: units, as: UTF16.self), offset + 1 + 2 * length)
+    }
+
+    /// A count followed by that many numbers.
+    func list() -> [UInt32] {
+        let size = min(Int(u32(0)), max(0, count - 4) / 4)
+        return (0..<size).map { u32(4 + 4 * $0) }
+    }
+}
+
+extension Data {
+    mutating func append<T: FixedWidthInteger>(le value: T) {
+        Swift.withUnsafeBytes(of: value.littleEndian) { append(contentsOf: $0) }
+    }
+
+    init(le values: [UInt32]) {
+        self.init()
+        for value in values { append(le: value) }
+    }
+
+    var isJPEG: Bool { starts(with: [0xFF, 0xD8, 0xFF]) }
+
+    /// Fujifilm RAF, the TIFF header of Nikon NEF, and Panasonic's variant of it.
+    var isRAW: Bool {
+        starts(with: Array("FUJIFILMCCD-RAW".utf8)) || starts(with: [0x4D, 0x4D, 0, 0x2A])
+            || starts(with: [0x49, 0x49, 0x2A, 0]) || starts(with: [0x49, 0x49, 0x55, 0])
+    }
+
+    /// The longest side in a JPEG's own header, or nil.
+    var jpegLongestSide: Int? {
+        let bytes = [UInt8](self)
+        var offset = 2
+        while offset + 9 <= bytes.count, bytes[offset] == 0xFF {
+            let marker = bytes[offset + 1]
+            func number(_ at: Int) -> Int { Int(bytes[at]) << 8 | Int(bytes[at + 1]) }
+            if (0xC0...0xCF).contains(marker), ![0xC4, 0xC8, 0xCC].contains(marker) {
+                return Swift.max(number(offset + 5), number(offset + 7))
+            }
+            offset += 2 + number(offset + 2)
+        }
+        return nil
+    }
+}
+
+extension CameraFile {
+    static let rawExtensions: Set<String> = ["RAF", "NEF", "RW2", "RAW"]
+
+    func checkStart(_ data: Data) throws {
+        guard kind == .raw ? data.isRAW : data.isJPEG else { throw CameraError.incomplete(name) }
+    }
+
+    /// Where to save the file. Names come from the camera, so only safe characters are kept.
+    func destination(in folder: URL) -> URL {
+        let safe = name.map { $0.isASCII && ($0.isLetter || $0.isNumber || "._-".contains($0)) ? $0 : "_" }
+        // The GX8 calls photos shot without a JPEG .RAW, but they are normal RW2 files.
+        let text = String(safe).replacing(/(?i)\.raw$/, with: ".RW2")
+        return folder.appending(path: text.isEmpty ? "photo" : text)
+    }
+}

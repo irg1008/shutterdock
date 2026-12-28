@@ -4,3 +4,5 @@ ios/*.xcodeproj/
 ios/build/
 ios/Payload/
 *.ipa
+ios/Sources/Info.plist
+ios/CameraKit/.build/

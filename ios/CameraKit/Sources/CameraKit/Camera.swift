@@ -1,0 +1,173 @@
+import Foundation
+
+public enum CameraID: String, CaseIterable, Codable, Identifiable, Sendable {
+    case x30, d5300, gx8
+
+    public var id: String { rawValue }
+
+    public var name: String {
+        switch self {
+        case .x30: "Fujifilm X30"
+        case .d5300: "Nikon D5300"
+        case .gx8: "Panasonic GX8"
+        }
+    }
+
+    public var sendsRAW: Bool { self != .x30 }
+
+    /// Used when the camera doesn't say how big a file is. Measured on the real cameras.
+    func typicalSize(_ kind: CameraFile.Kind) -> Int {
+        switch (self, kind) {
+        case (.x30, _): 5_800_000
+        case (.gx8, .jpeg): 6_400_000
+        case (.d5300, .jpeg): 10_600_000
+        case (_, .raw): 23_900_000
+        }
+    }
+
+    /// Bytes per second, measured on the real cameras.
+    func typicalSpeed(_ kind: CameraFile.Kind) -> Double {
+        switch (self, kind) {
+        case (.gx8, .jpeg): 1_200_000
+        case (.gx8, .raw): 600_000
+        default: 1_900_000
+        }
+    }
+
+    public func estimate(_ files: [CameraFile]) -> (bytes: Int, seconds: Double) {
+        files.reduce(into: (0, 0)) { total, file in
+            let bytes = file.size ?? typicalSize(file.kind)
+            total.bytes += bytes
+            total.seconds += Double(bytes) / typicalSpeed(file.kind)
+        }
+    }
+
+    public func makeSession(_ endpoint: Endpoint? = nil) -> any CameraSession {
+        let endpoint = endpoint ?? .real(self)
+        return switch self {
+        case .x30: X30Camera(endpoint)
+        case .d5300: NikonCamera(endpoint)
+        case .gx8: LumixCamera(endpoint)
+        }
+    }
+}
+
+public struct Endpoint: Sendable {
+    public var host: String
+    /// The X30 also uses the two ports after this one.
+    public var port: UInt16
+    /// Only the GX8 has a separate port for its photo list.
+    public var listPort: UInt16
+    /// How long to keep trying to reach the camera.
+    public var patience: Double
+
+    public init(host: String, port: UInt16, listPort: UInt16 = 0, patience: Double = 30) {
+        self.host = host
+        self.port = port
+        self.listPort = listPort
+        self.patience = patience
+    }
+
+    static func real(_ camera: CameraID) -> Endpoint {
+        switch camera {
+        case .x30: Endpoint(host: "192.168.0.1", port: 55740)
+        case .d5300: Endpoint(host: "192.168.1.1", port: 15740)
+        case .gx8: Endpoint(host: "192.168.54.1", port: 80, listPort: 60606)
+        }
+    }
+
+    /// The simulated cameras in ios/Tests/fake_cameras.py.
+    public static func simulated(_ camera: CameraID) -> Endpoint {
+        switch camera {
+        case .x30: Endpoint(host: "127.0.0.1", port: 55740, patience: 10)
+        case .d5300: Endpoint(host: "127.0.0.1", port: 15740, patience: 10)
+        case .gx8: Endpoint(host: "127.0.0.1", port: 8054, listPort: 8054, patience: 10)
+        }
+    }
+}
+
+public struct CameraFile: Hashable, Sendable {
+    public enum Kind: Hashable, Sendable { case jpeg, raw }
+    enum Location: Hashable, Sendable {
+        case handle(UInt32)
+        case url(URL)
+    }
+
+    public let kind: Kind
+    public let name: String
+    /// Nil when the camera doesn't say before the download.
+    public let size: Int?
+    let location: Location
+}
+
+/// One press of the shutter: a JPEG, a RAW, or both.
+public struct Shot: Identifiable, Hashable, Sendable {
+    public let id: String
+    public let name: String
+    public let date: Date?
+    public let width: Int?
+    public let height: Int?
+    public internal(set) var jpeg: CameraFile?
+    public internal(set) var raw: CameraFile?
+    let thumbnail: CameraFile.Location
+    let preview: CameraFile.Location?
+
+    /// The files to download, or the only one there is when the preferred kind is missing.
+    public func files(for format: DownloadFormat) -> [CameraFile] {
+        switch format {
+        case .jpeg: [jpeg ?? raw].compactMap(\.self)
+        case .raw: [raw ?? jpeg].compactMap(\.self)
+        case .both: [jpeg, raw].compactMap(\.self)
+        }
+    }
+}
+
+public enum DownloadFormat: String, CaseIterable, Sendable {
+    case jpeg = "JPEG", raw = "RAW", both = "JPEG + RAW"
+}
+
+public enum ConnectionStep: Sendable {
+    case reaching, waitingForCamera, preparing
+}
+
+public struct DownloadedFile: Sendable {
+    public let url: URL
+    /// The camera sent a smaller copy instead of the original.
+    public let isReduced: Bool
+}
+
+public typealias ProgressHandler = @Sendable (Double) -> Void
+
+/// A connection to one camera. It only reads: nothing here deletes, changes or takes photos.
+public protocol CameraSession: Actor {
+    func connect(step: @escaping @Sendable (ConnectionStep) -> Void) async throws
+    /// The next photos, newest first. Empty when there are no more.
+    func nextShots(_ limit: Int) async throws -> [Shot]
+    func thumbnail(of shot: Shot) async throws -> Data
+    /// A larger JPEG for viewing.
+    func preview(of shot: Shot) async throws -> Data
+    func download(_ file: CameraFile, to folder: URL, progress: @escaping ProgressHandler) async throws -> DownloadedFile
+    func disconnect() async
+}
+
+public enum CameraError: LocalizedError, Equatable {
+    case unreachable
+    case notAllowed
+    case wrongMode(String)
+    case connectionLost
+    case refused(String)
+    case incomplete(String)
+
+    public var errorDescription: String? {
+        switch self {
+        case .unreachable:
+            "The camera isn't answering. Check that this iPhone is on the camera's wifi, that any VPN is off, "
+                + "and that Local Network is allowed for this app in Settings."
+        case .notAllowed: "The camera didn't allow the connection. Press OK on the camera and try again."
+        case .wrongMode(let help): help
+        case .connectionLost: "The connection to the camera was lost."
+        case .refused(let detail): "The camera refused a request (\(detail))."
+        case .incomplete(let name): "\(name) didn't arrive complete."
+        }
+    }
+}
