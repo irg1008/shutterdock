@@ -167,13 +167,14 @@ struct CameraTests {
 
     @Test func downloadsGoBeforeThumbnails() async {
         let turn = Turnstile()
-        let order = Mutex<[String]>([])
+        final class Order: Sendable { let names = Mutex<[String]>([]) }
+        let order = Order()
         await turn.enter()
         await withTaskGroup { group in
             for (name, first) in [("thumbnail", false), ("preview", false), ("download", true)] {
                 group.addTask {
                     await turn.enter(first: first)
-                    order.withLock { $0.append(name) }
+                    order.names.withLock { $0.append(name) }
                     turn.leave()
                 }
                 // Lets each one reach the queue.
@@ -181,7 +182,7 @@ struct CameraTests {
             }
             turn.leave()
         }
-        #expect(order.withLock { $0 } == ["download", "thumbnail", "preview"])
+        #expect(order.names.withLock { $0 } == ["download", "thumbnail", "preview"])
     }
 
     @Test func filesOfOnePhotoAreJoined() {

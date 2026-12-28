@@ -291,7 +291,7 @@ private struct Setting: Identifiable {
     var range = -1.0...1.0
     var id: String { name }
 
-    static let effects = [
+    @MainActor static let effects = [
         Setting(name: "Haze", symbol: "cloud.fog", path: \.effects.haze),
         Setting(name: "Glow", symbol: "sparkles", path: \.effects.glow, range: 0...1),
         Setting(name: "Halation", symbol: "lightbulb", path: \.effects.halation, range: 0...1),
@@ -300,7 +300,7 @@ private struct Setting: Identifiable {
         Setting(name: "Vignette", symbol: "camera.filters", path: \.vignette, range: 0...1),
     ]
 
-    static let adjust = [
+    @MainActor static let adjust = [
         Setting(name: "Exposure", symbol: "plusminus.circle", path: \.color.exposure),
         Setting(name: "Contrast", symbol: "circle.lefthalf.filled", path: \.color.contrast),
         Setting(name: "Highlights", symbol: "sun.max", path: \.color.highlights),
