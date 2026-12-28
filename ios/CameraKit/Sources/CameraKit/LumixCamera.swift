@@ -15,6 +15,7 @@ actor LumixCamera: CameraSession {
     private var remaining = 0
     private var client = clients[0]
     private var ready: [Shot] = []
+    private var orientations: [String: Int] = [:]
 
     init(_ endpoint: Endpoint) {
         self.endpoint = endpoint
@@ -57,14 +58,18 @@ actor LumixCamera: CameraSession {
         return ready.takeFirst(limit)
     }
 
-    func thumbnail(of shot: Shot) async throws -> Data { try await small(shot.thumbnail) }
-    func preview(of shot: Shot) async throws -> Data { try await small(shot.preview ?? shot.thumbnail) }
+    func thumbnail(of shot: Shot) async throws -> Data { try await small(shot.thumbnail, of: shot) }
+    func preview(of shot: Shot) async throws -> Data { try await small(shot.preview ?? shot.thumbnail, of: shot) }
 
     func beginning(of shot: Shot) async throws -> Data {
-        guard let url = (shot.jpeg ?? shot.raw)?.url else { throw CameraError.refused("details") }
         await turn.enter()
         defer { turn.leave() }
         try Task.checkCancellation()
+        return try await start(of: shot)
+    }
+
+    private func start(of shot: Shot) async throws -> Data {
+        guard let url = (shot.jpeg ?? shot.raw)?.url else { throw CameraError.refused("details") }
         var request = URLRequest(url: url)
         request.setValue("bytes=0-\(beginningLength - 1)", forHTTPHeaderField: "Range")
         do {
@@ -238,12 +243,24 @@ actor LumixCamera: CameraSession {
         )
     }
 
-    private func small(_ location: CameraFile.Location?) async throws -> Data {
+    /// Only the original is sure to say how the camera was held.
+    private func orientation(of shot: Shot) async throws -> Int {
+        if let known = orientations[shot.id] { return known }
+        var found = 1
+        do { found = try await start(of: shot).exifOrientation ?? 1 } catch CameraError.refused {}
+        orientations[shot.id] = found
+        return found
+    }
+
+    private func small(_ location: CameraFile.Location?, of shot: Shot) async throws -> Data {
         guard case .url(let url) = location else { throw CameraError.refused("thumbnail") }
         await turn.enter()
         defer { turn.leave() }
         try Task.checkCancellation()
-        return try await fetch(URLRequest(url: url))
+        let data = try await fetch(URLRequest(url: url))
+        // Nothing to look up when the picture already says it was turned.
+        if let known = data.exifOrientation, known > 1 { return data }
+        return data.oriented(try await orientation(of: shot))
     }
 
     private func fetch(_ request: URLRequest) async throws -> Data {

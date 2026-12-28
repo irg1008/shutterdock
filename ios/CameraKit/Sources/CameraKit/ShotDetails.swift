@@ -102,7 +102,7 @@ struct TIFFReader {
 
     private static let sizes = [1: 1, 2: 1, 3: 2, 4: 4, 5: 8, 6: 1, 7: 1, 8: 2, 9: 4, 10: 8]
     private let bytes: [UInt8]
-    private let isLittle: Bool
+    let isLittle: Bool
 
     init?(_ data: Data) {
         bytes = [UInt8](data.prefix(65536))

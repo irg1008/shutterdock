@@ -119,23 +119,40 @@ extension Data {
         return value.flatMap { (1...8).contains($0) ? $0 : nil }
     }
 
-    /// The same JPEG, marked with how the camera was held unless it already says so.
+    /// A small copy of a photo, marked with how the camera was held according to the original.
     func oriented(_ orientation: Int) -> Data {
-        guard (2...8).contains(orientation), isJPEG, exifOrientation == nil else { return self }
+        guard (2...8).contains(orientation), isJPEG else { return self }
+        // A copy that is already taller than wide was turned by the camera itself.
+        if orientation > 4, let size = jpegSize, size.height > size.width { return self }
+        if let known = exifOrientation { return known == 1 ? replacingOrientation(orientation) : self }
         let exif: [UInt8] = [0xFF, 0xE1, 0, 34] + Array("Exif\0\0MM\0*".utf8)
             + [0, 0, 0, 8, 0, 1, 1, 0x12, 0, 3, 0, 0, 0, 1, 0, UInt8(orientation), 0, 0, 0, 0, 0, 0]
         return prefix(2) + Data(exif) + dropFirst(2)
     }
 
-    /// The longest side in a JPEG's own header, or nil.
-    var jpegLongestSide: Int? {
+    /// Some copies say they are upright although the original was not.
+    private func replacingOrientation(_ orientation: Int) -> Data {
+        guard let exif = prefix(65536).range(of: Data("Exif\0\0".utf8)), let file = TIFFReader(photo: self),
+            let entry = file.entries(at: file.number(4, 4))[0x112], entry.type == 3
+        else { return self }
+        var bytes = [UInt8](self)
+        let place = exif.upperBound - startIndex + entry.offset
+        bytes[place] = file.isLittle ? UInt8(orientation) : 0
+        bytes[place + 1] = file.isLittle ? 0 : UInt8(orientation)
+        return Data(bytes)
+    }
+
+    var jpegLongestSide: Int? { jpegSize.map { Swift.max($0.width, $0.height) } }
+
+    /// The size in a JPEG's own header, before any turning.
+    var jpegSize: (width: Int, height: Int)? {
         let bytes = [UInt8](self)
         var offset = 2
         while offset + 9 <= bytes.count, bytes[offset] == 0xFF {
             let marker = bytes[offset + 1]
             func number(_ at: Int) -> Int { Int(bytes[at]) << 8 | Int(bytes[at + 1]) }
             if (0xC0...0xCF).contains(marker), ![0xC4, 0xC8, 0xCC].contains(marker) {
-                return Swift.max(number(offset + 5), number(offset + 7))
+                return (number(offset + 7), number(offset + 5))
             }
             offset += 2 + number(offset + 2)
         }

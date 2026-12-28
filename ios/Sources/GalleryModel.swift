@@ -34,6 +34,8 @@ final class GalleryModel {
         var number: Int
         var count: Int
         var fraction: Double
+        /// In bytes per second. Nil when the camera doesn't say how big the file is.
+        var speed: Double?
     }
 
     struct Notice: Equatable {
@@ -307,10 +309,16 @@ final class GalleryModel {
         var urls: [URL] = []
         var reduced = false
         for (index, file) in files.enumerated() {
+            let start = ContinuousClock.now
             let result = try await session.download(file, to: folder) { [weak self] fraction in
+                let seconds = (ContinuousClock.now - start) / .seconds(1)
+                let speed = file.size.map { fraction * Double($0) / max(seconds, 0.001) }
                 Task { @MainActor in
                     let total = (Double(index) + fraction) / Double(files.count)
-                    if let known = self?.transfer?.fraction, total > known { self?.transfer?.fraction = total }
+                    if let known = self?.transfer?.fraction, total > known {
+                        self?.transfer?.fraction = total
+                        self?.transfer?.speed = speed
+                    }
                 }
             }
             urls.append(result.url)

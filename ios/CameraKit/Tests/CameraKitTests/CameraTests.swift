@@ -60,11 +60,11 @@ struct CameraTests {
         }
     }
 
-    @Test(arguments: [CameraID.x30, .d5300]) func sidewaysPhotosAreMarked(_ id: CameraID) async throws {
+    @Test(arguments: CameraID.allCases) func sidewaysPhotosAreMarked(_ id: CameraID) async throws {
         try await withCamera(id) { camera in
             // The fifth X30 photo, and on the D5300 one with a JPEG and one with only a RAW.
             let shots = try await allShots(camera)
-            for index in id == .x30 ? [4] : [10, 11] {
+            for index in id == .x30 ? [4] : id == .gx8 ? [2] : [10, 11] {
                 #expect(try await camera.thumbnail(of: shots[index]).exifOrientation == 8)
                 #expect(try await camera.preview(of: shots[index]).exifOrientation == 8)
             }
@@ -106,6 +106,14 @@ struct CameraTests {
             }
             #expect(try await camera.thumbnail(of: shots[0]).isJPEG)
         }
+    }
+
+    @Test func copiesTurnedByTheCameraStayAsTheyAre() {
+        // Only the size matters here: 100 wide and 200 high.
+        let tall = Data([0xFF, 0xD8, 0xFF, 0xC0, 0, 17, 8, 0, 200, 0, 100, 3])
+        #expect(tall.oriented(8) == tall)
+        let wide = Data([0xFF, 0xD8, 0xFF, 0xC0, 0, 17, 8, 0, 100, 0, 200, 3])
+        #expect(wide.oriented(8).exifOrientation == 8)
     }
 
     @Test func brokenDetailsAreIgnored() {

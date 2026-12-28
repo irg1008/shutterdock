@@ -361,7 +361,17 @@ struct DownloadBar: View {
     private func progress(_ transfer: GalleryModel.Transfer) -> some View {
         HStack(spacing: 14) {
             VStack(alignment: .leading, spacing: 6) {
-                Text("Downloading \(transfer.number) of \(transfer.count)").font(.subheadline.weight(.semibold))
+                HStack {
+                    Text("Downloading \(transfer.number) of \(transfer.count)").font(.subheadline.weight(.semibold))
+                    Spacer()
+                    if let speed = transfer.speed {
+                        Text("\(Int64(speed).formatted(.byteCount(style: .file)))/s")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                            .monospacedDigit()
+                    }
+                }
+                .lineLimit(1)
                 ProgressView(value: transfer.fraction)
             }
             Button("Stop downloading", systemImage: "xmark") { model.cancelDownload() }

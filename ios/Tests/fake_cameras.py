@@ -73,11 +73,11 @@ NIKON_NOTES = b"Nikon\0\x02\x11\0\0II*\0" + struct.pack(
 )
 
 
-def exif(seed, make, model):
+def exif(seed, make, model, held=None):
     """How the photo was taken, as cameras write it at the start of a file."""
     tags = Image.Exif()
     tags.endian = "<"
-    tags[0x10F], tags[0x110], tags[0x112] = make, model, orientation(seed)
+    tags[0x10F], tags[0x110], tags[0x112] = make, model, held or orientation(seed)
     photo = tags.get_ifd(0x8769)
     photo[0x829A] = IFDRational(1, [60, 125, 250, 500][seed % 4])
     photo[0x829D] = IFDRational([28, 40, 56, 80][seed % 4], 10)
@@ -93,7 +93,6 @@ def tagged(jpeg, tags):
 
 
 FULL = [picture(seed) for seed in range(24)]
-MEDIUM = [picture(seed, (1200, 800)) for seed in range(24)]
 SMALL = [picture(seed, (320, 214)) for seed in range(24)]
 FUJIFILM, NIKON, PANASONIC = (
     [exif(seed, *names) for seed in range(24)]
@@ -101,6 +100,11 @@ FUJIFILM, NIKON, PANASONIC = (
 )
 # A real three-second clip, so that Photos accepts it, padded to need several requests.
 CLIP = (Path(__file__).parent / "clip.mov").read_bytes() + struct.pack(">I4s", 1_500_008, b"free") + bytes(1_500_000)
+
+
+# Smaller copies that wrongly say they are upright, the hardest case for the app.
+MEDIUM = [tagged(picture(seed, (1200, 800)), exif(seed, "FUJIFILM", "X30", held=1)) for seed in range(24)]
+VIEW = [tagged(picture(seed, (1440, 960)), exif(seed, "Panasonic", "DMC-GX8", held=1)) for seed in range(24)]
 
 
 def taken(index):
@@ -168,8 +172,7 @@ class GX8(test_gx8_test.FakeCamera):
     def do_GET(self):
         if match := re.fullmatch(r"/D([TLO])(\d{4})\.JPG", self.path):
             seed = int(match[2]) % 24
-            # Not checked on the real GX8: whether its small pictures have these details.
-            return self.reply(tagged(SMALL[seed] if match[1] == "T" else FULL[seed], PANASONIC[seed]))
+            return self.reply({"T": SMALL, "L": VIEW}[match[1]][seed] if match[1] != "O" else tagged(FULL[seed], PANASONIC[seed]))
         if self.path.endswith((".RW2", ".RAW")):
             seed = int(self.path[3:7]) % 24
             return self.reply(b"IIU\0" + PANASONIC[seed][10:] + b"r" * 1_400_000)
