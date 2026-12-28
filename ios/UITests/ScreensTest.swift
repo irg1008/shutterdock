@@ -174,10 +174,30 @@ final class ScreensTest: XCTestCase {
         shot("26-all-saved")
         // Only what was taken after this counts as new, also after connecting again.
         app.navigationBars.buttons.firstMatch.tap()
+        // Going back keeps the camera connected.
+        XCTAssert(app.buttons["Open Fujifilm gallery"].waitForExistence(timeout: 10))
+        shot("45-still-connected")
+        app.buttons["Open Fujifilm gallery"].tap()
+        XCTAssert(photo("DSCF2350").waitForExistence(timeout: 5))
+        app.navigationBars.buttons.firstMatch.tap()
+        app.buttons["Fujifilm options"].tap()
+        app.buttons["Disconnect"].tap()
+        XCTAssert(app.buttons["Connect to Fujifilm"].waitForExistence(timeout: 10))
         app.buttons["Connect to Fujifilm"].tap()
         XCTAssert(photo("DSCF2350").waitForExistence(timeout: 30))
         XCTAssertFalse(get.waitForExistence(timeout: 5))
         app.navigationBars.buttons.firstMatch.tap()
+
+        // With this on, connecting is enough.
+        app.terminate()
+        app.launchArguments += ["-getsNew", "YES"]
+        app.launch()
+        app.buttons["Connect to Fujifilm"].tap()
+        XCTAssert(app.staticTexts["Nothing new on the camera"].waitForExistence(timeout: 40))
+        app.navigationBars.buttons.firstMatch.tap()
+        app.terminate()
+        app.launchArguments.removeLast(2)
+        app.launch()
 
         // The simulated RAW-only photo may be refused by Photos, which must not stop the rest.
         // The whole card is more than one page of photos, and has no dates.
@@ -294,6 +314,11 @@ final class ScreensTest: XCTestCase {
         app.buttons["Adjust"].tap()
         app.sliders.firstMatch.adjust(toNormalizedSliderPosition: 0.7)
         shot("37-adjust")
+        app.buttons["Effects"].tap()
+        app.sliders.firstMatch.adjust(toNormalizedSliderPosition: 0.9)
+        app.buttons["Light leak"].tap()
+        app.sliders.firstMatch.adjust(toNormalizedSliderPosition: 0.6)
+        shot("44-effects")
         app.buttons["Crop"].tap()
         app.buttons["Square"].tap()
         shot("38-crop")

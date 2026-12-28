@@ -3,6 +3,9 @@ import SwiftUI
 /// A brand's logo on its own color. Brands without a logo here show their name instead.
 struct BrandLogo: View {
     let name: String
+    /// Nil fills the room there is.
+    var width: CGFloat? = 72
+    var height: CGFloat = 48
 
     private struct Style {
         let back: UInt32
@@ -28,16 +31,17 @@ struct BrandLogo: View {
             if style.hasLogo {
                 Image("Logo-\(name.lowercased())").resizable().scaledToFit()
             } else {
-                Text(name).font(.system(size: 17, weight: .heavy)).lineLimit(1).minimumScaleFactor(0.5)
+                Text(name).font(.system(size: height * 0.36, weight: .heavy)).lineLimit(1).minimumScaleFactor(0.5)
             }
         }
         .foregroundStyle(Self.color(style.front))
-        .padding(.horizontal, 8)
-        .padding(.vertical, 9)
-        .frame(width: 72, height: 48)
-        .background(Self.color(style.back), in: .rect(cornerRadius: 14))
+        .padding(.horizontal, height * 0.24)
+        .padding(.vertical, height * 0.19)
+        .frame(width: width, height: height)
+        .frame(maxWidth: width == nil ? .infinity : nil)
+        .background(Self.color(style.back), in: .rect(cornerRadius: height * 0.3))
         // Black shows on dark screens and white on light ones.
-        .overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(.primary.opacity(0.12)) }
+        .overlay { RoundedRectangle(cornerRadius: height * 0.3).strokeBorder(.primary.opacity(0.12)) }
         .accessibilityHidden(true)
     }
 

@@ -57,8 +57,8 @@ nonisolated struct PhotoSource: @unchecked Sendable {
         }
     }
 
-    /// Leaves the photo alone and adds a changed one next to it.
-    func saveCopy(_ edit: PhotoEdit, cube: Cube, with context: CIContext) async throws {
+    /// Leaves the photo alone and adds a changed one next to it. Returns the new one's id.
+    func saveCopy(_ edit: PhotoEdit, cube: Cube, with context: CIContext) async throws -> String {
         guard let original = image() else { throw CocoaError(.fileReadCorruptFile) }
         let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -68,7 +68,7 @@ nonisolated struct PhotoSource: @unchecked Sendable {
         try PhotoFile.write(edit.apply(to: original, cube: cube), like: original, to: file, with: context)
         let id = asset.localIdentifier
         let camera = await PhotoLibrary.cameras(of: [id])[id] ?? "Other cameras"
-        _ = try await PhotoLibrary.save([file], from: camera, taken: asset.creationDate)
+        return try await PhotoLibrary.save([file], from: camera, taken: asset.creationDate)
     }
 
     func revert() async throws {

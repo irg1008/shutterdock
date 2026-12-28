@@ -11,11 +11,36 @@ public struct PhotoEdit: Codable, Equatable, Sendable {
     public var look: String?
     public var strength = 1.0
     public var crop = Crop()
+    public var effects = Effects()
     /// From 0 to 1.
     public var sharpness = 0.0
     public var vignette = 0.0
 
     public init() {}
+
+    /// Edits saved by earlier versions lack what was added since.
+    public init(from decoder: any Decoder) throws {
+        let saved = try decoder.container(keyedBy: CodingKeys.self)
+        color = try saved.decodeIfPresent(ColorEdit.self, forKey: .color) ?? color
+        look = try saved.decodeIfPresent(String.self, forKey: .look)
+        strength = try saved.decodeIfPresent(Double.self, forKey: .strength) ?? strength
+        crop = try saved.decodeIfPresent(Crop.self, forKey: .crop) ?? crop
+        effects = try saved.decodeIfPresent(Effects.self, forKey: .effects) ?? effects
+        sharpness = try saved.decodeIfPresent(Double.self, forKey: .sharpness) ?? sharpness
+        vignette = try saved.decodeIfPresent(Double.self, forKey: .vignette) ?? vignette
+    }
+
+    /// Such as "Look Mono, effects, crop".
+    public var summary: String {
+        var parts: [String] = []
+        if let look, strength > 0 { parts.append("look " + (look.split(separator: ":", maxSplits: 1).last ?? "").replacing(".cube", with: "")) }
+        if color != ColorEdit() { parts.append("light and color") }
+        if effects != Effects() || vignette > 0 { parts.append("effects") }
+        if sharpness > 0 { parts.append("sharpness") }
+        if crop != Crop() { parts.append("crop") }
+        let text = parts.joined(separator: ", ")
+        return text.prefix(1).uppercased() + text.dropFirst()
+    }
 
     /// The cube must be the one for this edit's colors and look.
     public func apply(to image: CIImage, cube: Cube) -> CIImage {
@@ -36,6 +61,7 @@ public struct PhotoEdit: Codable, Equatable, Sendable {
             filter.radius = Float(max(1, max(extent.width, extent.height) / 1500))
             result = filter.outputImage?.cropped(to: extent) ?? result
         }
+        result = effects.apply(to: result)
         if vignette > 0 {
             let filter = CIFilter.vignetteEffect()
             filter.inputImage = result

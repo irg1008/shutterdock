@@ -94,7 +94,7 @@ actor LumixCamera: CameraSession {
         _ file: CameraFile, to folder: URL, progress: @escaping ProgressHandler
     ) async throws -> DownloadedFile {
         guard case .url(let url) = file.location else { throw CameraError.refused("file") }
-        await turn.enter()
+        await turn.enter(first: true)
         defer { turn.leave() }
         try Task.checkCancellation()
         if file.isFromRAW {

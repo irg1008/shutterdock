@@ -44,7 +44,10 @@ struct CamerasScreen: View {
                         importButton.padding(.top, 8)
                     } else {
                         ForEach(brands) { brand in
-                            BrandCard(brand: brand, connect: { connect(brand) }, open: { opened = $0 }) { remove(brand) }
+                            BrandCard(
+                                brand: brand, gallery: gallery?.brand == brand ? gallery : nil,
+                                connect: { connect(brand) }, disconnect: disconnect, open: { opened = $0 }
+                            ) { remove(brand) }
                         }
                         Label("Join the camera's wifi in Settings first, with any VPN off.", systemImage: "wifi")
                             .font(.footnote)
@@ -92,11 +95,10 @@ struct CamerasScreen: View {
             .navigationDestination(item: $opened) { CameraPhotos(camera: $0) }
         }
         .onChange(of: path) {
-            if path.isEmpty, let model = gallery {
-                gallery = nil
-                Task { await model.disconnect() }
-            }
-            if path.isEmpty { library.reload() }
+            guard path.isEmpty else { return }
+            // Going back keeps the camera connected, unless it hadn't answered yet.
+            if gallery?.phase != .ready { disconnect() }
+            library.reload()
         }
         .task { library.reload() }
     }
@@ -146,11 +148,24 @@ struct CamerasScreen: View {
     }
 
     private func add(_ brand: Brand) { save(brands + [brand]) }
-    private func remove(_ brand: Brand) { save(brands.filter { $0 != brand }) }
+    private func remove(_ brand: Brand) {
+        if gallery?.brand == brand { disconnect() }
+        save(brands.filter { $0 != brand })
+    }
     private func save(_ brands: [Brand]) { chosen = brands.map(\.rawValue).joined(separator: ",") }
 
+    private func disconnect() {
+        guard let model = gallery else { return }
+        gallery = nil
+        Task { await model.disconnect() }
+    }
+
+    /// Opens the photos of the camera that is still connected, or connects.
     private func connect(_ brand: Brand) {
-        gallery = GalleryModel(brand: brand)
+        if gallery?.brand != brand || gallery?.phase != .ready {
+            disconnect()
+            gallery = GalleryModel(brand: brand)
+        }
         path = [brand]
         lastBrand = brand
         if chosen == nil { save(brands) }
@@ -160,37 +175,69 @@ struct CamerasScreen: View {
 private struct BrandCard: View {
     @Environment(LibraryModel.self) private var library
     let brand: Brand
+    /// Nil unless this brand's camera is in use.
+    let gallery: GalleryModel?
     let connect: () -> Void
+    let disconnect: () -> Void
     let open: (OwnedCamera) -> Void
     let remove: () -> Void
     @State private var showsHelp = false
+    @AppStorage("getsNew") private var getsNew = false
+
+    private var isConnected: Bool { gallery?.phase == .ready }
+
+    private var status: String {
+        guard let transfer = gallery?.transfer else { return "Connected to \(gallery?.title ?? brand.name)" }
+        return "Downloading \(transfer.number) of \(transfer.count)"
+    }
 
     private var cameras: [OwnedCamera] { library.cameras.filter { $0.name.hasPrefix("\(brand.name) ") } }
 
     var body: some View {
-        VStack(spacing: 16) {
-            HStack(spacing: 14) {
-                BrandLogo(name: brand.name)
-                Text(brand.name).font(.title3.weight(.semibold))
+        VStack(spacing: 12) {
+            HStack(spacing: 4) {
+                BrandLogo(name: brand.name, width: 124, height: 58)
                 Spacer()
+                Group {
+                    if isConnected {
+                        Button("Open gallery", action: connect)
+                            .buttonStyle(.glassProminent)
+                            .accessibilityLabel("Open \(brand.name) gallery")
+                    } else {
+                        Button("Connect", systemImage: "wifi", action: connect)
+                            .buttonStyle(.glass)
+                            .accessibilityLabel("Connect to \(brand.name)")
+                    }
+                }
+                .font(.subheadline.weight(.semibold))
+                .controlSize(.large)
                 Menu {
                     Button("How to connect", systemImage: "questionmark.circle") { showsHelp = true }
+                    Toggle("Get new photos on connecting", systemImage: "arrow.down.circle", isOn: $getsNew)
+                    let timings = Timings.shared.text
+                    if !timings.isEmpty {
+                        ShareLink(item: timings) { Label("Send speed report", systemImage: "speedometer") }
+                    }
+                    if isConnected { Button("Disconnect", systemImage: "wifi.slash", action: disconnect) }
                     Button("Remove \(brand.name)", systemImage: "minus.circle", role: .destructive, action: remove)
                 } label: {
                     Image(systemName: "ellipsis").font(.title3).foregroundStyle(.secondary).frame(width: 44, height: 44)
                 }
                 .accessibilityLabel("\(brand.name) options")
             }
+            if isConnected {
+                Label(status, systemImage: "checkmark.circle.fill")
+                    .font(.footnote.weight(.medium))
+                    .foregroundStyle(.green)
+                    .monospacedDigit()
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
             ForEach(cameras) { camera in
                 Button { open(camera) } label: { OwnedCameraRow(camera: camera, title: String(camera.name.dropFirst(brand.name.count + 1))) }.buttonStyle(.plain)
             }
-            Button(action: connect) { Label("Connect by wifi", systemImage: "wifi").font(.headline).frame(maxWidth: .infinity) }
-                .buttonStyle(.glass)
-                .controlSize(.large)
-                .accessibilityLabel("Connect to \(brand.name)")
         }
-        .padding()
-        .background(.background.secondary, in: .rect(cornerRadius: 26))
+        .padding(12)
+        .background(.background.secondary, in: .rect(cornerRadius: 28))
         .sheet(isPresented: $showsHelp) { ConnectionHelp(brand: brand) }
     }
 }

@@ -37,6 +37,7 @@ targets:
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         NSLocalNetworkUsageDescription: ShutterDock talks to your camera over the camera's own wifi.
+        BGTaskSchedulerPermittedIdentifiers: [$(PRODUCT_BUNDLE_IDENTIFIER).download]
         NSPhotoLibraryUsageDescription: ShutterDock saves your camera's photos to Photos and sorts them into albums.
         # The GX8 only speaks plain HTTP. The app contacts nothing but the cameras.
         NSAppTransportSecurity:

@@ -9,6 +9,7 @@ struct ShutterDockApp: App {
     @State private var library = LibraryModel()
     @State private var shared = SharedLog()
     @State private var looks = LookStore()
+    @State private var edits = EditLog()
 
     var body: some Scene {
         WindowGroup {
@@ -19,6 +20,7 @@ struct ShutterDockApp: App {
             .environment(library)
             .environment(shared)
             .environment(looks)
+            .environment(edits)
             .tint(.orange)
         }
     }

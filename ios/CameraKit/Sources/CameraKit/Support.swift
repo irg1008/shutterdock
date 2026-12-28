@@ -11,11 +11,12 @@ final class Turnstile: Sendable {
 
     private let state = Mutex(State())
 
-    func enter() async {
+    /// Someone waiting for a download goes before thumbnails and previews.
+    func enter(first: Bool = false) async {
         await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
             let free = state.withLock { state in
                 if state.busy {
-                    state.waiting.append(continuation)
+                    if first { state.waiting.insert(continuation, at: 0) } else { state.waiting.append(continuation) }
                     return false
                 }
                 state.busy = true

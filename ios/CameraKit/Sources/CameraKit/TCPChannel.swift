@@ -79,10 +79,18 @@ final class TCPChannel: Sendable {
         return try await read(length - 4)
     }
 
+    /// Takes what has arrived each time. Waiting for a whole megabyte at once can fill the
+    /// connection's buffer, which makes the camera pause.
     private func read(_ length: Int) async throws -> Data {
+        var data = Data(capacity: length)
+        while data.count < length { data += try await receive(atMost: length - data.count) }
+        return data
+    }
+
+    private func receive(atMost length: Int) async throws -> Data {
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Data, any Error>) in
-            connection.receive(minimumIncompleteLength: length, maximumLength: length) { data, _, _, _ in
-                if let data, data.count == length {
+            connection.receive(minimumIncompleteLength: 1, maximumLength: length) { data, _, _, _ in
+                if let data, !data.isEmpty {
                     continuation.resume(returning: data)
                 } else {
                     continuation.resume(throwing: CameraError.connectionLost)

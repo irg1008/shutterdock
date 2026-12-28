@@ -73,18 +73,12 @@ struct BrandGrid: View {
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 3), spacing: 12) {
             ForEach(Offer.all.prefix(6)) { offer in
                 Button { if let brand = offer.brand { add(brand) } } label: {
-                    VStack(spacing: 8) {
-                        BrandLogo(name: offer.name).opacity(offer.brand == nil ? 0.45 : 1)
-                        VStack(spacing: 1) {
-                            Text(offer.name).font(.subheadline.weight(.medium))
-                            Text(offer.brand == nil ? "Soon" : "Add").font(.caption).foregroundStyle(.secondary)
-                        }
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
+                    VStack(spacing: 7) {
+                        BrandLogo(name: offer.name, width: nil, height: 74).opacity(offer.brand == nil ? 0.4 : 1)
+                        Text(offer.brand == nil ? "Soon" : "Add")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(offer.brand == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(.tint))
                     }
-                    .padding(.vertical, 14)
-                    .frame(maxWidth: .infinity)
-                    .background(.background.secondary, in: .rect(cornerRadius: 22))
                     .contentShape(.rect)
                 }
                 .buttonStyle(.plain)

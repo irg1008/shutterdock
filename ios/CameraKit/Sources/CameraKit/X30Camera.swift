@@ -122,7 +122,7 @@ actor X30Camera: CameraSession {
             progress(Received(done: known.data.count, total: known.data.count))
             return DownloadedFile(url: url, isReduced: known.data.jpegLongestSide.map { $0 < 3000 } ?? false)
         }
-        return try await transfer(file, small: false, to: folder, progress: progress)
+        return try await transfer(file, small: false, first: true, to: folder, progress: progress)
     }
 
     func size(of file: CameraFile) async throws -> Int? {
@@ -142,10 +142,10 @@ actor X30Camera: CameraSession {
     }
 
     private func transfer(
-        _ file: CameraFile, small: Bool, to folder: URL, progress: @escaping ProgressHandler
+        _ file: CameraFile, small: Bool, first: Bool = false, to folder: URL, progress: @escaping ProgressHandler
     ) async throws -> DownloadedFile {
         guard case .handle(let handle) = file.location else { throw CameraError.refused("file") }
-        return try await prepared(small: small) {
+        return try await prepared(small: small, first: first) {
             guard let info = try await describe(handle) else { throw CameraError.refused(file.name) }
             return try await fetchFile(file, size: info.size, to: folder, progress: progress) { offset, length in
                 try await request(PTP.getPartialObject, [handle, offset, length])
@@ -154,8 +154,10 @@ actor X30Camera: CameraSession {
     }
 
     /// Sets the camera up to send file contents, and sets it back afterwards.
-    private func prepared<T: Sendable>(small: Bool, _ work: () async throws -> T) async throws -> T {
-        await turn.enter()
+    private func prepared<T: Sendable>(
+        small: Bool, first: Bool = false, _ work: () async throws -> T
+    ) async throws -> T {
+        await turn.enter(first: first)
         defer { turn.leave() }
         try Task.checkCancellation()
         try await update()

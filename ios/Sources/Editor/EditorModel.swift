@@ -8,6 +8,7 @@ final class EditorModel {
     enum Phase: Equatable { case opening, ready, saving, failed(String) }
 
     let looks: LookStore
+    private let log: EditLog
     private(set) var phase = Phase.opening
     private(set) var picture: CGImage?
     private(set) var before: CGImage?
@@ -25,7 +26,10 @@ final class EditorModel {
     private var cube: (color: ColorEdit, look: String?, strength: Double, value: Cube)?
     private let context = CIContext()
 
-    init(looks: LookStore) { self.looks = looks }
+    init(looks: LookStore, log: EditLog) {
+        self.looks = looks
+        self.log = log
+    }
 
     var hasChanges: Bool { edit != opened }
 
@@ -117,11 +121,13 @@ final class EditorModel {
         let (edit, cube, context) = (self.edit, await currentCube(), self.context)
         return await run {
             if asCopy {
-                try await source.saveCopy(edit, cube: cube, with: context)
+                let copy = try await source.saveCopy(edit, cube: cube, with: context)
+                await self.log.add(copy, edit.summary, isCopy: true)
             } else if edit == PhotoEdit(), source.isChanged {
                 try await source.revert()
             } else {
                 try await source.save(edit, cube: cube, with: context)
+                await self.log.add(source.asset.localIdentifier, edit.summary, isCopy: false)
             }
         }
     }

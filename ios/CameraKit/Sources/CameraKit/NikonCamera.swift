@@ -99,7 +99,7 @@ actor NikonCamera: CameraSession {
         _ file: CameraFile, to folder: URL, progress: @escaping ProgressHandler
     ) async throws -> DownloadedFile {
         guard case .handle(let handle) = file.location else { throw CameraError.refused("file") }
-        await turn.enter()
+        await turn.enter(first: true)
         defer { turn.leave() }
         if file.isFromRAW {
             return try await makeJPEG(file, to: folder, progress: progress) { offset, length in
@@ -207,6 +207,7 @@ actor NikonCamera: CameraSession {
         _ code: UInt16, _ parameters: [UInt32] = [], timeout: Double = 30
     ) async throws -> Data {
         guard let channel else { throw CameraError.connectionLost }
+        let start = ContinuousClock.now
         let number = transaction
         transaction += 1
         var body = Data(le: [1])
@@ -222,6 +223,8 @@ actor NikonCamera: CameraSession {
             case Packet.data, Packet.dataEnd: received.append(reply.dropFirst(8))
             case Packet.probe: try await channel.send(packet(Packet.probeReply))
             case Packet.response where bytes.u32(6) == number:
+                let place = parameters.dropFirst().map(String.init).joined(separator: " ")
+                Timings.shared.add("0x\(String(code, radix: 16)) \(place)", bytes: received.count, since: start)
                 guard bytes.u16(4) == PTP.ok else { throw CameraError.refused(String(bytes.u16(4), radix: 16)) }
                 return received
             default:

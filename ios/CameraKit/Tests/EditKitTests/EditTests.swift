@@ -99,6 +99,48 @@ struct EditTests {
         #expect(edit.apply(to: photo, cube: cube).extent == photo.extent)
     }
 
+    @Test func effectsChangeLightTheRightWay() {
+        let grey = CIImage(color: CIColor(red: 0.3, green: 0.3, blue: 0.3)).cropped(to: CGRect(x: 0, y: 0, width: 300, height: 200))
+        func average(_ change: (inout PhotoEdit) -> Void) -> SIMD3<Float> {
+            var edit = PhotoEdit()
+            change(&edit)
+            let result = edit.apply(to: grey, cube: Cube(ColorEdit()))
+            #expect(result.extent == grey.extent)
+            let filter = CIFilter(name: "CIAreaAverage", parameters: [
+                kCIInputImageKey: result, kCIInputExtentKey: CIVector(cgRect: result.extent),
+            ])!
+            return pixel(of: filter.outputImage!, at: .zero)
+        }
+        let before = average { _ in }
+        #expect(average { $0.effects.haze = 1 }.x > before.x + 0.1)
+        let leak = average { $0.effects.leak = 1 }
+        #expect(leak.x > before.x + 0.02 && leak.x > leak.z)
+        // Grain changes single pixels, not how bright the photo is.
+        #expect(isClose(average { $0.effects.grain = 1 }, before, by: 0.04))
+        // Without bright lights there is nothing to glow red.
+        #expect(isClose(average { $0.effects.halation = 1 }, before, by: 0.01))
+        _ = average { $0.effects.haze = -1; $0.effects.glow = 1 }
+    }
+
+    @Test func hazeCanBeCleared() {
+        // A dark half next to a bright one, both washed out.
+        let frame = CGRect(x: 0, y: 0, width: 300, height: 200)
+        let dark = CIImage(color: CIColor(red: 0.45, green: 0.45, blue: 0.45)).cropped(to: CGRect(x: 0, y: 0, width: 150, height: 200))
+        let photo = dark.composited(over: CIImage(color: CIColor(red: 0.65, green: 0.65, blue: 0.65)).cropped(to: frame))
+        var edit = PhotoEdit()
+        edit.effects.haze = -1
+        let result = edit.apply(to: photo, cube: Cube(ColorEdit()))
+        func gap(_ image: CIImage) -> Float { pixel(of: image, at: CGPoint(x: 155, y: 100)).x - pixel(of: image, at: CGPoint(x: 144, y: 100)).x }
+        #expect(gap(result) > gap(photo) + 0.03)
+    }
+
+    @Test func editsOfEarlierVersionsOpen() throws {
+        let old = #"{"color":{"exposure":0.5,"contrast":0,"highlights":0,"shadows":0,"warmth":0,"tint":0,"saturation":0,"vibrance":0},"look":"app:Mono","strength":1,"sharpness":0,"vignette":0}"#
+        let edit = try JSONDecoder().decode(PhotoEdit.self, from: Data(old.utf8))
+        #expect(edit.color.exposure == 0.5 && edit.effects == Effects())
+        #expect(edit.summary == "Look Mono, light and color")
+    }
+
     @Test func editsCanBeOpenedAgain() throws {
         var edit = PhotoEdit()
         edit.look = "Mono"

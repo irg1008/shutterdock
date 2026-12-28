@@ -188,6 +188,7 @@ private struct AlbumPhotos<Header: View>: View {
     @State private var sharing: SharedPhotos?
     @State private var hidesShared = false
     @Environment(SharedLog.self) private var log
+    @Environment(EditLog.self) private var edits
     @Namespace private var zoom
 
     private struct OpenedPhoto: Identifiable, Hashable { let id: String }
@@ -304,14 +305,20 @@ private struct AlbumPhotos<Header: View>: View {
     private func tile(_ asset: PHAsset) -> some View {
         let isSelected = selection.contains(asset.localIdentifier)
         let isShared = log.entries[asset.localIdentifier] != nil
+        let isEdited = edits.text(for: asset) != nil
         return AssetTile(asset: asset)
             .overlay(alignment: .bottomLeading) {
-                if isShared {
-                    Image(systemName: "arrow.up.circle.fill")
-                        .symbolRenderingMode(.palette)
-                        .foregroundStyle(.white, .black.opacity(0.55))
-                        .padding(5)
+                HStack(spacing: 4) {
+                    if isEdited { Image(systemName: "slider.horizontal.below.square.filled.and.square") }
+                    if isShared { Image(systemName: "arrowshape.turn.up.right.fill") }
                 }
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(.white)
+                .padding(.horizontal, 6)
+                .padding(.vertical, 4)
+                .background(.black.opacity(0.55), in: .capsule)
+                .padding(5)
+                .opacity(isEdited || isShared ? 1 : 0)
             }
             .overlay { if isSelected { Color.black.opacity(0.3) } }
             .overlay(alignment: .bottomTrailing) {
@@ -325,7 +332,7 @@ private struct AlbumPhotos<Header: View>: View {
                 }
             }
             .accessibilityElement()
-            .accessibilityLabel("\(asset.mediaType == .video ? "Video" : "Photo"), \(asset.creationDate?.formatted(date: .abbreviated, time: .shortened) ?? "")\(isShared ? ", shared" : "")")
+            .accessibilityLabel("\(asset.mediaType == .video ? "Video" : "Photo"), \(asset.creationDate?.formatted(date: .abbreviated, time: .shortened) ?? "")\(isEdited ? ", edited" : "")\(isShared ? ", shared" : "")")
             .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
     }
 
@@ -405,6 +412,7 @@ private struct AssetViewer: View {
     @State private var editing: EditedPhoto?
     @Environment(SharedLog.self) private var log
     @Environment(LookStore.self) private var looks
+    @Environment(EditLog.self) private var edits
     @Environment(LibraryModel.self) private var library
 
     private struct EditedPhoto: Identifiable { let asset: PHAsset; var id: String { asset.localIdentifier } }
@@ -430,7 +438,7 @@ private struct AssetViewer: View {
             Button("Photo details", systemImage: "info.circle") { showsInfo = true }
         }
         .sheet(isPresented: $isSharing) { if let asset { ShareScreen(assets: [asset]) } }
-        .fullScreenCover(item: $editing) { photo in EditorScreen(asset: photo.asset, looks: looks) { library.reload() } }
+        .fullScreenCover(item: $editing) { photo in EditorScreen(asset: photo.asset, looks: looks, log: edits) { library.reload() } }
         .toolbarVisibility(.hidden, for: .tabBar)
         .safeAreaInset(edge: .bottom) {
             if let details { ExposureLine(details: details) { showsInfo = true } }
@@ -455,6 +463,7 @@ private struct AssetViewer: View {
         } else {
             rows.append(("Dimensions", sizeText(asset.pixelWidth, asset.pixelHeight)))
         }
+        if let text = edits.text(for: asset) { rows.append(("Edited", text)) }
         if let text = log.text(for: asset.localIdentifier) { rows.append(("Shared", text)) }
         return rows
     }

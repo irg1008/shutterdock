@@ -13,12 +13,12 @@ struct EditorScreen: View {
     @State private var showsBefore = false
     @State private var asksDiscard = false
 
-    enum Tool: String, CaseIterable { case looks = "Looks", adjust = "Adjust", crop = "Crop" }
+    enum Tool: String, CaseIterable { case looks = "Looks", adjust = "Adjust", effects = "Effects", crop = "Crop" }
 
-    init(asset: PHAsset, looks: LookStore, saved: @escaping () -> Void) {
+    init(asset: PHAsset, looks: LookStore, log: EditLog, saved: @escaping () -> Void) {
         self.asset = asset
         self.saved = saved
-        _model = State(initialValue: EditorModel(looks: looks))
+        _model = State(initialValue: EditorModel(looks: looks, log: log))
     }
 
     var body: some View {
@@ -116,7 +116,8 @@ struct EditorScreen: View {
             Group {
                 switch tool {
                 case .looks: LooksTool(model: model)
-                case .adjust: AdjustTool(edit: $model.edit)
+                case .adjust: AdjustTool(edit: $model.edit, settings: Setting.adjust).id(tool)
+                case .effects: AdjustTool(edit: $model.edit, settings: Setting.effects).id(tool)
                 case .crop: CropTool(crop: $model.edit.crop)
                 }
             }
@@ -213,7 +214,7 @@ private struct LooksTool: View {
             Button("Cancel", role: .cancel) { name = "" }
             Button("Save", action: save)
         } message: {
-            Text("It keeps light and color, not cropping, sharpness or vignette.")
+            Text("It keeps light and color, not effects, sharpness or cropping.")
         }
         .confirmationDialog("Delete this look?", isPresented: Binding { deleting != nil } set: { _ in deleting = nil }, titleVisibility: .visible) {
             Button("Delete look", role: .destructive) {
@@ -283,19 +284,23 @@ private struct LooksTool: View {
     }
 }
 
-private struct AdjustTool: View {
-    @Binding var edit: PhotoEdit
-    @State private var chosen = "Exposure"
+private struct Setting: Identifiable {
+    let name: String
+    let symbol: String
+    let path: WritableKeyPath<PhotoEdit, Double>
+    var range = -1.0...1.0
+    var id: String { name }
 
-    private struct Setting: Identifiable {
-        let name: String
-        let symbol: String
-        let path: WritableKeyPath<PhotoEdit, Double>
-        var range = -1.0...1.0
-        var id: String { name }
-    }
+    static let effects = [
+        Setting(name: "Haze", symbol: "cloud.fog", path: \.effects.haze),
+        Setting(name: "Glow", symbol: "sparkles", path: \.effects.glow, range: 0...1),
+        Setting(name: "Halation", symbol: "lightbulb", path: \.effects.halation, range: 0...1),
+        Setting(name: "Light leak", symbol: "sun.horizon", path: \.effects.leak, range: 0...1),
+        Setting(name: "Grain", symbol: "circle.dotted", path: \.effects.grain, range: 0...1),
+        Setting(name: "Vignette", symbol: "camera.filters", path: \.vignette, range: 0...1),
+    ]
 
-    private static let settings = [
+    static let adjust = [
         Setting(name: "Exposure", symbol: "plusminus.circle", path: \.color.exposure),
         Setting(name: "Contrast", symbol: "circle.lefthalf.filled", path: \.color.contrast),
         Setting(name: "Highlights", symbol: "sun.max", path: \.color.highlights),
@@ -305,16 +310,23 @@ private struct AdjustTool: View {
         Setting(name: "Vibrance", symbol: "wand.and.sparkles", path: \.color.vibrance),
         Setting(name: "Saturation", symbol: "paintpalette", path: \.color.saturation),
         Setting(name: "Sharpness", symbol: "triangle", path: \.sharpness, range: 0...1),
-        Setting(name: "Vignette", symbol: "camera.filters", path: \.vignette, range: 0...1),
     ]
+}
+
+private struct AdjustTool: View {
+    @Binding var edit: PhotoEdit
+    let settings: [Setting]
+    @State private var picked: String?
+
+    private var chosen: String { picked ?? settings[0].name }
 
     var body: some View {
         VStack(spacing: 14) {
             ScrollView(.horizontal) {
                 HStack(spacing: 6) {
-                    ForEach(Self.settings) { setting in
+                    ForEach(settings) { setting in
                         let isOn = chosen == setting.name
-                        Button { chosen = setting.name } label: {
+                        Button { picked = setting.name } label: {
                             VStack(spacing: 5) {
                                 Image(systemName: setting.symbol)
                                     .font(.title3)
@@ -335,7 +347,7 @@ private struct AdjustTool: View {
                 .padding(.horizontal, 10)
             }
             .scrollIndicators(.hidden)
-            if let setting = Self.settings.first(where: { $0.name == chosen }) {
+            if let setting = settings.first(where: { $0.name == chosen }) {
                 LabeledSlider(name: setting.name, value: Binding { edit[keyPath: setting.path] } set: { edit[keyPath: setting.path] = $0 }, range: setting.range)
             }
         }

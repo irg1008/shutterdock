@@ -109,8 +109,10 @@ final class GalleryModel {
 
     // MARK: - Connection
 
-    func connect() async {
-        guard session == nil else { return }
+    /// Returns whether it's a new connection, and not a return to this screen.
+    @discardableResult
+    func connect() async -> Bool {
+        guard session == nil else { return false }
         let session = ShutterDockApp.session(for: brand)
         self.session = session
         phase = .connecting("Reaching the camera…")
@@ -122,18 +124,21 @@ final class GalleryModel {
                 Task { @MainActor in self?.show(step) }
             }
             let first = try await session.nextShots(30)
-            guard self.session === session else { return }
+            guard self.session === session else { return false }
             append(first)
             phase = .ready
             // The connection dies when the iPhone locks itself.
             UIApplication.shared.isIdleTimerDisabled = true
             let name = try? await session.model(from: first.first { $0.video == nil })
-            if self.session === session, let name { cameraName = name }
+            guard self.session === session else { return false }
+            if let name { cameraName = name }
+            return true
         } catch {
-            guard self.session === session else { return }
+            guard self.session === session else { return false }
             await session.disconnect()
             self.session = nil
             phase = .failed(error is CancellationError ? "Connecting was stopped." : error.localizedDescription)
+            return false
         }
     }
 
@@ -391,9 +396,15 @@ final class GalleryModel {
         var problem: (any Error)?
         let sizes = wanted.map { sized($0.files(for: format)) }
         transfer = Transfer(count: wanted.count, isExact: sizes.joined().allSatisfy { $0.size != nil })
+        let background = BackgroundDownload.shared
+        background.start("Photos from \(title)") { [weak self] in self?.cancelDownload() }
+        defer { background.finish(isComplete: count == wanted.count) }
         for (index, shot) in wanted.enumerated() {
             if Task.isCancelled { break }
             transfer?.number = index + 1
+            background.update(
+                done: transfer?.done ?? 0, total: transfer?.total ?? 0, text: "\(index + 1) of \(wanted.count)"
+            )
             let later = brand.estimate(Array(sizes[(index + 1)...].joined())).bytes
             do {
                 reduced = try await fetch(shot, sizes[index], later: later, session) || reduced
@@ -479,6 +490,7 @@ final class GalleryModel {
         if let total = received.total { next.currentTotal = total }
         next.speed = Double(received.done) / max(seconds, 0.001)
         transfer = next
+        BackgroundDownload.shared.update(done: next.done, total: next.total, text: "\(next.number) of \(next.count)")
     }
 
     // MARK: - Sizes

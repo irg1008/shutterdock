@@ -1,5 +1,6 @@
 import Foundation
 import Network
+import Synchronization
 import Testing
 
 @testable import CameraKit
@@ -162,6 +163,25 @@ struct CameraTests {
         #expect(ShotDetails.name(make: "Panasonic", model: "DC-G9") == "Panasonic G9")
         #expect(ShotDetails.name(make: "SONY", model: "ILCE-7M4") == "SONY ILCE-7M4")
         #expect(ShotDetails.name(make: nil, model: "X") == "X")
+    }
+
+    @Test func downloadsGoBeforeThumbnails() async {
+        let turn = Turnstile()
+        let order = Mutex<[String]>([])
+        await turn.enter()
+        await withTaskGroup { group in
+            for (name, first) in [("thumbnail", false), ("preview", false), ("download", true)] {
+                group.addTask {
+                    await turn.enter(first: first)
+                    order.withLock { $0.append(name) }
+                    turn.leave()
+                }
+                // Lets each one reach the queue.
+                try? await Task.sleep(for: .milliseconds(200))
+            }
+            turn.leave()
+        }
+        #expect(order.withLock { $0 } == ["download", "thumbnail", "preview"])
     }
 
     @Test func filesOfOnePhotoAreJoined() {

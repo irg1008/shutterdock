@@ -6,6 +6,8 @@ let photoColumns = Array(repeating: GridItem(.flexible(), spacing: 2), count: 3)
 struct GalleryScreen: View {
     @Bindable var model: GalleryModel
     @State private var opened: Shot?
+    @AppStorage("getsNew") private var getsNew = false
+    @AppStorage("format") private var format = DownloadFormat.jpeg
     @Namespace private var zoom
 
     var body: some View {
@@ -25,7 +27,11 @@ struct GalleryScreen: View {
             ViewerScreen(model: model, start: shot).navigationTransition(.zoom(sourceID: shot.id, in: zoom))
         }
         .sensoryFeedback(.warning, trigger: model.phase) { _, new in new == .checkCamera }
-        .task { await model.connect() }
+        .task { await connect() }
+    }
+
+    private func connect() async {
+        if await model.connect(), getsNew { model.downloadNew(as: format) }
     }
 
     private var selectionTitle: String {
@@ -79,7 +85,7 @@ struct GalleryScreen: View {
         } description: {
             Text(text)
         } actions: {
-            Button { Task { await model.connect() } } label: { Text("Try again").padding(.horizontal) }
+            Button { Task { await connect() } } label: { Text("Try again").padding(.horizontal) }
                 .buttonStyle(.glassProminent)
                 .controlSize(.large)
         }
