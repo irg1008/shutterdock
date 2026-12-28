@@ -1,7 +1,7 @@
 """Run simulated versions of all three cameras, for the app's tests and screenshots.
 
 They reuse the strict fakes behind the laptop tests, with generated pictures as photos.
-Needs Pillow. Ports: X30 55740-55742, D5300 15740, GX8 8054.
+Needs Pillow. Ports: X30 55740-55742, D5300 15740, 1 V3 15741, GX8 8054.
 """
 
 import io
@@ -89,6 +89,8 @@ def exif(seed, make, model, held=None):
     photo[0x920A] = IFDRational([71, 180, 350, 500][seed % 4], 10)
     if "NIKON" in make:
         photo[0x927C] = NIKON_NOTES
+    if model == "NIKON 1 V3":
+        photo[0xA434] = "1 NIKKOR 18.5mm f/1.8"
     if make == "FUJIFILM":
         photo[0x927C] = FUJIFILM_NOTES
     photo[0x8822], photo[0x9207], photo[0x9209] = 3, 5, 16
@@ -101,9 +103,9 @@ def tagged(jpeg, tags):
 
 FULL = [picture(seed) for seed in range(24)]
 SMALL = [picture(seed, (320, 214)) for seed in range(24)]
-FUJIFILM, NIKON, PANASONIC = (
+FUJIFILM, D5300, V3, PANASONIC = (
     [exif(seed, *names) for seed in range(24)]
-    for names in (("FUJIFILM", "X30"), ("NIKON CORPORATION", "NIKON D5300"), ("Panasonic", "DMC-GX8"))
+    for names in (("FUJIFILM", "X30"), ("NIKON CORPORATION", "NIKON D5300"), ("NIKON CORPORATION", "NIKON 1 V3"), ("Panasonic", "DMC-GX8"))
 )
 # A real three-second clip, so that Photos accepts it, padded to need several requests.
 CLIP = (Path(__file__).parent / "clip.mov").read_bytes() + struct.pack(">I4s", 1_500_008, b"free") + bytes(1_500_000)
@@ -141,20 +143,20 @@ class X30(test_x30_test.FakeCamera):
         return result, SMALL[params[0] - 1] if code == 0x100A and self.ready else data
 
 
-class D5300(test_d5300_test.FakeCamera):
-    def __init__(self):
+class Nikon(test_d5300_test.FakeCamera):
+    def __init__(self, port, newest, tags):
         items, self.pictures = {0x111A0000: test_d5300_test.FOLDER}, {}
         for i in reversed(range(24)):
-            number, seed = 776 - i, (i * 5 + 2) % 24
+            number, seed = newest - i, (i * 5 + 2) % 24
             self.pictures |= {0x291A0000 + number: seed, 0x091A0000 + number: seed}
             if i == 4:
                 items[0x091A0000 + number] = (0x300D, f"DSC_{number:04}.MOV", CLIP, taken(i))
                 continue
             # Every third photo is RAW only, as on the owner's card.
             if i % 3 != 2:
-                items[0x291A0000 + number] = (0x3801, f"DSC_{number:04}.JPG", tagged(FULL[seed], NIKON[seed]), taken(i))
-            items[0x091A0000 + number] = (0x3000, f"DSC_{number:04}.NEF", NIKON[seed][6:] + b"r" * 1_400_000, taken(i))
-        super().__init__(items=items, port=15740)
+                items[0x291A0000 + number] = (0x3801, f"DSC_{number:04}.JPG", tagged(FULL[seed], tags[seed]), taken(i))
+            items[0x091A0000 + number] = (0x3000, f"DSC_{number:04}.NEF", tags[seed][6:] + b"r" * 1_400_000, taken(i))
+        super().__init__(items=items, port=port)
         threading.Thread(target=self.keep_serving, daemon=True).start()
 
     def keep_serving(self):
@@ -224,7 +226,8 @@ class GX8(test_gx8_test.FakeCamera):
 
 def main():
     X30()
-    D5300()
+    Nikon(15740, 776, D5300)
+    Nikon(15741, 279, V3)
     server = ThreadingHTTPServer(("127.0.0.1", 8054), GX8)
     server.commands, server.function = [], "remote"
     # Long enough for a screenshot of the app asking to accept on the camera.

@@ -62,7 +62,7 @@ struct CameraTests {
 
     @Test(arguments: CameraID.allCases) func sidewaysPhotosAreMarked(_ id: CameraID) async throws {
         try await withCamera(id) { camera in
-            // The fifth X30 photo, and on the D5300 one with a JPEG and one with only a RAW.
+            // The fifth X30 photo, and on the Nikons one with a JPEG and one with only a RAW.
             let shots = try await allShots(camera)
             for index in id == .x30 ? [4] : id == .gx8 ? [2] : [10, 11] {
                 #expect(try await camera.thumbnail(of: shots[index]).exifOrientation == 8)
@@ -98,7 +98,8 @@ struct CameraTests {
                 let details = try #require(ShotDetails(try await camera.beginning(of: shot)))
                 #expect(details.camera == id.name)
                 #expect(details.summary.count == 4)
-                #expect(details.lens == (id == .d5300 ? "18–140 mm ƒ/3.5–5.6" : nil))
+                let lenses = [CameraID.d5300: "18–140 mm ƒ/3.5–5.6", .v3: "1 NIKKOR 18.5mm f/1.8"]
+                #expect(details.lens == lenses[id])
             }
             if id == .x30 {
                 let details = ShotDetails(try await camera.beginning(of: shots[0]))

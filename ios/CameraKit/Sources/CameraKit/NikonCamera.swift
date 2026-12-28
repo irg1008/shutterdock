@@ -1,7 +1,7 @@
 import Foundation
 
-/// Nikon D5300: standard PTP/IP. The quirks come from airnef's documentation
-/// (https://github.com/horshack-dpreview/airnef), tested on the real camera.
+/// Nikon D5300 and 1 V3: standard PTP/IP. The quirks come from airnef's documentation
+/// (https://github.com/horshack-dpreview/airnef), tested on the real cameras.
 actor NikonCamera: CameraSession {
     private enum Packet {
         static let introduce: UInt32 = 1
@@ -23,6 +23,7 @@ actor NikonCamera: CameraSession {
     ]
 
     private let endpoint: Endpoint
+    private let name: String
     private let turn = Turnstile()
     private var channel: TCPChannel?
     private var events: TCPChannel?
@@ -35,7 +36,10 @@ actor NikonCamera: CameraSession {
     private var ready: [Shot] = []
     private var orientations: [UInt32: Int] = [:]
 
-    init(_ endpoint: Endpoint) { self.endpoint = endpoint }
+    init(_ endpoint: Endpoint, name: String) {
+        self.endpoint = endpoint
+        self.name = name
+    }
 
     func connect(step: @escaping @Sendable (ConnectionStep) -> Void) async throws {
         await turn.enter()
@@ -165,7 +169,7 @@ actor NikonCamera: CameraSession {
         let reply = try await channel.packet(timeout: 30)
         guard Bytes(reply).u32(0) == expected else {
             throw CameraError.wrongMode(
-                "The D5300 refused the connection. Turn its wifi off and on, and make sure no other phone is using it."
+                "The \(name) refused the connection. Turn its wifi off and on, and make sure no other phone is using it."
             )
         }
         return reply

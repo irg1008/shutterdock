@@ -185,7 +185,7 @@ final class ScreensTest: XCTestCase {
 
     func testRawCameras() {
         app.launch()
-        for (camera, first) in [("Nikon D5300", "DSC_0776"), ("Panasonic GX8", "DO0058")] {
+        for (camera, first) in [("Nikon D5300", "DSC_0776"), ("Nikon 1 V3", "DSC_0279"), ("Panasonic GX8", "DO0058")] {
             let connect = app.buttons["Connect to \(camera)"]
             XCTAssert(connect.waitForExistence(timeout: 20))
             connect.tap()

@@ -8,7 +8,7 @@ The final goal is a universal photo app: retrieve photos from any camera, sort t
 
 It will start as an app installed outside the stores, and later become an official App Store and Google Play app.
 
-For now the scope is three cameras: Panasonic GX8, Fujifilm X30 and Nikon D5300. This first step tests each one from a laptop, before any app work. All three work from the laptop, and the iPhone app now supports them, tested only on simulated cameras so far.
+For now the scope is four cameras: Panasonic GX8, Fujifilm X30, Nikon D5300 and Nikon 1 V3. This first step tests each one from a laptop, before any app work. All four work from the laptop, and the iPhone app now supports them, tested only on simulated cameras so far.
 
 ## GX8 test
 
@@ -71,8 +71,6 @@ The camera speaks standard PTP/IP on port 15740 at 192.168.1.1. The starting poi
 
 ## Nikon 1 V3 test
 
-Not run yet. The V3 is the next camera, and this test assumes it works like the D5300.
-
 1. Charge the battery and take one photo with the quality set to NEF (RAW) + JPEG.
 2. On the V3, turn on the wifi connection. Keep phones off its wifi.
 3. Turn off any VPN on the laptop and join the camera's wifi.
@@ -80,6 +78,14 @@ Not run yet. The V3 is the next camera, and this test assumes it works like the 
 5. Go back to the normal wifi. The report and photos are in `results/`.
 
 If the camera doesn't answer, run it again with `--host` and the default gateway shown in the report's `network.txt`.
+
+### What the V3 does (tested 2026-12-28)
+
+- It works like the D5300: same address, port and requests.
+- A RAW of 17.5 MB took 7.5 seconds, about 2.3 MB/s.
+- The preview is 1620x1080, larger than the D5300's 640x424.
+- The card held only RAW photos, so a JPEG download has not been seen yet.
+- It introduces itself as "WU-1", not "V3".
 
 ## iPhone app
 
@@ -89,7 +95,7 @@ Downloads go to Apple Photos, into a folder named ShutterDock with one album for
 
 - `ios/CameraKit` talks to the cameras.
 - `ios/Sources` holds the screens, in three folders: `App`, `Cameras` (connecting, browsing and downloading) and `Library`.
-- `ios/Tests/fake_cameras.py` simulates all three cameras, with generated pictures. GitHub runs the camera tests and a walk through every screen against it, and keeps the screenshots as artifacts.
+- `ios/Tests/fake_cameras.py` simulates all four cameras, with generated pictures. GitHub runs the camera tests and a walk through every screen against it, and keeps the screenshots as artifacts.
 - `design/` makes the three app icons in Blender. The app lets you pick one.
 - The bundle identifier still says `wificam`. Don't change it, or iOS will treat the update as a different app.
 

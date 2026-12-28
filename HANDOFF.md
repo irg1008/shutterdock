@@ -4,9 +4,9 @@ Written 2026-12-28, for a Claude session continuing on another computer. Read [R
 
 ## Goal
 
-One personal iPhone app to browse and download photos over wifi from three cameras: Panasonic GX8, Nikon D5300 and Fujifilm X30. Their official apps are a pain, and carrying an SD card reader is what the owner wants to avoid.
+One personal iPhone app to browse and download photos over wifi from four cameras: Panasonic GX8, Nikon D5300, Nikon 1 V3 and Fujifilm X30. Their official apps are a pain, and carrying an SD card reader is what the owner wants to avoid.
 
-The app should offer JPEG, RAW or both, showing only what each photo has. The final goal is bigger: one app for photos from any camera, with albums, edits and versions of the same photo, first outside the stores and later on the App Store and Google Play. That is the future. The work now is only these three cameras.
+The app should offer JPEG, RAW or both, showing only what each photo has. The final goal is bigger: one app for photos from any camera, with albums, edits and versions of the same photo, first outside the stores and later on the App Store and Google Play. That is the future. The work now is only these four cameras.
 
 ## Decisions
 
@@ -24,10 +24,11 @@ The living checklist is a Claude Doc: https://claude.ai/artifact/2FK2GXGEqqzsEDk
 - **X30 laptop test: works on the real camera.** It listed photos with dates, newest first, and downloaded a thumbnail and a complete full-size JPEG. It offered no RAW, so plan for JPEG only on this camera unless a photo known to be RAW + JPEG shows otherwise.
 - **X30 with the iPhone: joining the wifi works.** Fujifilm says the X30 can freeze when its app connects from newer iPhones, but the owner's iPhone joined and the camera kept working.
 - **D5300 laptop test: works on the real camera.** It listed the card with dates and downloaded a thumbnail, a preview, and a complete full-size JPEG and RAW.
-- **iPhone app: ShutterDock.** It has the camera list, photo grid, viewer, downloads and a Library with albums, for all three cameras. GitHub builds it and tests it against simulated cameras. The owner installed it with iloader and connected it to a real camera on 2026-12-28. Thumbnails of photos taken on their side were shown sideways, now fixed but not checked again on the camera.
+- **iPhone app: ShutterDock.** It has the camera list, photo grid, viewer, downloads and a Library with albums, for all four cameras. GitHub builds it and tests it against simulated cameras. The owner installed it with iloader and connected it to a real camera on 2026-12-28. Thumbnails of photos taken on their side were shown sideways, now fixed but not checked again on the camera.
 - **Name:** ShutterDock, for now. No app had that exact name on the App Store or Google Play on 2026-12-28. That is not a trademark check.
 - **App icons:** the owner chose three glass versions of the aperture, and the app lets them switch. `design/` renders them in Blender 5.3. The owner wanted no message when it changes, but iOS shows one itself. The undocumented `_setAlternateIconName` call was tried on iOS 26.5 and didn't stop it.
 - **App design:** the owner wants Apple's Liquid Glass look and a very usable, professional interface.
+- **Nikon 1 V3 laptop test: works on the real camera** with the D5300's code. It listed the card and downloaded a RAW. The card had no JPEG to try. The app has it too, not yet tried on the real camera.
 - **Git:** the X30, D5300 and app work is on the branch `camera-tests-and-app`. `main` is pushed to https://github.com/irg1008/wifi-cam, which is public by the owner's choice.
 
 Still open on the GX8:
@@ -52,10 +53,8 @@ Try ShutterDock with the real cameras, the X30 first, and fix what differs from 
 - Whether the GX8's pictures are upright now. The owner still saw sideways photos in build 12, most likely on the GX8, so the app now reads the direction from the original on every camera.
 - How fast the grid loads. Each X30 and D5300 photo needs its own request.
 - Whether the X30 and GX8 send just the start of a file, which the app reads for the shutter speed, ISO and so on. The D5300 does.
-- Videos on all three cameras: whether they list them, send a still image, and send the file. The GX8 part follows what https://github.com/klausweiss/lumix-upnp-dump found on a GX800. The app hides AVCHD (MTS), which Apple Photos can't open, and refuses files over 4 GB on the X30 and D5300.
+- Videos on all four cameras: whether they list them, send a still image, and send the file. The GX8 part follows what https://github.com/klausweiss/lumix-upnp-dump found on a GX800. The app hides AVCHD (MTS), which Apple Photos can't open, and refuses files over 4 GB on the X30 and the Nikons.
 - Everything on the GX8, since the simulated one is the least detailed.
-
-The next camera is the owner's Nikon 1 V3. `camera-tests/nikon_1_v3_test.py` is ready for it, and has not run on it yet.
 
 The editor and photo versions are phase 2, and the owner wants to check phase 1 first. Sharing to Instagram, TikTok and others was suggested for later. So was a "Your cameras" list with a plus button to add more cameras, grouped by protocol, with pictures of each camera that we are allowed to use. The owner had a brainstorm on 2026-12-28 and chose the one-tap download first ("Get all new", now built). Suggested after it: stars and comparing two photos side by side, then the editor with versions, then sharing at Instagram and TikTok sizes, then more cameras.
 

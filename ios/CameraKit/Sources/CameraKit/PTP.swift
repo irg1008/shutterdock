@@ -1,6 +1,6 @@
 import Foundation
 
-/// Picture Transfer Protocol, shared by the X30 and the D5300. Each wraps it in its own packets.
+/// Picture Transfer Protocol, shared by the X30 and the Nikons. Each wraps it in its own packets.
 enum PTP {
     static let openSession: UInt16 = 0x1002
     static let closeSession: UInt16 = 0x1003

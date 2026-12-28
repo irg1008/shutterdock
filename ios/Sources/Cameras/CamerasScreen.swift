@@ -92,6 +92,7 @@ struct ConnectionHelp: View {
         let start = switch camera {
         case .x30: "On the X30, start WIRELESS COMMUNICATION. To get full-size photos, turn off RESIZE IMAGE FOR SMARTPHONE in its wireless settings."
         case .d5300: "On the D5300, open the setup menu and turn on the wifi connection."
+        case .v3: "On the 1 V3, turn on the wifi connection."
         case .gx8: "On the GX8, start a new wifi connection for Remote Shooting & View."
         }
         return [

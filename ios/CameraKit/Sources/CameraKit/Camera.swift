@@ -1,7 +1,7 @@
 import Foundation
 
 public enum CameraID: String, CaseIterable, Codable, Identifiable, Sendable {
-    case x30, d5300, gx8
+    case x30, d5300, v3, gx8
 
     public var id: String { rawValue }
 
@@ -9,6 +9,7 @@ public enum CameraID: String, CaseIterable, Codable, Identifiable, Sendable {
         switch self {
         case .x30: "Fujifilm X30"
         case .d5300: "Nikon D5300"
+        case .v3: "Nikon 1 V3"
         case .gx8: "Panasonic GX8"
         }
     }
@@ -21,7 +22,8 @@ public enum CameraID: String, CaseIterable, Codable, Identifiable, Sendable {
         case (_, .video): 100_000_000
         case (.x30, _): 5_800_000
         case (.gx8, .jpeg): 6_400_000
-        case (.d5300, .jpeg): 10_600_000
+        case (.d5300, .jpeg), (.v3, .jpeg): 10_600_000
+        case (.v3, .raw): 18_900_000
         case (_, .raw): 23_900_000
         }
     }
@@ -47,7 +49,7 @@ public enum CameraID: String, CaseIterable, Codable, Identifiable, Sendable {
         let endpoint = endpoint ?? .real(self)
         return switch self {
         case .x30: X30Camera(endpoint)
-        case .d5300: NikonCamera(endpoint)
+        case .d5300, .v3: NikonCamera(endpoint, name: name)
         case .gx8: LumixCamera(endpoint)
         }
     }
@@ -76,7 +78,7 @@ public struct Endpoint: Sendable {
     static func real(_ camera: CameraID) -> Endpoint {
         switch camera {
         case .x30: Endpoint(host: "192.168.0.1", port: 55740)
-        case .d5300: Endpoint(host: "192.168.1.1", port: 15740)
+        case .d5300, .v3: Endpoint(host: "192.168.1.1", port: 15740)
         case .gx8: Endpoint(host: "192.168.54.1", port: 80, listPort: 60606)
         }
     }
@@ -90,6 +92,7 @@ public struct Endpoint: Sendable {
             endpoint.dataGap = .milliseconds(250)
             return endpoint
         case .d5300: return Endpoint(host: "127.0.0.1", port: 15740, patience: 10)
+        case .v3: return Endpoint(host: "127.0.0.1", port: 15741, patience: 10)
         case .gx8: return Endpoint(host: "127.0.0.1", port: 8054, listPort: 8054, patience: 10)
         }
     }
