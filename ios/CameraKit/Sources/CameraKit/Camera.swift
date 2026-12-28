@@ -1,29 +1,38 @@
 import Foundation
 
-public enum CameraID: String, CaseIterable, Codable, Identifiable, Sendable {
-    case x30, d5300, v3, gx8
+/// Cameras of one brand connect the same way, so far. The photos say which model took them.
+public enum Brand: String, CaseIterable, Codable, Identifiable, Sendable {
+    // What earlier versions of the app saved, when each brand had one camera.
+    case fujifilm = "x30", nikon = "d5300", panasonic = "gx8"
 
     public var id: String { rawValue }
 
     public var name: String {
         switch self {
-        case .x30: "Fujifilm X30"
-        case .d5300: "Nikon D5300"
-        case .v3: "Nikon 1 V3"
-        case .gx8: "Panasonic GX8"
+        case .fujifilm: "Fujifilm"
+        case .nikon: "Nikon"
+        case .panasonic: "Panasonic"
         }
     }
 
-    public var sendsRAW: Bool { self != .x30 }
+    /// The models tried for real. Others may work.
+    public var tested: [String] {
+        switch self {
+        case .fujifilm: ["X30"]
+        case .nikon: ["D5300", "1 V3"]
+        case .panasonic: ["GX8"]
+        }
+    }
+
+    public var sendsRAW: Bool { self != .fujifilm }
 
     /// Used when the camera doesn't say how big a file is. Measured on the real cameras.
     func typicalSize(_ kind: CameraFile.Kind) -> Int {
         switch (self, kind) {
         case (_, .video): 100_000_000
-        case (.x30, _): 5_800_000
-        case (.gx8, .jpeg): 6_400_000
-        case (.d5300, .jpeg), (.v3, .jpeg): 10_600_000
-        case (.v3, .raw): 18_900_000
+        case (.fujifilm, _): 5_800_000
+        case (.panasonic, .jpeg): 6_400_000
+        case (.nikon, .jpeg): 10_600_000
         case (_, .raw): 23_900_000
         }
     }
@@ -31,8 +40,8 @@ public enum CameraID: String, CaseIterable, Codable, Identifiable, Sendable {
     /// Bytes per second, measured on the real cameras.
     func typicalSpeed(_ kind: CameraFile.Kind) -> Double {
         switch (self, kind) {
-        case (.gx8, .jpeg), (.gx8, .video): 1_200_000
-        case (.gx8, .raw): 600_000
+        case (.panasonic, .jpeg), (.panasonic, .video): 1_200_000
+        case (.panasonic, .raw): 600_000
         default: 1_900_000
         }
     }
@@ -48,9 +57,9 @@ public enum CameraID: String, CaseIterable, Codable, Identifiable, Sendable {
     public func makeSession(_ endpoint: Endpoint? = nil) -> any CameraSession {
         let endpoint = endpoint ?? .real(self)
         return switch self {
-        case .x30: X30Camera(endpoint)
-        case .d5300, .v3: NikonCamera(endpoint, name: name)
-        case .gx8: LumixCamera(endpoint)
+        case .fujifilm: X30Camera(endpoint)
+        case .nikon: NikonCamera(endpoint)
+        case .panasonic: LumixCamera(endpoint)
         }
     }
 }
@@ -75,25 +84,24 @@ public struct Endpoint: Sendable {
         self.patience = patience
     }
 
-    static func real(_ camera: CameraID) -> Endpoint {
-        switch camera {
-        case .x30: Endpoint(host: "192.168.0.1", port: 55740)
-        case .d5300, .v3: Endpoint(host: "192.168.1.1", port: 15740)
-        case .gx8: Endpoint(host: "192.168.54.1", port: 80, listPort: 60606)
+    static func real(_ brand: Brand) -> Endpoint {
+        switch brand {
+        case .fujifilm: Endpoint(host: "192.168.0.1", port: 55740)
+        case .nikon: Endpoint(host: "192.168.1.1", port: 15740)
+        case .panasonic: Endpoint(host: "192.168.54.1", port: 80, listPort: 60606)
         }
     }
 
-    /// The simulated cameras in ios/Tests/fake_cameras.py.
-    public static func simulated(_ camera: CameraID) -> Endpoint {
-        switch camera {
-        case .x30:
+    /// The simulated cameras in ios/Tests/fake_cameras.py. There are two Nikons.
+    public static func simulated(_ brand: Brand, isV3: Bool = false) -> Endpoint {
+        switch brand {
+        case .fujifilm:
             // A busy test computer can take a while to read the first packet.
             var endpoint = Endpoint(host: "127.0.0.1", port: 55740, patience: 10)
             endpoint.dataGap = .milliseconds(250)
             return endpoint
-        case .d5300: return Endpoint(host: "127.0.0.1", port: 15740, patience: 10)
-        case .v3: return Endpoint(host: "127.0.0.1", port: 15741, patience: 10)
-        case .gx8: return Endpoint(host: "127.0.0.1", port: 8054, listPort: 8054, patience: 10)
+        case .nikon: return Endpoint(host: "127.0.0.1", port: isV3 ? 15741 : 15740, patience: 10)
+        case .panasonic: return Endpoint(host: "127.0.0.1", port: 8054, listPort: 8054, patience: 10)
         }
     }
 }
@@ -158,6 +166,8 @@ public typealias ProgressHandler = @Sendable (Double) -> Void
 /// A connection to one camera. It only reads: nothing here deletes, changes or takes photos.
 public protocol CameraSession: Actor {
     func connect(step: @escaping @Sendable (ConnectionStep) -> Void) async throws
+    /// Such as "Nikon D5300". Nil when neither the camera nor this photo says it.
+    func model(from shot: Shot?) async throws -> String?
     /// The next photos, newest first. Empty when there are no more.
     func nextShots(_ limit: Int) async throws -> [Shot]
     func thumbnail(of shot: Shot) async throws -> Data
@@ -167,6 +177,13 @@ public protocol CameraSession: Actor {
     func beginning(of shot: Shot) async throws -> Data
     func download(_ file: CameraFile, to folder: URL, progress: @escaping ProgressHandler) async throws -> DownloadedFile
     func disconnect() async
+}
+
+extension CameraSession {
+    public func model(from shot: Shot?) async throws -> String? {
+        guard let shot else { return nil }
+        return ShotDetails(try await beginning(of: shot))?.camera
+    }
 }
 
 /// Enough for the details in every sample file, which end within 5 KB.

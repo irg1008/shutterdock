@@ -20,12 +20,12 @@ struct ShutterDockApp: App {
     }
 
     /// Debug builds can use the simulated cameras instead of real ones.
-    static func session(for camera: CameraID) -> any CameraSession {
+    static func session(for brand: Brand) -> any CameraSession {
         #if DEBUG
-        if ProcessInfo.processInfo.environment["SIMULATED_CAMERAS"] != nil {
-            return camera.makeSession(.simulated(camera))
+        if let kind = ProcessInfo.processInfo.environment["SIMULATED_CAMERAS"] {
+            return brand.makeSession(.simulated(brand, isV3: kind == "v3"))
         }
         #endif
-        return camera.makeSession()
+        return brand.makeSession()
     }
 }

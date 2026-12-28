@@ -11,6 +11,16 @@ struct AlbumInfo: Identifiable, Hashable {
     var videos = 0
 }
 
+/// A camera that took some of the downloaded photos.
+struct OwnedCamera: Identifiable, Hashable, Sendable {
+    let name: String
+    var count = 0
+    var videos = 0
+    /// The id in Photos of its newest photo.
+    let newest: String
+    var id: String { name }
+}
+
 /// "2 photos", "1 video", or "3 items" when there are both.
 nonisolated func countText(_ count: Int, videos: Int) -> String {
     let noun = videos == 0 ? "photo" : videos == count ? "video" : "item"
@@ -167,6 +177,21 @@ nonisolated enum PhotoLibrary {
         }
         remember(found)
         return known.merging(found) { $1 }
+    }
+
+    /// The camera of the newest photo comes first.
+    static func ownedCameras(in album: String) async -> [OwnedCamera] {
+        let photos = assets(in: album).map { (id: $0.localIdentifier, isVideo: $0.mediaType == .video) }
+        let names = await cameras(of: photos.map(\.id))
+        var found: [OwnedCamera] = []
+        for photo in photos {
+            guard let name = names[photo.id] else { continue }
+            let index = found.firstIndex { $0.name == name } ?? found.endIndex
+            if index == found.endIndex { found.append(OwnedCamera(name: name, newest: photo.id)) }
+            found[index].count += 1
+            if photo.isVideo { found[index].videos += 1 }
+        }
+        return found
     }
 
     private static let camerasKey = "cameras"

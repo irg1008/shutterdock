@@ -41,13 +41,13 @@ final class ScreensTest: XCTestCase {
 
     func testX30DownloadAndLibrary() {
         app.launch()
-        XCTAssert(app.buttons["Connect to Fujifilm X30"].waitForExistence(timeout: 20))
+        XCTAssert(app.buttons["Connect to Fujifilm"].waitForExistence(timeout: 20))
         shot("01-cameras")
-        app.buttons["How to connect the Fujifilm X30"].tap()
+        app.buttons["How to connect Fujifilm"].tap()
         shot("02-help")
         app.buttons["Done"].firstMatch.tap()
 
-        app.buttons["Connect to Fujifilm X30"].tap()
+        app.buttons["Connect to Fujifilm"].tap()
         XCTAssert(photo("DSCF2350").waitForExistence(timeout: 30))
         shot("03-gallery")
 
@@ -121,8 +121,8 @@ final class ScreensTest: XCTestCase {
 
     func testVideo() {
         app.launch()
-        XCTAssert(app.buttons["Connect to Fujifilm X30"].waitForExistence(timeout: 20))
-        app.buttons["Connect to Fujifilm X30"].tap()
+        XCTAssert(app.buttons["Connect to Fujifilm"].waitForExistence(timeout: 20))
+        app.buttons["Connect to Fujifilm"].tap()
         XCTAssert(photo("DSCF2345").waitForExistence(timeout: 30))
         XCTAssert(photo("DSCF2345").label.hasSuffix("video"))
         photo("DSCF2345").tap()
@@ -154,7 +154,7 @@ final class ScreensTest: XCTestCase {
         let get = app.buttons["Get all new"]
         let saved = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'saved'")).firstMatch
 
-        app.buttons["Connect to Fujifilm X30"].tap()
+        app.buttons["Connect to Fujifilm"].tap()
         XCTAssert(get.waitForExistence(timeout: 30))
         shot("24-get-all-new")
         get.tap()
@@ -166,14 +166,14 @@ final class ScreensTest: XCTestCase {
         shot("26-all-saved")
         // Only what was taken after this counts as new, also after connecting again.
         app.navigationBars.buttons.firstMatch.tap()
-        app.buttons["Connect to Fujifilm X30"].tap()
+        app.buttons["Connect to Fujifilm"].tap()
         XCTAssert(photo("DSCF2350").waitForExistence(timeout: 30))
         XCTAssertFalse(get.waitForExistence(timeout: 5))
         app.navigationBars.buttons.firstMatch.tap()
 
         // The simulated RAW-only photo may be refused by Photos, which must not stop the rest.
         // The whole card is more than one page of photos, and has no dates.
-        app.buttons["Connect to Panasonic GX8"].tap()
+        app.buttons["Connect to Panasonic"].tap()
         XCTAssert(get.waitForExistence(timeout: 30))
         get.tap()
         XCTAssert(app.buttons["The newest 20"].waitForExistence(timeout: 10))
@@ -185,11 +185,11 @@ final class ScreensTest: XCTestCase {
 
     func testRawCameras() {
         app.launch()
-        for (camera, first) in [("Nikon D5300", "DSC_0776"), ("Nikon 1 V3", "DSC_0279"), ("Panasonic GX8", "DO0058")] {
+        for (camera, first) in [("Nikon", "DSC_0776"), ("Panasonic", "DO0058")] {
             let connect = app.buttons["Connect to \(camera)"]
             XCTAssert(connect.waitForExistence(timeout: 20))
             connect.tap()
-            if camera == "Panasonic GX8" {
+            if camera == "Panasonic" {
                 XCTAssert(app.staticTexts["Check your camera"].waitForExistence(timeout: 20))
                 shot("15-check-camera")
             }
@@ -203,6 +203,32 @@ final class ScreensTest: XCTestCase {
             app.buttons["JPEG"].firstMatch.tap()
             app.navigationBars.buttons.firstMatch.tap()
         }
+    }
+
+    /// Two Nikons connect the same way, and the photos say which is which.
+    func testCamerasOfABrand() {
+        for (kind, model, first) in [("1", "D5300", "DSC_0776"), ("v3", "1 V3", "DSC_0279")] {
+            app.launchEnvironment["SIMULATED_CAMERAS"] = kind
+            app.launch()
+            XCTAssert(app.buttons["Connect to Nikon"].waitForExistence(timeout: 20))
+            app.buttons["Connect to Nikon"].tap()
+            XCTAssert(app.navigationBars["Nikon \(model)"].waitForExistence(timeout: 30))
+            app.buttons["Select"].tap()
+            photo(first).tap()
+            app.buttons["Download"].tap()
+            if kind == "1" { allowPhotos() }
+            let saved = app.staticTexts.matching(NSPredicate(format: "label CONTAINS '1 photo saved'")).firstMatch
+            XCTAssert(saved.waitForExistence(timeout: 60))
+            app.navigationBars.buttons.firstMatch.tap()
+            XCTAssert(photo("\(model), 1 photo").waitForExistence(timeout: 20))
+        }
+        XCTAssert(photo("D5300, 1 photo").exists)
+        shot("30-brands")
+        photo("1 V3, 1 photo").tap()
+        let photos = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Photo,'"))
+        XCTAssert(photos.firstMatch.waitForExistence(timeout: 15))
+        XCTAssertEqual(photos.count, 1)
+        shot("31-one-camera")
     }
 
     func testAppIcon() {
@@ -226,8 +252,8 @@ final class ScreensTest: XCTestCase {
     func testUnreachableCamera() {
         app.launchEnvironment["SIMULATED_CAMERAS"] = nil
         app.launch()
-        XCTAssert(app.buttons["Connect to Fujifilm X30"].waitForExistence(timeout: 20))
-        app.buttons["Connect to Fujifilm X30"].tap()
+        XCTAssert(app.buttons["Connect to Fujifilm"].waitForExistence(timeout: 20))
+        app.buttons["Connect to Fujifilm"].tap()
         shot("12-connecting")
         XCTAssert(app.buttons["Try again"].waitForExistence(timeout: 90))
         shot("13-not-connected")

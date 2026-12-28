@@ -133,14 +133,16 @@ public struct ShotDetails: Equatable, Sendable {
         seconds < 0.3 ? "1/\(Int((1 / seconds).rounded())) s" : "\(short(seconds)) s"
     }
 
-    /// Makers write names like "NIKON CORPORATION" and "NIKON D5300".
-    private static func name(make: String?, model: String?) -> String? {
+    /// Makers write names like "NIKON CORPORATION" and "NIKON D5300", or "Panasonic" and "DMC-GX8".
+    static func name(make: String?, model: String?) -> String? {
         guard let model else { return nil }
-        let words = model.uppercased().split { " -".contains($0) }.map(String.init)
-        let known = CameraID.allCases.first { id in id.name.split(separator: " ").last.map { words.contains(String($0)) } ?? false }
-        if let known { return known.name }
-        guard let maker = make?.split(separator: " ").first else { return model }
-        return model.lowercased().hasPrefix(maker.lowercased()) ? model : "\(maker.capitalized) \(model)"
+        guard let maker = make?.split(separator: " ").first.map(String.init) else { return model }
+        var short = model
+        for start in ["\(maker) ", "DMC-", "DC-"] where short.lowercased().hasPrefix(start.lowercased()) {
+            short.removeFirst(start.count)
+        }
+        let brand = Brand.allCases.first { $0.name.lowercased() == maker.lowercased() }
+        return "\(brand?.name ?? maker) \(short)"
     }
 
     /// Four numbers: shortest and longest length, then the widest aperture at each.

@@ -47,7 +47,9 @@ final class GalleryModel {
         let isError: Bool
     }
 
-    let camera: CameraID
+    let brand: Brand
+    /// Such as "Nikon D5300", once the camera or a photo says it.
+    private(set) var cameraName: String?
     private(set) var phase = Phase.connecting("Reaching the camera…")
     private(set) var shots: [Shot] = []
     private(set) var days: [Day] = []
@@ -76,19 +78,20 @@ final class GalleryModel {
     private let thumbnails = NSCache<NSString, UIImage>()
     private let previews = NSCache<NSString, NSData>()
     private var pageTask: Task<Void, any Error>?
-    private var downloadedKey: String { "downloaded-\(camera.rawValue)" }
-    private var seenKey: String { "seen-\(camera.rawValue)" }
-    private var savedKey: String { "saved-\(camera.rawValue)" }
+    private var downloadedKey: String { "downloaded-\(brand.rawValue)" }
+    private var seenKey: String { "seen-\(brand.rawValue)" }
+    private var savedKey: String { "saved-\(brand.rawValue)" }
 
-    init(camera: CameraID) {
-        self.camera = camera
+    init(brand: Brand) {
+        self.brand = brand
         previews.countLimit = 12
         let defaults = UserDefaults.standard
-        downloaded = Set(defaults.stringArray(forKey: "downloaded-\(camera.rawValue)") ?? [])
-        seen = Set(defaults.stringArray(forKey: "seen-\(camera.rawValue)") ?? [])
-        saved = defaults.dictionary(forKey: "saved-\(camera.rawValue)") as? [String: String] ?? [:]
+        downloaded = Set(defaults.stringArray(forKey: "downloaded-\(brand.rawValue)") ?? [])
+        seen = Set(defaults.stringArray(forKey: "seen-\(brand.rawValue)") ?? [])
+        saved = defaults.dictionary(forKey: "saved-\(brand.rawValue)") as? [String: String] ?? [:]
     }
 
+    var title: String { cameraName ?? brand.name }
     var isBusy: Bool { transfer != nil || listed != nil }
     var selectedShots: [Shot] { shots.filter { selection.contains($0.id) } }
 
@@ -96,7 +99,7 @@ final class GalleryModel {
 
     func connect() async {
         guard session == nil else { return }
-        let session = ShutterDockApp.session(for: camera)
+        let session = ShutterDockApp.session(for: brand)
         self.session = session
         phase = .connecting("Reaching the camera…")
         shots = []
@@ -112,6 +115,8 @@ final class GalleryModel {
             phase = .ready
             // The connection dies when the iPhone locks itself.
             UIApplication.shared.isIdleTimerDisabled = true
+            let name = try? await session.model(from: first.first { $0.video == nil })
+            if self.session === session, let name { cameraName = name }
         } catch {
             guard self.session === session else { return }
             await session.disconnect()
@@ -353,10 +358,13 @@ final class GalleryModel {
         }
     }
 
-    /// Several, since the newest one may be deleted on the camera.
+    /// Several, since the newest one may be deleted on the camera. Two cameras of a brand share the list.
     private func rememberSeen() {
-        seen = Set(shots.prefix(50).map(\.id))
-        UserDefaults.standard.set(Array(seen), forKey: seenKey)
+        let newest = shots.prefix(50).map(\.id)
+        let earlier = UserDefaults.standard.stringArray(forKey: seenKey) ?? []
+        let all = Array((newest + earlier.filter { !newest.contains($0) }).prefix(500))
+        seen = Set(all)
+        UserDefaults.standard.set(all, forKey: seenKey)
     }
 
     /// Returns whether everything was saved.
@@ -399,9 +407,9 @@ final class GalleryModel {
             notice = Notice(text: "\(result), \(count - saved) left. \(problem.localizedDescription)", isError: true)
         } else if saved < count {
             notice = Notice(text: "Stopped. \(result).", isError: false)
-        } else if reduced, camera == .x30 {
+        } else if reduced, brand == .fujifilm {
             notice = Notice(
-                text: "\(result), but smaller than the originals. Turn off RESIZE IMAGE FOR SMARTPHONE on the X30.",
+                text: "\(result), but smaller than the originals. Turn off RESIZE IMAGE FOR SMARTPHONE on the camera.",
                 isError: true
             )
         } else {
@@ -434,8 +442,15 @@ final class GalleryModel {
             urls.append(result.url)
             reduced = reduced || result.isReduced
         }
-        saved[shot.id] = try await PhotoLibrary.save(urls, from: camera.name)
+        saved[shot.id] = try await PhotoLibrary.save(urls, from: photographed(by: urls) ?? title)
         UserDefaults.standard.set(saved, forKey: savedKey)
         return reduced
+    }
+
+    /// The file knows best: a card can hold photos from another camera.
+    private func photographed(by files: [URL]) -> String? {
+        guard let file = files.first, let handle = try? FileHandle(forReadingFrom: file) else { return nil }
+        defer { try? handle.close() }
+        return (try? handle.read(upToCount: 65536)).flatMap { ShotDetails($0) }?.camera
     }
 }

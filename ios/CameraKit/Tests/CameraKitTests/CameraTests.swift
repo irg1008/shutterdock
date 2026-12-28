@@ -4,11 +4,33 @@ import Testing
 
 @testable import CameraKit
 
+/// The cameras in ios/Tests/fake_cameras.py.
+enum Fake: CaseIterable {
+    case x30, d5300, v3, gx8
+
+    var brand: Brand {
+        switch self {
+        case .x30: .fujifilm
+        case .d5300, .v3: .nikon
+        case .gx8: .panasonic
+        }
+    }
+
+    var name: String {
+        switch self {
+        case .x30: "Fujifilm X30"
+        case .d5300: "Nikon D5300"
+        case .v3: "Nikon 1 V3"
+        case .gx8: "Panasonic GX8"
+        }
+    }
+}
+
 /// These need ios/Tests/fake_cameras.py running. They check the code, not the real cameras.
 @Suite(.serialized, .timeLimit(.minutes(1)))
 struct CameraTests {
-    private func withCamera(_ id: CameraID, _ body: (any CameraSession) async throws -> Void) async throws {
-        let camera = id.makeSession(.simulated(id))
+    private func withCamera(_ id: Fake, _ body: (any CameraSession) async throws -> Void) async throws {
+        let camera = id.brand.makeSession(.simulated(id.brand, isV3: id == .v3))
         try await camera.connect { _ in }
         do {
             try await body(camera)
@@ -60,7 +82,7 @@ struct CameraTests {
         }
     }
 
-    @Test(arguments: CameraID.allCases) func sidewaysPhotosAreMarked(_ id: CameraID) async throws {
+    @Test(arguments: Fake.allCases) func sidewaysPhotosAreMarked(_ id: Fake) async throws {
         try await withCamera(id) { camera in
             // The fifth X30 photo, and on the Nikons one with a JPEG and one with only a RAW.
             let shots = try await allShots(camera)
@@ -72,7 +94,7 @@ struct CameraTests {
         }
     }
 
-    @Test(arguments: CameraID.allCases) func videosAreListedAndDownloaded(_ id: CameraID) async throws {
+    @Test(arguments: Fake.allCases) func videosAreListedAndDownloaded(_ id: Fake) async throws {
         try await withCamera(id) { camera in
             let videos = try await allShots(camera).filter { $0.video != nil }
             #expect(videos.count == 1)
@@ -90,15 +112,16 @@ struct CameraTests {
         }
     }
 
-    @Test(arguments: CameraID.allCases) func shootingDetailsAreRead(_ id: CameraID) async throws {
+    @Test(arguments: Fake.allCases) func shootingDetailsAreRead(_ id: Fake) async throws {
         try await withCamera(id) { camera in
             let shots = try await camera.nextShots(4)
+            #expect(try await camera.model(from: shots[0]) == id.name)
             // Of the GX8's newest photos, the first has only a RAW.
             for shot in shots where shot.video == nil {
                 let details = try #require(ShotDetails(try await camera.beginning(of: shot)))
                 #expect(details.camera == id.name)
                 #expect(details.summary.count == 4)
-                let lenses = [CameraID.d5300: "18–140 mm ƒ/3.5–5.6", .v3: "1 NIKKOR 18.5mm f/1.8"]
+                let lenses = [Fake.d5300: "18–140 mm ƒ/3.5–5.6", .v3: "1 NIKKOR 18.5mm f/1.8"]
                 #expect(details.lens == lenses[id])
             }
             if id == .x30 {
@@ -132,6 +155,13 @@ struct CameraTests {
         #expect(items.before([5])?.isEmpty == true)
         #expect(items.before([9]) == nil)
         #expect(items.before([]) == nil)
+    }
+
+    @Test func namesOfOtherCamerasAreTidy() {
+        #expect(ShotDetails.name(make: "Canon", model: "Canon EOS R6") == "Canon EOS R6")
+        #expect(ShotDetails.name(make: "Panasonic", model: "DC-G9") == "Panasonic G9")
+        #expect(ShotDetails.name(make: "SONY", model: "ILCE-7M4") == "SONY ILCE-7M4")
+        #expect(ShotDetails.name(make: nil, model: "X") == "X")
     }
 
     @Test func brokenDetailsAreIgnored() {
@@ -175,7 +205,7 @@ struct CameraTests {
         }
     }
 
-    @Test(arguments: CameraID.allCases) func reconnectsAndHandlesManyRequestsAtOnce(_ id: CameraID) async throws {
+    @Test(arguments: Fake.allCases) func reconnectsAndHandlesManyRequestsAtOnce(_ id: Fake) async throws {
         for _ in 0..<2 {
             try await withCamera(id) { camera in
                 let shots = try await camera.nextShots(12)
@@ -187,7 +217,7 @@ struct CameraTests {
         }
     }
 
-    @Test(arguments: CameraID.allCases) func cancellingADownloadKeepsTheConnection(_ id: CameraID) async throws {
+    @Test(arguments: Fake.allCases) func cancellingADownloadKeepsTheConnection(_ id: Fake) async throws {
         try await withCamera(id) { camera in
             let shots = try await camera.nextShots(3)
             let file = try #require(shots[1].files(for: .raw).first)
@@ -199,7 +229,7 @@ struct CameraTests {
         }
     }
 
-    @Test(arguments: CameraID.allCases) func cancellingTheListLosesNoPhotos(_ id: CameraID) async throws {
+    @Test(arguments: Fake.allCases) func cancellingTheListLosesNoPhotos(_ id: Fake) async throws {
         try await withCamera(id) { camera in
             var seen: [String] = []
             for delay in [0, 1, 3] {
@@ -236,9 +266,9 @@ struct CameraTests {
     @Test func estimatesUseRealSizesWhenKnown() {
         let known = CameraFile(kind: .jpeg, name: "A.JPG", size: 1_900_000, location: .handle(1))
         let unknown = CameraFile(kind: .jpeg, name: "B.JPG", size: nil, location: .handle(2))
-        #expect(CameraID.d5300.estimate([known]).bytes == 1_900_000)
-        #expect(CameraID.d5300.estimate([known]).seconds == 1)
-        #expect(CameraID.x30.estimate([unknown]).bytes == 5_800_000)
+        #expect(Brand.nikon.estimate([known]).bytes == 1_900_000)
+        #expect(Brand.nikon.estimate([known]).seconds == 1)
+        #expect(Brand.fujifilm.estimate([unknown]).bytes == 5_800_000)
     }
 
     @Test func videosOver4GBAreRefusedBeforeDownloading() async throws {

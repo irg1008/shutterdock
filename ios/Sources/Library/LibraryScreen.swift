@@ -154,6 +154,20 @@ private struct AlbumScreen: View {
     }
 }
 
+/// Every downloaded photo of one camera.
+struct CameraPhotos: View {
+    @Environment(LibraryModel.self) private var library
+    let camera: OwnedCamera
+
+    var body: some View {
+        if let downloads = library.downloads {
+            AlbumPhotos(album: downloads, isDownloads: true, camera: camera.name) { EmptyView() }
+                .navigationTitle(camera.name)
+                .navigationBarTitleDisplayMode(.inline)
+        }
+    }
+}
+
 private enum Grouping: String, CaseIterable {
     case day = "Day", month = "Month", camera = "Camera", none = "No groups"
 }
@@ -163,6 +177,8 @@ private struct AlbumPhotos<Header: View>: View {
     @Environment(LibraryModel.self) private var library
     let album: AlbumInfo
     let isDownloads: Bool
+    /// Shows only the photos it took. Nil shows all.
+    var camera: String?
     @ViewBuilder let header: Header
     @AppStorage("grouping") private var grouping = Grouping.day
     @State private var groups: [PhotoGroup] = []
@@ -241,9 +257,10 @@ private struct AlbumPhotos<Header: View>: View {
     }
 
     private func load() async {
-        let all = PhotoLibrary.assets(in: album.id)
-        let cameras = grouping == .camera ? await PhotoLibrary.cameras(of: all.map(\.localIdentifier)) : [:]
+        var all = PhotoLibrary.assets(in: album.id)
+        let cameras = grouping == .camera || camera != nil ? await PhotoLibrary.cameras(of: all.map(\.localIdentifier)) : [:]
         guard !Task.isCancelled else { return }
+        if let camera { all.removeAll { cameras[$0.localIdentifier] != camera } }
         var groups: [PhotoGroup] = []
         for asset in all {
             let title = title(of: asset, cameras)
@@ -327,6 +344,7 @@ private struct AlbumPhotos<Header: View>: View {
 
 struct AssetTile: View {
     let asset: PHAsset
+    var showsLength = true
     @State private var image: UIImage?
 
     var body: some View {
@@ -335,7 +353,7 @@ struct AssetTile: View {
             .overlay { if let image { Image(uiImage: image).resizable().scaledToFill() } }
             .clipped()
             .overlay(alignment: .topLeading) {
-                if asset.mediaType == .video {
+                if asset.mediaType == .video, showsLength {
                     VideoBadge(text: Duration.seconds(asset.duration).formatted(.time(pattern: .minuteSecond)))
                 }
             }

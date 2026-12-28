@@ -17,7 +17,7 @@ struct GalleryScreen: View {
             case .ready: photos
             }
         }
-        .navigationTitle(model.isSelecting ? selectionTitle : model.camera.name)
+        .navigationTitle(model.isSelecting ? selectionTitle : model.title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbarVisibility(.hidden, for: .tabBar)
         .toolbar { toolbar }
@@ -38,7 +38,7 @@ struct GalleryScreen: View {
                 Menu("Filter", systemImage: model.filter == .all
                     ? "line.3.horizontal.decrease" : "line.3.horizontal.decrease.circle.fill") {
                     Picker("Filter", selection: $model.filter) {
-                        ForEach(GalleryModel.Filter.allCases.filter { $0 != .raw || model.camera.sendsRAW }, id: \.self) {
+                        ForEach(GalleryModel.Filter.allCases.filter { $0 != .raw || model.brand.sendsRAW }, id: \.self) {
                             Text($0.rawValue)
                         }
                     }
@@ -67,7 +67,7 @@ struct GalleryScreen: View {
                 Image(systemName: "camera.fill").foregroundStyle(.tint).symbolEffect(.pulse)
             }
         } description: {
-            Text("If the \(model.camera.name) asks to allow this connection, accept it on the camera.")
+            Text("If the camera asks to allow this connection, accept it on the camera.")
         } actions: {
             ProgressView()
         }
@@ -341,7 +341,7 @@ struct DownloadBar: View {
     }
 
     private func estimateText(_ files: [CameraFile]) -> String {
-        let estimate = model.camera.estimate(files)
+        let estimate = model.brand.estimate(files)
         let exact = files.allSatisfy { $0.size != nil }
         let size = Int64(estimate.bytes).formatted(.byteCount(style: .file))
         let time = Duration.seconds(max(1, estimate.seconds.rounded()))

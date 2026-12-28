@@ -30,6 +30,7 @@ actor X30Camera: CameraSession {
     private var channel: TCPChannel?
     private var extraChannels: [TCPChannel] = []
     private var transaction: UInt32 = 0
+    private var greetedName: String?
     private var values: [UInt16: UInt32] = [:]
     private var photoCount: UInt32 = 0
     private var nextHandle: UInt32 = 1
@@ -57,6 +58,9 @@ actor X30Camera: CameraSession {
             try await start(remote: false, step: step)
         }
     }
+
+    /// The camera says its own name, which costs no request.
+    func model(from shot: Shot?) -> String? { greetedName.map { "\(Brand.fujifilm.name) \($0)" } }
 
     func nextShots(_ limit: Int) async throws -> [Shot] {
         await turn.enter()
@@ -224,7 +228,11 @@ actor X30Camera: CameraSession {
             } catch where attempt == 0 {
                 throw CameraError.unreachable
             }
-            if Bytes(reply).u32(0) == 2 { return }
+            if Bytes(reply).u32(0) == 2 {
+                let units = stride(from: 24, to: reply.count - 1, by: 2).map { Bytes(reply).u16($0) }.prefix { $0 != 0 }
+                greetedName = units.isEmpty ? nil : String(decoding: units, as: UTF16.self)
+                return
+            }
             if attempt == 1 { step(.waitingForCamera) }
             try await Task.sleep(for: .seconds(1))
         }
@@ -238,11 +246,11 @@ actor X30Camera: CameraSession {
             case 0: break
             case 1:
                 throw CameraError.wrongMode(
-                    "The X30 is sending photos picked on its own screen. Start WIRELESS COMMUNICATION "
+                    "The camera is sending photos picked on its own screen. Start WIRELESS COMMUNICATION "
                         + "from its shooting screen or playback menu instead."
                 )
             case 3:
-                throw CameraError.wrongMode("The X30 is in PC AUTO SAVE. Use WIRELESS COMMUNICATION instead.")
+                throw CameraError.wrongMode("The camera is in PC AUTO SAVE. Use WIRELESS COMMUNICATION instead.")
             case let state: return state
             }
             if attempt == 5 { step(.waitingForCamera) }

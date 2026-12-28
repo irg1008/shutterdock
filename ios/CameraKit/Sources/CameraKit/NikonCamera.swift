@@ -23,7 +23,6 @@ actor NikonCamera: CameraSession {
     ]
 
     private let endpoint: Endpoint
-    private let name: String
     private let turn = Turnstile()
     private var channel: TCPChannel?
     private var events: TCPChannel?
@@ -36,10 +35,7 @@ actor NikonCamera: CameraSession {
     private var ready: [Shot] = []
     private var orientations: [UInt32: Int] = [:]
 
-    init(_ endpoint: Endpoint, name: String) {
-        self.endpoint = endpoint
-        self.name = name
-    }
+    init(_ endpoint: Endpoint) { self.endpoint = endpoint }
 
     func connect(step: @escaping @Sendable (ConnectionStep) -> Void) async throws {
         await turn.enter()
@@ -169,7 +165,7 @@ actor NikonCamera: CameraSession {
         let reply = try await channel.packet(timeout: 30)
         guard Bytes(reply).u32(0) == expected else {
             throw CameraError.wrongMode(
-                "The \(name) refused the connection. Turn its wifi off and on, and make sure no other phone is using it."
+                "The camera refused the connection. Turn its wifi off and on, and make sure no other phone is using it."
             )
         }
         return reply
