@@ -416,6 +416,15 @@ final class ScreensTest: XCTestCase {
             if app.buttons["Close"].firstMatch.waitForExistence(timeout: 5) { app.buttons["Close"].firstMatch.tap() }
         }
 
+        // The editor also opens from Share.
+        app.buttons["Share"].tap()
+        XCTAssert(app.images["Preview"].waitForExistence(timeout: 20))
+        app.buttons["More"].tap()
+        app.buttons["Edit first"].tap()
+        waitUntilEnabled(app.buttons["Look Golden"])
+        app.buttons["Cancel"].tap()
+        XCTAssert(app.buttons["Photo details"].waitForExistence(timeout: 20))
+
         // A post with its link, and a note.
         app.buttons["Photo details"].tap()
         XCTAssert(app.buttons["Add post"].waitForExistence(timeout: 10))

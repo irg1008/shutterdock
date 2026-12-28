@@ -12,9 +12,13 @@ final class PhotoLog {
     var problem: String?
     private static let file = URL.applicationSupportDirectory.appending(path: "photos.json")
     private static let earlierKey = "shared"
+    /// The file is there but can't be read now, so saving would lose what it holds.
+    private let isLocked: Bool
 
     init() {
-        if let data = try? Data(contentsOf: Self.file) {
+        let data = try? Data(contentsOf: Self.file)
+        isLocked = data == nil && FileManager.default.fileExists(atPath: Self.file.path)
+        if let data {
             do {
                 records = try JSONDecoder().decode(PhotoRecords.self, from: data)
             } catch {
@@ -40,6 +44,7 @@ final class PhotoLog {
         var next = records
         work(&next)
         guard next != records else { return }
+        guard !isLocked else { return problem = "Your posts and notes can't be read right now. Close the app and open it again." }
         do {
             try FileManager.default.createDirectory(at: Self.file.deletingLastPathComponent(), withIntermediateDirectories: true)
             try JSONEncoder().encode(next).write(to: Self.file, options: .atomic)

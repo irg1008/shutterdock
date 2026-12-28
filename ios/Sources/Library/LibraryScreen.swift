@@ -521,6 +521,7 @@ private struct AssetViewer: View {
     @State private var showsInfo = false
     @State private var isSharing = false
     @State private var editing: EditedPhoto?
+    @State private var editsNext = false
     @State private var sent: LinkOffer.Sent?
     @State private var linking: LinkOffer.Sent?
     @Environment(LookStore.self) private var looks
@@ -536,6 +537,13 @@ private struct AssetViewer: View {
     }
 
     private var asset: PHAsset? { assets.first { $0.localIdentifier == current } }
+
+    /// The editor can only open once Share is gone.
+    private func editNext() {
+        guard editsNext else { return }
+        editsNext = false
+        if let asset { editing = EditedPhoto(asset: asset) }
+    }
 
     var body: some View {
         PagedPhotos(ids: assets.map(\.localIdentifier), current: $current) { id in
@@ -565,9 +573,9 @@ private struct AssetViewer: View {
             if let sent, sent.photos.first == current { LinkOffer(sent: sent) { linking = sent } close: { self.sent = nil } }
         }
         .animation(.snappy, value: sent)
-        .sheet(isPresented: $isSharing) {
+        .sheet(isPresented: $isSharing, onDismiss: editNext) {
             if let asset {
-                ShareScreen(assets: [asset], edit: asset.mediaType == .image ? { editing = EditedPhoto(asset: asset) } : nil, shared: { sent = $0 })
+                ShareScreen(assets: [asset], edit: asset.mediaType == .image ? { editsNext = true } : nil, shared: { sent = $0 })
             }
         }
         .sheet(item: $linking, onDismiss: { sent = nil }) { PostScreen(photos: $0.photos, post: $0.post) }
