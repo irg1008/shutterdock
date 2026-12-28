@@ -2,6 +2,7 @@
 
 They reuse the strict fakes behind the laptop tests, with generated pictures as photos.
 Needs Pillow. Ports: X30 55740-55742, D5300 15740, 1 V3 15741, GX8 8054.
+Port 15742 is a D5300 that hangs up twice during downloads.
 """
 
 import io
@@ -194,6 +195,18 @@ class Nikon(test_d5300_test.FakeCamera):
         return result, data
 
 
+class FlakyNikon(Nikon):
+    large, drops = 0, 0
+
+    def look_up(self, code, params):
+        if code == 0x101B and params[2] > 100_000 and self.drops < 2:
+            self.large += 1
+            if self.large % 3 == 2:
+                self.drops += 1
+                raise ConnectionError
+        return super().look_up(code, params)
+
+
 class GX8(test_gx8_test.FakeCamera):
     # Oldest first. The last one has no JPEG, and the camera calls its RAW file .RAW.
     COUNT = 60
@@ -248,6 +261,7 @@ def main():
     X30()
     Nikon(15740, 776, D5300)
     Nikon(15741, 279, V3)
+    FlakyNikon(15742, 776, D5300)
     server = ThreadingHTTPServer(("127.0.0.1", 8054), GX8)
     server.commands, server.function = [], "remote"
     # Long enough for a screenshot of the app asking to accept on the camera.

@@ -40,6 +40,7 @@ struct AddScreen: View {
                         let works = offer.works(with: connection)
                         Text(works ? connection.rawValue : "\(connection.rawValue) soon")
                             .font(.caption.weight(.medium))
+                            .fixedSize()
                             .padding(.horizontal, 8)
                             .padding(.vertical, 3)
                             .foregroundStyle(works ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))

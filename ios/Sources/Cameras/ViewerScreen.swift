@@ -19,7 +19,7 @@ struct ViewerScreen: View {
     var body: some View {
         PagedPhotos(ids: shots.map(\.id), current: $current) { id in
             if let shot = shots.first(where: { $0.id == id }) {
-                ShotPage(model: model, shot: shot, isCurrent: id == current)
+                ShotPage(model: model, shot: shot, isCurrent: id == current) { showsInfo = true }
             }
         }
         .safeAreaInset(edge: .bottom) {
@@ -74,14 +74,16 @@ private struct ShotPage: View {
     let model: GalleryModel
     let shot: Shot
     let isCurrent: Bool
+    let showInfo: () -> Void
     @State private var preview: UIImage?
     @State private var isLoading = true
     @State private var playsWhenSaved = false
-    @State private var video: PHAsset?
-    @State private var isPlaying = false
+    @State private var playing: SavedVideo?
+
+    struct SavedVideo: Identifiable { let asset: PHAsset; var id: String { asset.localIdentifier } }
 
     var body: some View {
-        ZoomableImage(image: preview ?? model.cachedThumbnail(shot))
+        ZoomableImage(image: preview ?? model.cachedThumbnail(shot), swipedUp: showInfo)
             .accessibilityLabel(shot.name)
             .overlay { if isLoading { ProgressView().controlSize(.large).tint(.white).padding(16).glassEffect() } }
             .overlay {
@@ -98,9 +100,9 @@ private struct ShotPage: View {
                 guard !isBusy, playsWhenSaved else { return }
                 playsWhenSaved = false
                 // Someone who swiped on during the download doesn't want it to start.
-                if isCurrent, let saved = model.savedVideo(shot) { show(saved) }
+                if isCurrent, let saved = model.savedVideo(shot) { playing = SavedVideo(asset: saved) }
             }
-            .fullScreenCover(isPresented: $isPlaying) { if let video { PlayerScreen(asset: video) } }
+            .fullScreenCover(item: $playing) { PlayerScreen(asset: $0.asset) }
             .task {
                 preview = await model.preview(shot)
                 isLoading = false
@@ -110,44 +112,9 @@ private struct ShotPage: View {
     }
 
     private func play() {
-        if let saved = model.savedVideo(shot) { return show(saved) }
+        if let saved = model.savedVideo(shot) { return playing = SavedVideo(asset: saved) }
         playsWhenSaved = true
         model.download([shot], as: .jpeg)
-    }
-
-    private func show(_ saved: PHAsset) {
-        video = saved
-        isPlaying = true
-    }
-}
-
-/// Shutter speed, aperture, ISO and focal length, with the camera and lens below. A tap opens everything else.
-struct ExposureLine: View {
-    let details: ShotDetails
-    let open: () -> Void
-
-    var body: some View {
-        Button(action: open) { text }
-            .buttonStyle(.plain)
-            .accessibilityHint("Shows all details")
-    }
-
-    private var text: some View {
-        VStack(spacing: 2) {
-            if !details.summary.isEmpty {
-                Text(details.summary.joined(separator: "   ")).font(.subheadline.weight(.semibold)).monospacedDigit()
-            }
-            Text([details.camera, details.lens].compactMap(\.self).joined(separator: ", "))
-                .font(.caption)
-                .foregroundStyle(.secondary)
-        }
-        .lineLimit(1)
-        .minimumScaleFactor(0.7)
-        .padding(.horizontal, 20)
-        .padding(.vertical, 8)
-        .glassEffect(.regular, in: .capsule)
-        .padding(.horizontal)
-        .accessibilityElement(children: .combine)
     }
 }
 
@@ -180,15 +147,21 @@ func sizeText(_ width: Int, _ height: Int) -> String {
     return "\(width) × \(height), \(megapixels.formatted(.number.precision(.fractionLength(0...1)))) MP"
 }
 
-/// Pinch or double-tap to zoom, as in Photos.
+/// Pinch or double-tap to zoom, and swipe up for the details, as in Photos.
 struct ZoomableImage: UIViewRepresentable {
     let image: UIImage?
+    let swipedUp: () -> Void
 
     func makeUIView(context: Context) -> ZoomView { ZoomView() }
-    func updateUIView(_ view: ZoomView, context: Context) { view.show(image) }
+    func updateUIView(_ view: ZoomView, context: Context) {
+        view.show(image)
+        view.swipedUp = swipedUp
+    }
 
     final class ZoomView: UIScrollView, UIScrollViewDelegate {
+        var swipedUp: () -> Void = {}
         private let imageView = UIImageView()
+        private let together = Together()
 
         init() {
             super.init(frame: .zero)
@@ -202,6 +175,10 @@ struct ZoomableImage: UIViewRepresentable {
             let tap = UITapGestureRecognizer(target: self, action: #selector(doubleTap))
             tap.numberOfTapsRequired = 2
             addGestureRecognizer(tap)
+            let swipe = UISwipeGestureRecognizer(target: self, action: #selector(swipeUp))
+            swipe.direction = .up
+            swipe.delegate = together
+            addGestureRecognizer(swipe)
         }
 
         @available(*, unavailable) required init?(coder: NSCoder) { fatalError("Not used") }
@@ -221,11 +198,23 @@ struct ZoomableImage: UIViewRepresentable {
 
         func viewForZooming(in scrollView: UIScrollView) -> UIView? { imageView }
 
+        @objc private func swipeUp() {
+            // While zoomed in, this only moves the photo.
+            if zoomScale == 1 { swipedUp() }
+        }
+
         @objc private func doubleTap(_ tap: UITapGestureRecognizer) {
             if zoomScale > 1 { return setZoomScale(1, animated: true) }
             let point = tap.location(in: imageView)
             let size = CGSize(width: bounds.width / 3, height: bounds.height / 3)
             zoom(to: CGRect(x: point.x - size.width / 2, y: point.y - size.height / 2, width: size.width, height: size.height), animated: true)
         }
+    }
+
+    /// Lets a swipe up be seen while the scroll views look for their own drags.
+    private final class Together: NSObject, UIGestureRecognizerDelegate {
+        func gestureRecognizer(
+            _ gesture: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer
+        ) -> Bool { true }
     }
 }

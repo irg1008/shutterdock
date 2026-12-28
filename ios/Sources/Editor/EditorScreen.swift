@@ -13,7 +13,18 @@ struct EditorScreen: View {
     @State private var showsBefore = false
     @State private var asksDiscard = false
 
-    enum Tool: String, CaseIterable { case looks = "Looks", adjust = "Adjust", effects = "Effects", crop = "Crop" }
+    enum Tool: String, CaseIterable {
+        case looks = "Looks", adjust = "Adjust", effects = "Effects", crop = "Crop"
+
+        var symbol: String {
+            switch self {
+            case .looks: "camera.filters"
+            case .adjust: "dial.low"
+            case .effects: "sparkles"
+            case .crop: "crop.rotate"
+            }
+        }
+    }
 
     init(asset: PHAsset, looks: LookStore, log: EditLog, saved: @escaping () -> Void) {
         self.asset = asset
@@ -122,14 +133,42 @@ struct EditorScreen: View {
                 }
             }
             .frame(height: 142)
-            Picker("Tool", selection: $tool.animation(.snappy)) {
-                ForEach(Tool.allCases, id: \.self) { Text($0.rawValue) }
-            }
-            .pickerStyle(.segmented)
-            .padding(.horizontal)
+            ToolBar(tool: $tool)
         }
-        .padding(.vertical, 12)
+        .padding(.top, 12)
+        .padding(.bottom, 4)
         .disabled(model.phase != .ready)
+    }
+}
+
+/// The tools in a floating glass bar, as in Photos.
+private struct ToolBar: View {
+    @Binding var tool: EditorScreen.Tool
+    @Namespace private var selection
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(EditorScreen.Tool.allCases, id: \.self) { item in
+                let isOn = item == tool
+                Button { withAnimation(.snappy) { tool = item } } label: {
+                    VStack(spacing: 3) {
+                        Image(systemName: item.symbol).font(.system(size: 20, weight: .medium)).frame(height: 24)
+                        Text(item.rawValue).font(.caption2.weight(.semibold))
+                    }
+                    .foregroundStyle(isOn ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
+                    .frame(width: 74, height: 52)
+                    .background {
+                        if isOn { Capsule().fill(.fill.secondary).matchedGeometryEffect(id: "selection", in: selection) }
+                    }
+                    .contentShape(.capsule)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(item.rawValue)
+                .accessibilityAddTraits(isOn ? .isSelected : [])
+            }
+        }
+        .padding(4)
+        .glassEffect(.regular.interactive(), in: .capsule)
     }
 }
 
@@ -252,6 +291,8 @@ private struct LooksTool: View {
             .overlay { if isOn { RoundedRectangle(cornerRadius: 14).strokeBorder(.tint, lineWidth: 3) } }
             Text(name).font(.caption.weight(isOn ? .semibold : .regular)).lineLimit(1).frame(width: 68)
         }
+        // Without this, the hidden sides of a wide photo take taps meant for the next look.
+        .contentShape([.interaction, .accessibility], .rect)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(name == "Add" ? "Add a look" : name == "None" ? "No look" : "Look \(name)")
         .accessibilityAddTraits(isOn ? [.isButton, .isSelected] : .isButton)

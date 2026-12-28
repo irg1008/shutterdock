@@ -146,7 +146,10 @@ actor X30Camera: CameraSession {
     ) async throws -> DownloadedFile {
         guard case .handle(let handle) = file.location else { throw CameraError.refused("file") }
         return try await prepared(small: small, first: first) {
-            guard let info = try await describe(handle) else { throw CameraError.refused(file.name) }
+            // Numbers move when a photo is taken after the list was read.
+            guard let info = try await describe(handle), info.name == file.name else {
+                throw CameraError.refused(file.name)
+            }
             return try await fetchFile(file, size: info.size, to: folder, progress: progress) { offset, length in
                 try await request(PTP.getPartialObject, [handle, offset, length])
             }

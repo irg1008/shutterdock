@@ -29,7 +29,7 @@ struct ShutterDockApp: App {
     static func session(for brand: Brand) -> any CameraSession {
         #if DEBUG
         if let kind = ProcessInfo.processInfo.environment["SIMULATED_CAMERAS"] {
-            return brand.makeSession(.simulated(brand, isV3: kind == "v3"))
+            return brand.makeSession(.simulated(brand, isV3: kind == "v3", isFlaky: kind == "flaky"))
         }
         #endif
         return brand.makeSession()

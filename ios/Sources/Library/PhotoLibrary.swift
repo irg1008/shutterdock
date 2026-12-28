@@ -124,6 +124,18 @@ nonisolated enum PhotoLibrary {
         }
     }
 
+    /// iOS asks first, and keeps them in Recently Deleted for a while. Returns false when the answer was no.
+    static func deletePhotos(_ assets: [String]) async throws -> Bool {
+        do {
+            try await PHPhotoLibrary.shared().performChanges {
+                PHAssetChangeRequest.deleteAssets(PHAsset.fetchAssets(withLocalIdentifiers: assets, options: nil))
+            }
+            return true
+        } catch let error as PHPhotosError where error.code == .userCancelled {
+            return false
+        }
+    }
+
     static func rename(_ album: String, to title: String) async throws {
         try await PHPhotoLibrary.shared().performChanges {
             guard let collection = collection(album) else { return }

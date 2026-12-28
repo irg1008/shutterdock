@@ -340,10 +340,16 @@ private struct AlbumPhotos<Header: View>: View {
         HStack {
             Text("\(selection.count) selected").font(.headline)
             Spacer()
-            if !isDownloads {
-                Button("Remove") {
-                    act { [id = album.id] photos in try await PhotoLibrary.remove(photos, from: id) }
+            if isDownloads {
+                Button("Delete", systemImage: "trash", action: deleteSelected).labelStyle(.iconOnly).buttonStyle(.glass)
+            } else {
+                Menu("Remove or delete", systemImage: "trash") {
+                    Button("Remove from album", systemImage: "rectangle.stack.badge.minus") {
+                        act { [id = album.id] photos in try await PhotoLibrary.remove(photos, from: id) }
+                    }
+                    Button("Delete from iPhone", systemImage: "trash", role: .destructive, action: deleteSelected)
                 }
+                .labelStyle(.iconOnly)
                 .buttonStyle(.glass)
             }
             Button("Share", systemImage: "square.and.arrow.up") {
@@ -357,7 +363,7 @@ private struct AlbumPhotos<Header: View>: View {
                 }
                 if library.albums.isEmpty { Text("Create an album first") }
             } label: {
-                Label("Add to album", systemImage: "rectangle.stack.badge.plus").font(.headline)
+                Label("Add to album", systemImage: "rectangle.stack.badge.plus").labelStyle(.iconOnly)
             }
             .buttonStyle(.glassProminent)
         }
@@ -368,6 +374,19 @@ private struct AlbumPhotos<Header: View>: View {
         .glassEffect(.regular, in: .rect(cornerRadius: 30))
         .padding(.horizontal)
         .padding(.bottom, 4)
+    }
+
+    private func deleteSelected() {
+        let photos = Array(selection)
+        Task {
+            do {
+                guard try await PhotoLibrary.deletePhotos(photos) else { return }
+                isSelecting = false
+                selection = []
+            } catch {
+                library.problem = error.localizedDescription
+            }
+        }
     }
 
     private func act(_ work: @escaping @Sendable ([String]) async throws -> Void) {
@@ -414,6 +433,7 @@ private struct AssetViewer: View {
     @Environment(LookStore.self) private var looks
     @Environment(EditLog.self) private var edits
     @Environment(LibraryModel.self) private var library
+    @Environment(\.dismiss) private var dismiss
 
     private struct EditedPhoto: Identifiable { let asset: PHAsset; var id: String { asset.localIdentifier } }
 
@@ -426,23 +446,32 @@ private struct AssetViewer: View {
 
     var body: some View {
         PagedPhotos(ids: assets.map(\.localIdentifier), current: $current) { id in
-            if let asset = assets.first(where: { $0.localIdentifier == id }) { AssetPage(asset: asset) }
+            if let asset = assets.first(where: { $0.localIdentifier == id }) { AssetPage(asset: asset) { showsInfo = true } }
         }
-        .navigationTitle(asset?.creationDate?.formatted(.dateTime.day().month().hour().minute()) ?? "")
+        .navigationTitle(asset?.creationDate?.formatted(.dateTime.day().month()) ?? "")
+        .navigationSubtitle(asset?.creationDate?.formatted(.dateTime.hour().minute()) ?? "")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            Button("Share", systemImage: "square.and.arrow.up") { isSharing = true }
-            if let asset, asset.mediaType == .image {
-                Button("Edit", systemImage: "slider.horizontal.3") { editing = EditedPhoto(asset: asset) }
+            ToolbarItem(placement: .topBarTrailing) {
+                Button("Photo details", systemImage: "info.circle") { showsInfo = true }
             }
-            Button("Photo details", systemImage: "info.circle") { showsInfo = true }
+            ToolbarItem(placement: .bottomBar) {
+                Button("Share", systemImage: "square.and.arrow.up") { isSharing = true }
+            }
+            ToolbarSpacer(.flexible, placement: .bottomBar)
+            if let asset, asset.mediaType == .image {
+                ToolbarItem(placement: .bottomBar) {
+                    Button("Edit", systemImage: "slider.horizontal.3") { editing = EditedPhoto(asset: asset) }
+                }
+                ToolbarSpacer(.flexible, placement: .bottomBar)
+            }
+            ToolbarItem(placement: .bottomBar) {
+                Button("Delete", systemImage: "trash", action: delete)
+            }
         }
         .sheet(isPresented: $isSharing) { if let asset { ShareScreen(assets: [asset]) } }
         .fullScreenCover(item: $editing) { photo in EditorScreen(asset: photo.asset, looks: looks, log: edits) { library.reload() } }
         .toolbarVisibility(.hidden, for: .tabBar)
-        .safeAreaInset(edge: .bottom) {
-            if let details { ExposureLine(details: details) { showsInfo = true } }
-        }
         .sheet(isPresented: $showsInfo) {
             if let asset { DetailsSheet(file: rows(of: asset), details: details) }
         }
@@ -451,6 +480,22 @@ private struct AssetViewer: View {
             guard let current else { return }
             let found = await PhotoLibrary.details(of: current)
             if !Task.isCancelled { details = found }
+        }
+    }
+
+    private func delete() {
+        guard let index = assets.firstIndex(where: { $0.localIdentifier == current }) else { return }
+        let id = assets[index].localIdentifier
+        // The next photo takes its place, or the one before the last.
+        let next = assets.indices.contains(index + 1) ? index + 1 : index - 1
+        let follower = assets.indices.contains(next) ? assets[next].localIdentifier : nil
+        Task {
+            do {
+                guard try await PhotoLibrary.deletePhotos([id]) else { return }
+                if let follower { current = follower } else { dismiss() }
+            } catch {
+                library.problem = error.localizedDescription
+            }
         }
     }
 
@@ -472,11 +517,12 @@ private struct AssetViewer: View {
 private struct AssetPage: View {
     @Environment(LibraryModel.self) private var library
     let asset: PHAsset
+    let showInfo: () -> Void
     @State private var image: UIImage?
     @State private var isPlaying = false
 
     var body: some View {
-        ZoomableImage(image: image)
+        ZoomableImage(image: image, swipedUp: showInfo)
             .accessibilityLabel(asset.mediaType == .video ? "Video" : "Photo")
             .overlay {
                 if image == nil {

@@ -13,7 +13,7 @@ final class ScreensTest: XCTestCase {
     }
 
     override func tearDown() async throws {
-        if testRun?.hasSucceeded == false { shot("99-failed") }
+        if (testRun?.totalFailureCount ?? 0) > 0 { shot("99-failed") }
     }
 
     private func shot(_ name: String) {
@@ -27,10 +27,6 @@ final class ScreensTest: XCTestCase {
 
     private func photo(_ name: String) -> XCUIElement {
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
-    }
-
-    private func exposure(_ text: String) -> XCUIElement {
-        app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
     }
 
     private func allowPhotos() {
@@ -98,9 +94,8 @@ final class ScreensTest: XCTestCase {
         XCTAssert(app.staticTexts["Fujifilm X30"].waitForExistence(timeout: 20))
         shot("20-by-camera")
         photos.firstMatch.tap()
-        XCTAssert(exposure("Fujifilm X30").waitForExistence(timeout: 20))
-        // The line itself opens the details.
-        app.buttons.matching(NSPredicate(format: "label CONTAINS 'ISO'")).firstMatch.tap()
+        XCTAssert(app.buttons["Delete"].waitForExistence(timeout: 20))
+        app.scrollViews["Photo"].firstMatch.swipeUp()
         XCTAssert(app.staticTexts["Shutter speed"].waitForExistence(timeout: 10))
         shot("21-photo-details")
         app.swipeDown(velocity: .fast)
@@ -125,6 +120,19 @@ final class ScreensTest: XCTestCase {
         album.tap()
         XCTAssert(app.navigationBars["Mountains"].waitForExistence(timeout: 10))
         shot("09-album")
+
+        // iOS asks before anything is deleted, and the next photo takes its place.
+        photos.firstMatch.tap()
+        XCTAssert(app.buttons["Delete"].waitForExistence(timeout: 10))
+        app.buttons["Delete"].tap()
+        let sure = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Delete"]
+        XCTAssert(sure.waitForExistence(timeout: 30))
+        sure.tap()
+        XCTAssert(sure.waitForNonExistence(timeout: 30))
+        shot("47-after-deleting")
+        app.navigationBars.buttons.firstMatch.tap()
+        let one = expectation(for: NSPredicate(format: "count == 1"), evaluatedWith: photos)
+        wait(for: [one], timeout: 20)
     }
 
     func testVideo() {
@@ -234,6 +242,21 @@ final class ScreensTest: XCTestCase {
     }
 
     /// Two Nikons connect the same way, and the photos say which is which.
+    /// The camera hangs up twice, and every photo still arrives.
+    func testLostConnection() {
+        app.launchEnvironment["SIMULATED_CAMERAS"] = "flaky"
+        app.launch()
+        app.buttons["Connect to Nikon"].tap()
+        XCTAssert(app.buttons["Select"].waitForExistence(timeout: 30))
+        app.buttons["Select"].tap()
+        app.buttons["Select all"].firstMatch.tap()
+        app.buttons["Download"].tap()
+        allowPhotos()
+        let saved = app.staticTexts.matching(NSPredicate(format: "label MATCHES '7 (items|photos) saved'")).firstMatch
+        XCTAssert(saved.waitForExistence(timeout: 180))
+        shot("46-after-reconnecting")
+    }
+
     func testCamerasOfABrand() {
         for (kind, model, first) in [("1", "D5300", "DSC_0776"), ("v3", "1 V3", "DSC_0279")] {
             app.launchEnvironment["SIMULATED_CAMERAS"] = kind
@@ -309,7 +332,9 @@ final class ScreensTest: XCTestCase {
 
         app.buttons["Edit"].tap()
         XCTAssert(app.buttons["Look Mono"].waitForExistence(timeout: 40))
+        app.buttons["Look Golden"].swipeLeft()
         app.buttons["Look Mono"].tap()
+        XCTAssert(app.buttons["Look Mono"].isSelected)
         shot("36-looks")
         app.buttons["Adjust"].tap()
         app.sliders.firstMatch.adjust(toNormalizedSliderPosition: 0.7)

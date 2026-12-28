@@ -46,6 +46,7 @@ final class GalleryModel {
         var fraction: Double { total > 0 ? Double(done) / Double(total) : 0 }
         /// In bytes per second. Nil when the camera doesn't say how big the file is.
         var speed: Double?
+        var isReconnecting = false
     }
 
     /// What to get the first time, when nothing says which photos are new.
@@ -162,8 +163,10 @@ final class GalleryModel {
         }
     }
 
-    private func check(_ error: any Error) {
+    private func check(_ error: any Error, isFinal: Bool = false) {
         guard error as? CameraError == .connectionLost, phase == .ready else { return }
+        // A download connects again by itself.
+        guard isFinal || transfer == nil else { return }
         let old = session
         session = nil
         UIApplication.shared.isIdleTimerDisabled = false
@@ -181,8 +184,11 @@ final class GalleryModel {
     private func loadPage() async throws {
         if let pageTask { return try await pageTask.value }
         guard let session, !reachedEnd else { return }
+        let known = Set(shots.map(\.id))
         let task = Task {
-            let more = try await session.nextShots(30)
+            var more = try await session.nextShots(30)
+            // After connecting again, the camera starts from the newest photo.
+            while !more.isEmpty, more.allSatisfy({ known.contains($0.id) }) { more = try await session.nextShots(30) }
             if self.session === session { append(more) }
         }
         pageTask = task
@@ -399,15 +405,19 @@ final class GalleryModel {
         let background = BackgroundDownload.shared
         background.start("Photos from \(title)") { [weak self] in self?.cancelDownload() }
         defer { background.finish(isComplete: count == wanted.count) }
-        for (index, shot) in wanted.enumerated() {
-            if Task.isCancelled { break }
+        var index = 0
+        var lost = 0
+        while index < wanted.count, !Task.isCancelled {
+            let shot = wanted[index]
             transfer?.number = index + 1
             background.update(
                 done: transfer?.done ?? 0, total: transfer?.total ?? 0, text: "\(index + 1) of \(wanted.count)"
             )
             let later = brand.estimate(Array(sizes[(index + 1)...].joined())).bytes
+            let finished = transfer?.finished ?? 0
             do {
                 reduced = try await fetch(shot, sizes[index], later: later, session) || reduced
+                lost = 0
                 count += 1
                 if shot.video != nil { videos += 1 }
                 selection.remove(shot.id)
@@ -416,11 +426,20 @@ final class GalleryModel {
             } catch is CancellationError {
                 break
             } catch {
+                if error as? CameraError == .connectionLost, lost < 3 {
+                    lost += 1
+                    transfer?.finished = finished
+                    transfer?.current = 0
+                    // The same photo again, from its start.
+                    if await reconnect(session) { continue }
+                    if Task.isCancelled { break }
+                }
                 problem = error
-                check(error)
+                check(error, isFinal: true)
                 // Later photos can still work when only this one was refused.
                 if self.session == nil { break }
             }
+            index += 1
         }
         regroup()
         finish(saved: count, videos: videos, of: wanted.count, reduced: reduced, problem: problem)
@@ -447,6 +466,23 @@ final class GalleryModel {
             notice = Notice(text: result, isError: false)
         }
         if saved == count { isSelecting = false }
+    }
+
+    /// Wifi drops for a moment when someone walks past, or the camera moves away.
+    private func reconnect(_ session: any CameraSession) async -> Bool {
+        transfer?.isReconnecting = true
+        defer { transfer?.isReconnecting = false }
+        for _ in 0..<3 {
+            await session.disconnect()
+            do {
+                try await Task.sleep(for: .seconds(2))
+                try await session.connect { _ in }
+                return true
+            } catch {
+                if Task.isCancelled { return false }
+            }
+        }
+        return false
     }
 
     /// Download one photo and save it to Photos. Returns whether the camera sent a smaller copy.

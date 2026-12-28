@@ -374,8 +374,9 @@ struct DownloadBar: View {
         let size = Int64(estimate.bytes).formatted(.byteCount(style: .file))
         let time = Duration.seconds(max(1, estimate.seconds.rounded()))
             .formatted(.units(allowed: [.hours, .minutes, .seconds], width: .narrow, maximumUnitCount: 2))
-        let source = files.contains(where: \.isFromRAW) ? "From RAW, " : ""
-        return source + "\(exact ? "" : source.isEmpty ? "About " : "about ")\(size), \(time)"
+        // The time wouldn't fit after this.
+        if files.contains(where: \.isFromRAW) { return "From RAW, \(exact ? "" : "about ")\(size)" }
+        return "\(exact ? "" : "About ")\(size), \(time)"
     }
 
     private var formatMenu: some View {
@@ -460,14 +461,14 @@ struct DownloadBar: View {
         return HStack(spacing: 14) {
             VStack(alignment: .leading, spacing: 5) {
                 HStack {
-                    Text(transfer.count == 1 ? "Downloading" : "Downloading \(transfer.number) of \(transfer.count)")
+                    Text(transfer.isReconnecting ? "Reconnecting" : transfer.count == 1 ? "Downloading" : "Downloading \(transfer.number) of \(transfer.count)")
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(.primary)
                     Spacer()
                     if let speed = transfer.speed { Text("\(Int64(speed).formatted(.byteCount(style: .file)))/s") }
                 }
                 ProgressView(value: transfer.fraction)
-                Text("\(amounts[0]) of \(transfer.isExact ? "" : "about ")\(amounts[1])")
+                Text(transfer.total == 0 ? "Getting ready" : "\(amounts[0]) of \(transfer.isExact ? "" : "about ")\(amounts[1])")
             }
             .font(.footnote)
             .foregroundStyle(.secondary)
