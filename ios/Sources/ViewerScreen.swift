@@ -66,13 +66,13 @@ private struct ShotPage: View {
 
     var body: some View {
         ZoomableImage(image: preview ?? model.cachedThumbnail(shot))
+            .accessibilityLabel(shot.name)
             .overlay { if isLoading { ProgressView().controlSize(.large).tint(.white).padding(16).glassEffect() } }
             .overlay {
                 if shot.video != nil, !isLoading {
                     Label("Download to play", systemImage: "play.fill").font(.headline).padding(16).glassEffect()
                 }
             }
-            .accessibilityLabel(shot.name)
             .task {
                 preview = await model.preview(shot)
                 isLoading = false

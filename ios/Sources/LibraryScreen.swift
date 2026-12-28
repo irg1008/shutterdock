@@ -415,6 +415,7 @@ private struct AssetPage: View {
 
     var body: some View {
         ZoomableImage(image: image)
+            .accessibilityLabel(asset.mediaType == .video ? "Video" : "Photo")
             .overlay {
                 if image == nil {
                     ProgressView()
@@ -428,7 +429,6 @@ private struct AssetPage: View {
                 }
             }
             .fullScreenCover(isPresented: $isPlaying) { PlayerScreen(asset: asset) }
-            .accessibilityLabel(asset.mediaType == .video ? "Video" : "Photo")
             .task {
                 for await next in PhotoLibrary.images(for: asset, size: CGSize(width: 3000, height: 3000), fill: false) {
                     image = next
