@@ -28,8 +28,8 @@ DEVICE_NAME = "CameraWifiTest"
 CLIENTS = ("LumixLink4.0", "LumixLink2.0")
 CONNECT_WAIT = 30
 ACCESS_WAIT = 60
-# Web, Lumix browse/download, UPnP and PTP/IP ports, to see what a refusing camera does offer.
-CLUE_PORTS = (80, 443, 8080, 15740, 49152, 50001, 60606)
+# Web, Lumix browse/download, UPnP, PTP/IP and Fujifilm ports, to see what a refusing camera does offer.
+CLUE_PORTS = (80, 443, 8080, 15740, 49152, 50001, 55740, 60606)
 # The GX8 returns at most 50 items per request, however many are asked for.
 RECENT_ITEMS = 50
 
@@ -216,7 +216,10 @@ def browse(report, host, client, object_id, start, count, save_as):
 
 def file_kind(url, protocol):
     name = urllib.parse.urlsplit(url).path.rsplit("/", 1)[-1].upper()
-    if name.endswith((".RW2", ".RAW")) or re.search(r"CAM_RAW(;|$)", protocol):
+    # The GX8 lists photos shot without a JPEG as .RAW instead of .RW2.
+    if name.endswith(".RAW"):
+        return "RAW-only"
+    if name.endswith(".RW2") or re.search(r"CAM_RAW(;|$)", protocol):
         return "RAW"
     if name.startswith("DT") or "JPEG_TN" in protocol:
         return "thumbnail"
@@ -260,7 +263,7 @@ def list_files(report, host, client):
 
 def looks_right(kind, head):
     # RW2 files start with "IIU\0", a Panasonic variant of the TIFF header.
-    return head.startswith(b"IIU\x00" if kind == "RAW" else b"\xff\xd8\xff")
+    return head.startswith(b"IIU\x00" if kind.startswith("RAW") else b"\xff\xd8\xff")
 
 
 def download(report, host, kind, url):
@@ -296,6 +299,19 @@ def download(report, host, kind, url):
     return True
 
 
+def check_date(report, url):
+    """Ask for a file's details only; a GX80 is said to include the photo's date there."""
+    request = urllib.request.Request(url, method="HEAD")
+    try:
+        with opener.open(request, timeout=15) as response:
+            headers = response.headers
+    except OSError as error:
+        report.say(f"  Date: the camera refused to give file details ({error})")
+        return
+    report.log(f"  HEAD {url}\n{headers}")
+    report.say(f"  Date: {headers.get('X-REC_DATE_TIME') or 'not in the file details'}")
+
+
 def raw_guess(files):
     """Guess the RAW address of the newest JPEG, for cameras that serve RAW but don't list it."""
     for kind, url in files:
@@ -325,13 +341,15 @@ def run(report, host):
 
         report.say("3. Downloading one of each")
         results = {}
-        for kind in ("thumbnail", "preview", "JPEG", "RAW"):
+        for kind in ("thumbnail", "preview", "JPEG", "RAW", "RAW-only"):
             url = next((url for found, url in files if found == kind), None)
             if url is None and kind == "RAW" and (url := raw_guess(files)):
                 report.say("  RAW: not listed, trying a likely address")
             if url is None:
                 report.say(f"  {kind}: not offered by the camera")
             results[kind] = url is not None and download(report, host, kind, url)
+            if results[kind] and kind in ("JPEG", "RAW-only"):
+                check_date(report, url)
     finally:
         try:
             command(report, host, mode="camcmd", value="recmode")
@@ -345,9 +363,9 @@ def run(report, host):
     return results["JPEG"]
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--host", default=CAMERA_HOST, help="camera address (default: %(default)s)")
+def main(run, default_host, description):
+    parser = argparse.ArgumentParser(description=description.splitlines()[0])
+    parser.add_argument("--host", default=default_host, help="camera address (default: %(default)s)")
     host = parser.parse_args().host
     stamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
     report = Report(Path(__file__).resolve().parent / "results" / stamp)
@@ -365,4 +383,4 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(run, CAMERA_HOST, __doc__))

@@ -1,18 +1,77 @@
 # Camera wifi
 
-Getting photos off a Nikon D5300, a Fujifilm X30 and a Panasonic GX8 over wifi. The goal is an iPhone app; this first step only tests the GX8 from a laptop.
+One place to get photos off a camera over wifi, then organize and edit them.
+
+## Goal
+
+The final goal is a universal photo app: retrieve photos from any camera, sort them into albums, edit them, and keep several versions of the same photo, all in one place. It is for people who take a lot of photos and don't want them spread over a different app for each camera.
+
+It will start as an app installed outside the stores, and later become an official App Store and Google Play app.
+
+For now the scope is three cameras: Panasonic GX8, Fujifilm X30 and Nikon D5300. This first step tests each one from a laptop, before any app work. All three work from the laptop, so the app is next.
 
 ## GX8 test
 
 1. Take one photo with the quality set to RAW + JPEG.
 2. On the GX8, start a new wifi connection for Remote Shooting & View.
 3. Turn off any VPN on the laptop and join the camera's wifi. Windows will say there is no internet; stay connected.
-4. Run `python gx8_test.py` from this folder. If the camera asks to allow the connection, accept.
+4. Run `uv run gx8_test.py` (or `python gx8_test.py`) from this folder. If the camera asks to allow the connection, accept.
 5. Go back to the normal wifi. The report and downloaded photos are in `results/`.
 
 The script only reads from the card. `results/` holds real photos, so Git ignores it.
 
-Check the script against a simulated camera with `python -m unittest`.
+To finish the open GX8 checks, take a RAW + JPEG photo and then a RAW-only photo before running it. It downloads both kinds of RAW and tries to read the photo dates.
+
+## X30 test
+
+**About iPhones.** Fujifilm says the X30 is one of the cameras that can freeze when its app connects from newer phones (iPhone 15 Pro and 16 are on its list), and that it [won't release a fix](https://www.fujifilm-x.com/en-us/news/countermeasure-for-fujifilm-camera-remote-connection-failure/). It doesn't say whether joining the wifi is enough to cause it. The owner's iPhone joined without trouble. If a camera freezes, take the battery out.
+
+On the laptop:
+
+1. Take one photo with the quality set to RAW + JPEG.
+2. On the X30, turn off RESIZE IMAGE FOR SMARTPHONE in the wireless settings, or photos arrive reduced to 3 MP.
+3. Start WIRELESS COMMUNICATION on the X30.
+4. Turn off any VPN on the laptop and join the camera's wifi.
+5. Run `uv run x30_test.py` (or `python x30_test.py`) from this folder. If the camera asks to allow the connection, press OK.
+6. Go back to the normal wifi. The report and photos are in `results/`.
+
+The protocol comes from [libfuji](https://github.com/petabyt/libfuji) and [fujikit's notes](https://github.com/maam00/fujikit/blob/main/docs/FUJIFILM-PROTOCOL.md). The camera speaks PTP over TCP port 55740 at 192.168.0.1.
+
+### What the X30 does (tested 2026-12-28)
+
+- It keeps working when an iPhone joins its wifi, despite Fujifilm's warning.
+- It answers "busy" (`0x2019`) at first, then accepts the connection.
+- It reports state 6 (remote control available), version `0x20002`, and the number of photos.
+- It ignores a request that arrives in the same packet as its data. Send them as two packets, with `TCP_NODELAY` on.
+- Photos are numbered from 1, **newest first**. Each one's description has its name, date and dimensions, so dates need no extra download. The size is a 100 KB placeholder until property `0xD227` is set to 1.
+- Only JPEGs were listed in the 30 photos checked. No RAW was offered.
+- Thumbnails are 320x240, about 22 KB.
+- Speed in one run: 1.9 MB/s for a 5.8 MB full-size JPEG (3.1 s), downloaded in 1 MiB pieces.
+
+## D5300 test
+
+1. Charge the battery and take one photo with the quality set to NEF (RAW) + JPEG.
+2. On the D5300, open the setup menu and enable the wifi connection. Keep phones off its wifi.
+3. Turn off any VPN on the laptop and join the camera's wifi.
+4. Run `uv run d5300_test.py` (or `python d5300_test.py`) from this folder.
+5. Go back to the normal wifi. The report and photos are in `results/`.
+
+The camera speaks standard PTP/IP on port 15740 at 192.168.1.1. The starting point was a D5300 report in [ptpip-d5300](https://github.com/DethCount/ptpip-d5300). The quirks of Nikon wifi come from [airnef](https://github.com/horshack-dpreview/airnef), which is GPL: its documentation was used, not its code.
+
+### What the D5300 does (tested 2026-12-28)
+
+- It sends full-size JPEGs and RAW (NEF) files, although Nikon's own app is documented as JPEG only.
+- Speed in one run: 1.9 MB/s for a 10.6 MB JPEG (5.6 s), 2.0 MB/s for a 23.9 MB RAW (12 s), downloaded in 1 MiB pieces.
+- The list is one flat array of numbers (handles), folders included, oldest first. Each item's description has its name, date, real size and dimensions.
+- A RAW + JPEG pair has the same handle except for one bit: `0x091a0308` is the NEF and `0x291a0308` the JPEG. Seen on one pair.
+- The low 14 bits of a handle are the file number, which starts again in each folder, so sort by date and not by number.
+- Thumbnails are 160x120 (about 9 KB). Larger previews are 640x424 (about 156 KB), with Nikon's request `0x90C4`.
+- It introduces itself with its wifi module's name, not "D5300".
+- If nothing answers, check the report's `laptop address`: it should start with 192.168.1. The first run failed because the laptop was still on another network.
+
+## Automated tests
+
+`python -m unittest` checks the scripts against simulated cameras. That catches mistakes in the scripts, not differences in the real cameras.
 
 ## What the GX8 does (tested 2026-12-28)
 

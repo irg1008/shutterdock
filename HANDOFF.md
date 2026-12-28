@@ -1,18 +1,18 @@
 # Handoff
 
-Written 2026-12-28, for a Claude session continuing on another computer. Read [README.md](README.md) too: it has how to run the GX8 test and everything learned about the camera's protocol.
+Written 2026-12-28, for a Claude session continuing on another computer. Read [README.md](README.md) too: it has the long-term goal, how to run the camera tests, and everything learned about the camera's protocol.
 
 ## Goal
 
 One personal iPhone app to browse and download photos over wifi from three cameras: Panasonic GX8, Nikon D5300 and Fujifilm X30. Their official apps are a pain, and carrying an SD card reader is what the owner wants to avoid.
 
-The app should offer JPEG, RAW or both, showing only what each photo has. A simple Lightroom alternative is a "maybe later" idea, not part of this work.
+The app should offer JPEG, RAW or both, showing only what each photo has. The final goal is bigger: one app for photos from any camera, with albums, edits and versions of the same photo, first outside the stores and later on the App Store and Google Play. That is the future. The work now is only these three cameras.
 
 ## Decisions
 
 - Personal use only, and no paid Apple developer account. That means a free Apple ID, with the app expiring every 7 days.
 - The owner joins the camera's wifi by hand in iPhone Settings, since a free account most likely can't do it from the app.
-- Order: GX8, then D5300, then X30. Each camera gets a laptop test before any app work.
+- The X30 is the camera the owner uses most, so it now goes ahead of the D5300. Each camera gets a laptop test before any app work.
 - The owner has the latest iOS. The exact version and iPhone model are not known yet.
 - The plan was to build on GitHub's Mac machines because the first computer runs Windows.
 
@@ -21,13 +21,17 @@ The living checklist is a Claude Doc: https://claude.ai/artifact/2FK2GXGEqqzsEDk
 ## Where it stands
 
 - **GX8 laptop test: works on the real camera.** It listed the card and downloaded a complete full-size JPEG and RAW.
-- **D5300 and X30: nothing tested.** From general knowledge, not checked: the D5300 speaks PTP/IP, and the X30 speaks Fuji's own variant and probably sends JPEG only.
+- **X30 laptop test: works on the real camera.** It listed photos with dates, newest first, and downloaded a thumbnail and a complete full-size JPEG. It offered no RAW, so plan for JPEG only on this camera unless a photo known to be RAW + JPEG shows otherwise.
+- **X30 with the iPhone: joining the wifi works.** Fujifilm says the X30 can freeze when its app connects from newer iPhones, but the owner's iPhone joined and the camera kept working.
+- **D5300 laptop test: works on the real camera.** It listed the card with dates and downloaded a thumbnail, a preview, and a complete full-size JPEG and RAW.
 - **iPhone app: not started.**
 - **Git:** `main` is pushed to https://github.com/irg1008/wifi-cam, which is public by the owner's choice.
 
 Still open on the GX8:
 
-- Download a photo shot as RAW only. The camera lists those as `DO*.RAW` instead of `DO*.RW2`, and most of the photos seen on the card are like that. The current script downloads the newest RAW, so take a RAW-only photo last before running it.
+The script now covers both of these, but has not run on the camera since:
+
+- Download a photo shot as RAW only. The camera lists those as `DO*.RAW` instead of `DO*.RW2`, and most of the photos seen on the card are like that. Take a RAW + JPEG photo and then a RAW-only one before running it.
 - Find photo dates. The list has none. A GX80 write-up says a HEAD request on the file returns an `X-REC_DATE_TIME` header; not tried on the GX8.
 
 ## Installing on the iPhone
@@ -38,10 +42,7 @@ The fallback is iloader, a PC tool that installs an IPA over a cable, repeated e
 
 ## Next step
 
-Build an empty test app and get it onto the iPhone, before writing any camera code. The owner has been asked about this but has not said yes yet. To settle first:
-
-1. **What does the new computer run?** On a Mac, Xcode can build and install the app directly with a free Apple ID, so GitHub builds, iloader and SideStore may all be unnecessary. The 7-day limit still applies.
-2. **If it isn't a Mac:** build with GitHub Actions. The repository is public, so the Mac builds are free.
+The three camera tests are done, and the GX8's two open checks can wait. Build an empty test app and get it onto the iPhone, before writing any camera code. The owner is willing to go on with it. The second computer also runs Windows, so GitHub Actions is the way to build: the repository is public, so the Mac builds are free.
 
 Two alternatives were suggested, and the owner has not reported trying either:
 
