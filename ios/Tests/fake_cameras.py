@@ -19,7 +19,7 @@ from xml.sax.saxutils import escape
 from PIL import Image, ImageDraw, ImageFilter
 from PIL.TiffImagePlugin import IFDRational
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "laptop"))
 import test_d5300_test  # noqa: E402
 import test_gx8_test  # noqa: E402
 import test_x30_test  # noqa: E402

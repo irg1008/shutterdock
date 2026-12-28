@@ -57,7 +57,7 @@ Try ShutterDock with the real cameras, the X30 first, and fix what differs from 
 
 The editor and photo versions are phase 2, and the owner wants to check phase 1 first. Sharing to Instagram, TikTok and others was suggested for later. So was a "Your cameras" list with a plus button to add more cameras, grouped by protocol, with pictures of each camera that we are allowed to use. The owner wants a brainstorm about the app once the current work is done.
 
-Once the app is finished, and not before, tidy the project structure. For example, the Python tests may belong somewhere else.
+The project folders were tidied on 2026-12-28 at the owner's request: the Python scripts and their tests are in `laptop/`, and `ios/Sources` is split by screen.
 
 Two alternatives were suggested, and the owner has not reported trying either:
 

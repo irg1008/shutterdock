@@ -15,7 +15,7 @@ For now the scope is three cameras: Panasonic GX8, Fujifilm X30 and Nikon D5300.
 1. Take one photo with the quality set to RAW + JPEG.
 2. On the GX8, start a new wifi connection for Remote Shooting & View.
 3. Turn off any VPN on the laptop and join the camera's wifi. Windows will say there is no internet; stay connected.
-4. Run `uv run gx8_test.py` (or `python gx8_test.py`) from this folder. If the camera asks to allow the connection, accept.
+4. Run `uv run laptop/gx8_test.py` (or `python laptop/gx8_test.py`) from this folder. If the camera asks to allow the connection, accept.
 5. Go back to the normal wifi. The report and downloaded photos are in `results/`.
 
 The script only reads from the card. `results/` holds real photos, so Git ignores it.
@@ -32,7 +32,7 @@ On the laptop:
 2. On the X30, turn off RESIZE IMAGE FOR SMARTPHONE in the wireless settings, or photos arrive reduced to 3 MP.
 3. Start WIRELESS COMMUNICATION on the X30.
 4. Turn off any VPN on the laptop and join the camera's wifi.
-5. Run `uv run x30_test.py` (or `python x30_test.py`) from this folder. If the camera asks to allow the connection, press OK.
+5. Run `uv run laptop/x30_test.py` (or `python laptop/x30_test.py`) from this folder. If the camera asks to allow the connection, press OK.
 6. Go back to the normal wifi. The report and photos are in `results/`.
 
 The protocol comes from [libfuji](https://github.com/petabyt/libfuji) and [fujikit's notes](https://github.com/maam00/fujikit/blob/main/docs/FUJIFILM-PROTOCOL.md). The camera speaks PTP over TCP port 55740 at 192.168.0.1.
@@ -53,7 +53,7 @@ The protocol comes from [libfuji](https://github.com/petabyt/libfuji) and [fujik
 1. Charge the battery and take one photo with the quality set to NEF (RAW) + JPEG.
 2. On the D5300, open the setup menu and enable the wifi connection. Keep phones off its wifi.
 3. Turn off any VPN on the laptop and join the camera's wifi.
-4. Run `uv run d5300_test.py` (or `python d5300_test.py`) from this folder.
+4. Run `uv run laptop/d5300_test.py` (or `python laptop/d5300_test.py`) from this folder.
 5. Go back to the normal wifi. The report and photos are in `results/`.
 
 The camera speaks standard PTP/IP on port 15740 at 192.168.1.1. The starting point was a D5300 report in [ptpip-d5300](https://github.com/DethCount/ptpip-d5300). The quirks of Nikon wifi come from [airnef](https://github.com/horshack-dpreview/airnef), which is GPL: its documentation was used, not its code.
@@ -75,12 +75,13 @@ ShutterDock, in `ios/`, connects to a camera, shows its photos newest first, and
 
 Downloads go to Apple Photos, into a folder named ShutterDock with one album for all downloads and the albums made in the app. They stay there if the app expires or is deleted. The app only reads from the camera.
 
-- `ios/CameraKit` talks to the cameras. `ios/Sources` holds the screens.
+- `ios/CameraKit` talks to the cameras.
+- `ios/Sources` holds the screens, in three folders: `App`, `Cameras` (connecting, browsing and downloading) and `Library`.
 - `ios/Tests/fake_cameras.py` simulates all three cameras, with generated pictures. GitHub runs the camera tests and a walk through every screen against it, and keeps the screenshots as artifacts.
 - `design/` makes the three app icons in Blender. The app lets you pick one.
 - The bundle identifier still says `wificam`. Don't change it, or iOS will treat the update as a different app.
 
-GitHub builds it on a Mac whenever `ios/` changes on any pushed branch. To install it from Windows:
+GitHub builds it on a Mac whenever `ios/` or `laptop/` changes on any pushed branch. To install it from Windows:
 
 1. Open the latest "iPhone app" run in the repository's Actions tab and download the `ShutterDock` artifact. Unzip it to get `ShutterDock.ipa`.
 2. Install [iTunes](https://apple.co/ms) and [iloader](https://github.com/nab138/iloader/releases).
@@ -91,7 +92,7 @@ The app stops opening after 7 days; install it again the same way.
 
 ## Automated tests
 
-`python -m unittest` checks the scripts against simulated cameras. That catches mistakes in the scripts, not differences in the real cameras.
+`laptop/` holds the camera scripts and their tests. `python -m unittest discover laptop` checks the scripts against simulated cameras, which the iPhone app's tests use too. That catches mistakes in the scripts, not differences in the real cameras.
 
 ## What the GX8 does (tested 2026-12-28)
 

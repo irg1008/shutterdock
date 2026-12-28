@@ -2,7 +2,7 @@ name: iPhone app
 
 on:
   push:
-    paths: ["ios/**", "test_*.py", ".github/workflows/ios.yml"]
+    paths: ["ios/**", "laptop/**", ".github/workflows/ios.yml"]
   workflow_dispatch:
 
 permissions:

@@ -368,7 +368,7 @@ def main(run, default_host, description):
     parser.add_argument("--host", default=default_host, help="camera address (default: %(default)s)")
     host = parser.parse_args().host
     stamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
-    report = Report(Path(__file__).resolve().parent / "results" / stamp)
+    report = Report(Path(__file__).resolve().parents[1] / "results" / stamp)
     try:
         worked = run(report, host)
     except TestFailed as error:
