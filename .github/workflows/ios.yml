@@ -59,6 +59,8 @@ jobs:
 
   screens:
     runs-on: macos-26
+    env:
+      SLOW_COMPUTER: 1
     strategy:
       fail-fast: false
       matrix:

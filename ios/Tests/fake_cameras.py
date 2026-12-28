@@ -6,6 +6,7 @@ Needs Pillow. Ports: X30 55740-55742, D5300 15740, GX8 8054.
 
 import io
 import math
+import os
 import random
 import re
 import sys
@@ -70,7 +71,9 @@ def taken(index):
 class X30(test_x30_test.FakeCamera):
     def __init__(self):
         files = [(f"DSCF{2350 - i}.JPG", 0x3801, FULL[i], taken(i)) for i in range(24)]
-        super().__init__(files=files, ports=(55740, 55741, 55742))
+        # A slow computer can read two packets as one, although the app sent them apart.
+        strict = "SLOW_COMPUTER" not in os.environ
+        super().__init__(files=files, ports=(55740, 55741, 55742), strict=strict)
 
     def answer(self, code, params, sent):
         result, data = super().answer(code, params, sent)

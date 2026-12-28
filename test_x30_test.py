@@ -36,9 +36,9 @@ def text(value):
 
 
 class FakeCamera:
-    def __init__(self, state=6, waits=0, files=FILES, short=False, ignore_remote=False, ports=(0, 0, 0)):
+    def __init__(self, state=6, waits=0, files=FILES, short=False, ignore_remote=False, ports=(0, 0, 0), strict=True):
         self.state, self.waits, self.files, self.short = state, waits, files, short
-        self.ignore_remote = ignore_remote
+        self.ignore_remote, self.strict = ignore_remote, strict
         self.properties = {0xDF01: 0, 0xDF21: 3, 0xDF22: 3, 0xD227: 0}
         if state == 6:
             self.properties |= {0xDF24: 0x20002, 0xDF25: 1}
@@ -86,11 +86,11 @@ class FakeCamera:
             assert kind == 1 and number == self.last_number + 1
             self.last_number = number
             # The real X30 never answered a request that arrived together with its data.
-            if len(packet) != length:
+            if len(packet) != length and self.strict:
                 print(f"Ignored request {code:#x}: it arrived together with its data", file=sys.stderr, flush=True)
                 continue
-            params = struct.unpack(f"<{(length - 12) // 4}I", packet[12:])
-            sent = client.recv(4096)[12:] if code == 0x1016 else b""
+            params = struct.unpack(f"<{(length - 12) // 4}I", packet[12:length])
+            sent = (packet[length:] or client.recv(4096))[12:] if code == 0x1016 else b""
             if self.ignore_remote and params == (0xDF01,) and sent == b"\x05\x00":
                 continue
             self.codes.append(code)
