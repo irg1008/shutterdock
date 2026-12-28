@@ -18,6 +18,7 @@ public enum CameraID: String, CaseIterable, Codable, Identifiable, Sendable {
     /// Used when the camera doesn't say how big a file is. Measured on the real cameras.
     func typicalSize(_ kind: CameraFile.Kind) -> Int {
         switch (self, kind) {
+        case (_, .video): 100_000_000
         case (.x30, _): 5_800_000
         case (.gx8, .jpeg): 6_400_000
         case (.d5300, .jpeg): 10_600_000
@@ -28,7 +29,7 @@ public enum CameraID: String, CaseIterable, Codable, Identifiable, Sendable {
     /// Bytes per second, measured on the real cameras.
     func typicalSpeed(_ kind: CameraFile.Kind) -> Double {
         switch (self, kind) {
-        case (.gx8, .jpeg): 1_200_000
+        case (.gx8, .jpeg), (.gx8, .video): 1_200_000
         case (.gx8, .raw): 600_000
         default: 1_900_000
         }
@@ -95,7 +96,7 @@ public struct Endpoint: Sendable {
 }
 
 public struct CameraFile: Hashable, Sendable {
-    public enum Kind: Hashable, Sendable { case jpeg, raw }
+    public enum Kind: Hashable, Sendable { case jpeg, raw, video }
     enum Location: Hashable, Sendable {
         case handle(UInt32)
         case url(URL)
@@ -108,7 +109,7 @@ public struct CameraFile: Hashable, Sendable {
     let location: Location
 }
 
-/// One press of the shutter: a JPEG, a RAW, or both.
+/// One press of the shutter: a JPEG, a RAW, or both. Or one video.
 public struct Shot: Identifiable, Hashable, Sendable {
     public let id: String
     public let name: String
@@ -117,14 +118,17 @@ public struct Shot: Identifiable, Hashable, Sendable {
     public let height: Int?
     public internal(set) var jpeg: CameraFile?
     public internal(set) var raw: CameraFile?
-    let thumbnail: CameraFile.Location
+    public internal(set) var video: CameraFile?
+    /// Nil when the camera has no small picture of it.
+    let thumbnail: CameraFile.Location?
     let preview: CameraFile.Location?
     /// How the camera was held, as in EXIF. Thumbnails don't say it themselves.
     var orientation = 1
 
     /// The files to download, or the only one there is when the preferred kind is missing.
     public func files(for format: DownloadFormat) -> [CameraFile] {
-        switch format {
+        if let video { return [video] }
+        return switch format {
         case .jpeg: [jpeg ?? raw].compactMap(\.self)
         case .raw: [raw ?? jpeg].compactMap(\.self)
         case .both: [jpeg, raw].compactMap(\.self)
@@ -167,6 +171,7 @@ public enum CameraError: LocalizedError, Equatable {
     case connectionLost
     case refused(String)
     case incomplete(String)
+    case tooLarge(String)
 
     public var errorDescription: String? {
         switch self {
@@ -178,6 +183,7 @@ public enum CameraError: LocalizedError, Equatable {
         case .connectionLost: "The connection to the camera was lost."
         case .refused(let detail): "The camera refused a request (\(detail))."
         case .incomplete(let name): "\(name) didn't arrive complete."
+        case .tooLarge(let name): "\(name) is over 4 GB, too large for this camera to send over wifi."
         }
     }
 }

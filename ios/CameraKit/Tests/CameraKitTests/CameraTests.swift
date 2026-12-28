@@ -36,7 +36,8 @@ struct CameraTests {
             let shots = try await allShots(camera)
             #expect(shots.count == 24)
             #expect(shots.first?.name == "DSCF2350")
-            #expect(shots.allSatisfy { $0.jpeg != nil && $0.raw == nil && $0.jpeg?.size == nil })
+            #expect(shots.count { $0.jpeg != nil } == 23)
+            #expect(shots.allSatisfy { $0.raw == nil && $0.files(for: .jpeg).first?.size == nil })
             let dates = shots.compactMap(\.date)
             #expect(dates.count == 24 && dates == dates.sorted(by: >))
             #expect(try await camera.thumbnail(of: shots[0]).isJPEG)
@@ -71,12 +72,30 @@ struct CameraTests {
         }
     }
 
+    @Test(arguments: CameraID.allCases) func videosAreListedAndDownloaded(_ id: CameraID) async throws {
+        try await withCamera(id) { camera in
+            let videos = try await allShots(camera).filter { $0.video != nil }
+            #expect(videos.count == 1)
+            let video = try #require(videos.first)
+            #expect(video.jpeg == nil && video.raw == nil)
+            #expect(try await camera.thumbnail(of: video).isJPEG)
+            #expect(try await camera.preview(of: video).isJPEG)
+            // The chosen photo format doesn't matter for a video.
+            let files = video.files(for: .raw)
+            #expect(files.count == 1 && files.first?.kind == .video)
+            let result = try await camera.download(try #require(files.first), to: try folder()) { _ in }
+            let data = try Data(contentsOf: result.url)
+            #expect(data.isVideo && data.count > 1_500_000 && !result.isReduced)
+            #expect(id == .x30 || files.first?.size == data.count)
+        }
+    }
+
     @Test func d5300PairsRawWithJPEG() async throws {
         try await withCamera(.d5300) { camera in
             let shots = try await allShots(camera)
             #expect(shots.count == 24)
             #expect(shots.first?.name == "DSC_0776")
-            #expect(shots.filter { $0.jpeg != nil && $0.raw != nil }.count == 16)
+            #expect(shots.filter { $0.jpeg != nil && $0.raw != nil }.count == 15)
             #expect(shots.filter { $0.jpeg == nil && $0.raw != nil }.count == 8)
             #expect(try await camera.preview(of: shots[2]).isJPEG)
 
@@ -170,6 +189,14 @@ struct CameraTests {
         #expect(CameraID.d5300.estimate([known]).bytes == 1_900_000)
         #expect(CameraID.d5300.estimate([known]).seconds == 1)
         #expect(CameraID.x30.estimate([unknown]).bytes == 5_800_000)
+    }
+
+    @Test func videosOver4GBAreRefusedBeforeDownloading() async throws {
+        let file = CameraFile(kind: .video, name: "A.MOV", size: nil, location: .handle(1))
+        let folder = try folder()
+        await #expect(throws: CameraError.tooLarge("A.MOV")) {
+            _ = try await fetchFile(file, size: Int(UInt32.max), to: folder, progress: { _ in }) { _, _ in Data() }
+        }
     }
 
     @Test func namesFromTheCameraCannotLeaveTheFolder() {

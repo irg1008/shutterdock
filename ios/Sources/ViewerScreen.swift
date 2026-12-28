@@ -64,6 +64,11 @@ private struct ShotPage: View {
     var body: some View {
         ZoomableImage(image: preview ?? model.cachedThumbnail(shot))
             .overlay { if isLoading { ProgressView().controlSize(.large).tint(.white).padding(16).glassEffect() } }
+            .overlay {
+                if shot.video != nil, !isLoading {
+                    Label("Download to play", systemImage: "play.fill").font(.headline).padding(16).glassEffect()
+                }
+            }
             .accessibilityLabel(shot.name)
             .task {
                 preview = await model.preview(shot)
@@ -88,7 +93,7 @@ private struct ShotInfo: View {
                 }
                 ForEach(shot.files(for: .both), id: \.self) { file in
                     LabeledContent(
-                        file.kind == .raw ? "RAW" : "JPEG",
+                        file.kind.title,
                         value: file.size.map { Int64($0).formatted(.byteCount(style: .file)) } ?? "Available"
                     )
                 }

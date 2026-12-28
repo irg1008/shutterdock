@@ -45,6 +45,7 @@ struct ObjectInfo: Sendable {
         let parts = name.uppercased().split(separator: ".")
         guard parts.count > 1, let suffix = parts.last else { return format == 0x3801 ? .jpeg : nil }
         if CameraFile.rawExtensions.contains(String(suffix)) { return .raw }
+        if CameraFile.videoExtensions.contains(String(suffix)) { return .video }
         return suffix == "JPG" || suffix == "JPEG" ? .jpeg : nil
     }
 
@@ -70,11 +71,11 @@ struct ShotBuilder {
     mutating func add(_ info: ObjectInfo, sizeIsReal: Bool, hasPreview: Bool) -> Shot? {
         guard let kind = info.kind else { return nil }
         let stem = info.name.split(separator: ".").first.map(String.init) ?? info.name
-        let id = "\(stem)-\(info.date)"
+        let id = "\(stem)-\(info.date)" + (kind == .video ? "-video" : "")
         let file = CameraFile(
             kind: kind, name: info.name, size: sizeIsReal ? info.size : nil, location: .handle(info.handle)
         )
-        if var shot = pending, shot.id == id, (kind == .raw ? shot.raw : shot.jpeg) == nil {
+        if kind != .video, var shot = pending, shot.id == id, (kind == .raw ? shot.raw : shot.jpeg) == nil {
             if kind == .raw { shot.raw = file } else { shot.jpeg = file }
             pending = shot
             return nil
@@ -86,6 +87,7 @@ struct ShotBuilder {
                 id: id, name: stem, date: info.parsedDate,
                 width: width > 0 ? width : nil, height: height > 0 ? height : nil,
                 jpeg: kind == .jpeg ? file : nil, raw: kind == .raw ? file : nil,
+                video: kind == .video ? file : nil,
                 thumbnail: .handle(info.handle), preview: hasPreview ? .handle(info.handle) : nil,
                 orientation: info.orientation
             )
@@ -105,6 +107,8 @@ func fetchFile(
     isolation: isolated (any Actor)? = #isolation,
     piece: (_ offset: UInt32, _ length: UInt32) async throws -> Data
 ) async throws -> DownloadedFile {
+    // PTP counts in 32 bits, and cameras answer with the highest number for anything larger.
+    guard size < UInt32.max else { throw CameraError.tooLarge(file.name) }
     let url = file.destination(in: folder)
     FileManager.default.createFile(atPath: url.path, contents: nil)
     let output = try FileHandle(forWritingTo: url)

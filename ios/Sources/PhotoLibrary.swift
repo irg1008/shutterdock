@@ -1,10 +1,18 @@
 import Photos
 import UIKit
+import UniformTypeIdentifiers
 
 struct AlbumInfo: Identifiable, Hashable {
     let id: String
     var title: String
     var count: Int
+    var videos = 0
+}
+
+/// "2 photos", "1 video", or "3 items" when there are both.
+nonisolated func countText(_ count: Int, videos: Int) -> String {
+    let noun = videos == 0 ? "photo" : videos == count ? "video" : "item"
+    return count == 1 ? "1 \(noun)" : "\(count) \(noun)s"
 }
 
 /// Photos live in Apple Photos, in a folder named after the app, so they survive the app expiring.
@@ -21,7 +29,7 @@ nonisolated enum PhotoLibrary {
 
     static var hasFullAccess: Bool { PHPhotoLibrary.authorizationStatus(for: .readWrite) == .authorized }
 
-    /// Save a JPEG, a RAW, or both as one photo.
+    /// Save a JPEG, a RAW, or both as one photo. Or save a video.
     static func save(_ files: [URL]) async throws {
         let album = hasFullAccess ? try await downloadsAlbum() : nil
         try await PHPhotoLibrary.shared().performChanges {
@@ -29,7 +37,10 @@ nonisolated enum PhotoLibrary {
             for (index, file) in files.enumerated() {
                 let options = PHAssetResourceCreationOptions()
                 options.originalFilename = file.lastPathComponent
-                request.addResource(with: index == 0 ? .photo : .alternatePhoto, fileURL: file, options: options)
+                let isVideo = UTType(filenameExtension: file.pathExtension)?.conforms(to: .movie) == true
+                // A second copy of a long video may not fit on the iPhone.
+                options.shouldMoveFile = isVideo
+                request.addResource(with: isVideo ? .video : index == 0 ? .photo : .alternatePhoto, fileURL: file, options: options)
             }
             if let album, let photo = request.placeholderForCreatedAsset, let collection = collection(album) {
                 PHAssetCollectionChangeRequest(for: collection)?.addAssets([photo] as NSArray)
@@ -44,8 +55,11 @@ nonisolated enum PhotoLibrary {
         var albums: [AlbumInfo] = []
         PHCollection.fetchCollections(in: folder, options: nil).enumerateObjects { item, _, _ in
             guard let album = item as? PHAssetCollection else { return }
-            let count = PHAsset.fetchAssets(in: album, options: nil).count
-            albums.append(AlbumInfo(id: album.localIdentifier, title: album.localizedTitle ?? "", count: count))
+            let assets = PHAsset.fetchAssets(in: album, options: nil)
+            albums.append(AlbumInfo(
+                id: album.localIdentifier, title: album.localizedTitle ?? "",
+                count: assets.count, videos: assets.countOfAssets(with: .video)
+            ))
         }
         return albums
     }
@@ -135,6 +149,16 @@ nonisolated enum PhotoLibrary {
     private final class Created: @unchecked Sendable { var id = "" }
 
     // MARK: - Pictures
+
+    static func video(for asset: PHAsset) async -> AVAsset? {
+        let options = PHVideoRequestOptions()
+        options.isNetworkAccessAllowed = true
+        return await withCheckedContinuation { continuation in
+            PHImageManager.default().requestAVAsset(forVideo: asset, options: options) { video, _, _ in
+                continuation.resume(returning: video)
+            }
+        }
+    }
 
     /// A quick small version first, then a sharp one.
     static func images(for asset: PHAsset, size: CGSize, fill: Bool) -> AsyncStream<UIImage> {

@@ -179,11 +179,18 @@ actor LumixCamera: CameraSession {
 
     private func shot(_ item: ListedItem) -> Shot? {
         var thumbnail, preview: URL?
-        var jpeg, raw: CameraFile?
+        var jpeg, raw, video: CameraFile?
         for link in item.links {
             // Only ever contact the camera, whatever the list says.
             guard let url = URL(string: link), url.scheme == "http", url.host() == endpoint.host else { continue }
             let name = url.lastPathComponent.uppercased()
+            if CameraFile.videoExtensions.contains(url.pathExtension.uppercased()) {
+                // Like photos, the original's name starts with DO. Any other copy is only a fallback.
+                if video == nil || name.hasPrefix("DO") {
+                    video = CameraFile(kind: .video, name: name, size: item.sizes[link], location: .url(url))
+                }
+                continue
+            }
             if CameraFile.rawExtensions.contains(url.pathExtension.uppercased()) {
                 raw = CameraFile(kind: .raw, name: name, size: nil, location: .url(url))
             } else if name.hasPrefix("DT") {
@@ -194,15 +201,16 @@ actor LumixCamera: CameraSession {
                 jpeg = CameraFile(kind: .jpeg, name: name, size: nil, location: .url(url))
             }
         }
-        guard let main = jpeg ?? raw, case .url(let fallback) = main.location else { return nil }
+        guard let main = video ?? jpeg ?? raw, case .url(let fallback) = main.location else { return nil }
         let name = fallback.deletingPathExtension().lastPathComponent
         return Shot(
-            id: name, name: name, date: nil, width: nil, height: nil, jpeg: jpeg, raw: raw,
-            thumbnail: .url(thumbnail ?? preview ?? fallback), preview: (preview ?? jpeg?.url).map { .url($0) }
+            id: name, name: name, date: nil, width: nil, height: nil, jpeg: jpeg, raw: raw, video: video,
+            // A whole video is no thumbnail.
+            thumbnail: (thumbnail ?? preview ?? (video == nil ? fallback : nil)).map { .url($0) }, preview: (preview ?? jpeg?.url).map { .url($0) }
         )
     }
 
-    private func small(_ location: CameraFile.Location) async throws -> Data {
+    private func small(_ location: CameraFile.Location?) async throws -> Data {
         guard case .url(let url) = location else { throw CameraError.refused("thumbnail") }
         await turn.enter()
         defer { turn.leave() }
@@ -231,6 +239,8 @@ private extension CameraFile {
 
 struct ListedItem {
     var links: [String] = []
+    /// In bytes, for the links where the camera says it.
+    var sizes: [String: Int] = [:]
 }
 
 /// Reads both the camera's reply and the photo list inside it.
@@ -238,6 +248,7 @@ private final class ListParser: NSObject, XMLParserDelegate {
     private(set) var items: [ListedItem] = []
     private(set) var fields: [String: String] = [:]
     private var text = ""
+    private var size: Int?
 
     static func parse(_ data: Data) -> ListParser {
         let list = ListParser()
@@ -253,6 +264,7 @@ private final class ListParser: NSObject, XMLParserDelegate {
         attributes: [String: String]
     ) {
         text = ""
+        if name == "res" { size = attributes["size"].flatMap { Int($0) } }
         if name == "item" { items.append(ListedItem()) }
     }
 
@@ -260,7 +272,9 @@ private final class ListParser: NSObject, XMLParserDelegate {
 
     func parser(_ parser: XMLParser, didEndElement name: String, namespaceURI: String?, qualifiedName: String?) {
         if name == "res", !items.isEmpty {
-            items[items.count - 1].links.append(text.trimmingCharacters(in: .whitespacesAndNewlines))
+            let link = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            items[items.count - 1].links.append(link)
+            items[items.count - 1].sizes[link] = size
         } else {
             fields[name] = text
         }

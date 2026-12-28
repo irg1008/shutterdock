@@ -78,6 +78,8 @@ RAW = [
 ]
 # Not checked on the real GX8: whether its thumbnails say how it was held.
 TAGGED = [picture(seed, (320, 214)) for seed in range(24)]
+# A real three-second clip, so that Photos accepts it, padded to need several requests.
+CLIP = (Path(__file__).parent / "clip.mov").read_bytes() + struct.pack(">I4s", 1_500_008, b"free") + bytes(1_500_000)
 LUMIX_RAW = b"IIU\x00" + b"r" * 1_400_000
 
 
@@ -89,8 +91,12 @@ def taken(index):
 class X30(test_x30_test.FakeCamera):
     def __init__(self):
         files = [(f"DSCF{2350 - i}.JPG", 0x3801, FULL[i], taken(i)) for i in range(24)]
+        files[5] = ("DSCF2345.MOV", 0x300D, CLIP, taken(5))
         self.originals = files
-        self.copies = [(name, kind, MEDIUM[i], date) for i, (name, kind, _, date) in enumerate(files)]
+        self.copies = [
+            (name, kind, content if name.endswith("MOV") else MEDIUM[i], date)
+            for i, (name, kind, content, date) in enumerate(files)
+        ]
         # A slow computer can read two packets as one, although the app sent them apart.
         strict = "SLOW_COMPUTER" not in os.environ
         super().__init__(files=files, ports=(55740, 55741, 55742), strict=strict)
@@ -110,6 +116,9 @@ class D5300(test_d5300_test.FakeCamera):
         for i in reversed(range(24)):
             number, seed = 776 - i, (i * 5 + 2) % 24
             self.pictures |= {0x291A0000 + number: seed, 0x091A0000 + number: seed}
+            if i == 4:
+                items[0x091A0000 + number] = (0x300D, f"DSC_{number:04}.MOV", CLIP, taken(i))
+                continue
             # Every third photo is RAW only, as on the owner's card.
             if i % 3 != 2:
                 items[0x291A0000 + number] = (0x3801, f"DSC_{number:04}.JPG", FULL[seed], taken(i))
@@ -142,6 +151,8 @@ class GX8(test_gx8_test.FakeCamera):
             return self.reply(TAGGED[seed] if match[1] == "T" else FULL[seed])
         if self.path.endswith((".RW2", ".RAW")):
             return self.reply(LUMIX_RAW)
+        if self.path.endswith(".MP4"):
+            return self.reply(CLIP)
         super().do_GET()
 
     def do_POST(self):
@@ -150,14 +161,20 @@ class GX8(test_gx8_test.FakeCamera):
             int(re.search(rf"<{name}>(\d+)<", body)[1]) for name in ("StartingIndex", "RequestedCount")
         )
         base = f"http://127.0.0.1:{self.server.server_port}"
-        items = ""
+        items, size = "", f' size="{len(CLIP)}"'
         for number in range(self.COUNT)[start : start + min(count, 50)]:
             names = [f"DT{number:04}.JPG", f"DL{number:04}.JPG"]
             if number == self.COUNT - 1:
                 names.append(f"DO{number:04}.RAW")
+            elif number == self.COUNT - 4:
+                # Not checked on the real GX8: how it lists videos.
+                names = [f"DT{number:04}.JPG", f"DO{number:04}.MP4"]
             else:
                 names += [f"DO{number:04}.JPG", f"DO{number:04}.RW2"]
-            links = "".join(f'<res protocolInfo="http-get:*:x:*">{base}/{name}</res>' for name in names)
+            links = "".join(
+                f'<res protocolInfo="http-get:*:x:*"{size if name.endswith("MP4") else ""}>{base}/{name}</res>'
+                for name in names
+            )
             items += f'<item id="{number}">{links}</item>'
         didl = f'<DIDL-Lite xmlns="urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/">{items}</DIDL-Lite>'
         self.reply(

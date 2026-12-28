@@ -1,3 +1,4 @@
+import AVKit
 import Photos
 import SwiftUI
 
@@ -101,7 +102,7 @@ private struct AlbumCard: View {
             .clipShape(.rect(cornerRadius: 20))
             .padding(.bottom, 5)
             Text(album.title).font(.subheadline.weight(.semibold)).lineLimit(1)
-            Text(album.count == 1 ? "1 photo" : "\(album.count) photos").font(.caption).foregroundStyle(.secondary)
+            Text(countText(album.count, videos: album.videos)).font(.caption).foregroundStyle(.secondary)
         }
         .frame(width: 116, alignment: .leading)
         .accessibilityElement(children: .combine)
@@ -219,7 +220,7 @@ private struct AlbumPhotos<Header: View>: View {
                 }
             }
             .accessibilityElement()
-            .accessibilityLabel("Photo, \(asset.creationDate?.formatted(date: .abbreviated, time: .shortened) ?? "")")
+            .accessibilityLabel("\(asset.mediaType == .video ? "Video" : "Photo"), \(asset.creationDate?.formatted(date: .abbreviated, time: .shortened) ?? "")")
             .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
     }
 
@@ -269,6 +270,11 @@ struct AssetTile: View {
             .aspectRatio(1, contentMode: .fit)
             .overlay { if let image { Image(uiImage: image).resizable().scaledToFill() } }
             .clipped()
+            .overlay(alignment: .topLeading) {
+                if asset.mediaType == .video {
+                    VideoBadge(text: Duration.seconds(asset.duration).formatted(.time(pattern: .minuteSecond)))
+                }
+            }
             .contentShape(.rect)
             .task(id: asset.localIdentifier) {
                 for await next in PhotoLibrary.images(for: asset, size: CGSize(width: 400, height: 400), fill: true) {
@@ -302,15 +308,62 @@ private struct AssetViewer: View {
 private struct AssetPage: View {
     let asset: PHAsset
     @State private var image: UIImage?
+    @State private var isPlaying = false
 
     var body: some View {
         ZoomableImage(image: image)
-            .overlay { if image == nil { ProgressView() } }
-            .accessibilityLabel("Photo")
+            .overlay {
+                if image == nil {
+                    ProgressView()
+                } else if asset.mediaType == .video {
+                    Button { isPlaying = true } label: {
+                        Image(systemName: "play.fill").font(.largeTitle).frame(width: 60, height: 60)
+                    }
+                    .buttonStyle(.glass)
+                    .buttonBorderShape(.circle)
+                    .accessibilityLabel("Play video")
+                }
+            }
+            .fullScreenCover(isPresented: $isPlaying) { PlayerScreen(asset: asset) }
+            .accessibilityLabel(asset.mediaType == .video ? "Video" : "Photo")
             .task {
                 for await next in PhotoLibrary.images(for: asset, size: CGSize(width: 3000, height: 3000), fill: false) {
                     image = next
                 }
             }
+    }
+}
+
+private struct PlayerScreen: View {
+    @Environment(\.dismiss) private var dismiss
+    let asset: PHAsset
+    @State private var player: AVPlayer?
+    @State private var failed = false
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if let player {
+                    VideoPlayer(player: player)
+                } else if failed {
+                    ContentUnavailableView("This video can't be played", systemImage: "video.slash")
+                } else {
+                    ProgressView()
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(.black)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done", role: .close) { dismiss() } } }
+        }
+        .preferredColorScheme(.dark)
+        .task {
+            guard let video = await PhotoLibrary.video(for: asset) else { return failed = true }
+            // Without this, the silent switch also mutes videos.
+            try? AVAudioSession.sharedInstance().setCategory(.playback)
+            let player = AVPlayer(playerItem: AVPlayerItem(asset: video))
+            self.player = player
+            player.play()
+        }
+        .onDisappear { player?.pause() }
     }
 }

@@ -120,7 +120,8 @@ struct GalleryScreen: View {
 
     private func selectButton(_ shot: Shot) -> some View {
         let isSelected = model.selection.contains(shot.id)
-        return Button(isSelected ? "Deselect photo" : "Select photo", systemImage: isSelected ? "circle" : "checkmark.circle") {
+        let noun = shot.video == nil ? "photo" : "video"
+        return Button(isSelected ? "Deselect \(noun)" : "Select \(noun)", systemImage: isSelected ? "circle" : "checkmark.circle") {
             withAnimation { model.isSelecting = true }
             model.toggle(shot)
         }
@@ -167,7 +168,9 @@ private struct ShotTile: View {
             }
             .clipped()
             .overlay { if isSelected { Color.black.opacity(0.3) } }
-            .overlay(alignment: .topLeading) { if shot.raw != nil { rawBadge } }
+            .overlay(alignment: .topLeading) {
+                if shot.raw != nil { rawBadge } else if shot.video != nil { VideoBadge(text: "Video") }
+            }
             .overlay(alignment: .bottomLeading) { if model.downloaded.contains(shot.id) { savedBadge } }
             .overlay(alignment: .bottomTrailing) { if model.isSelecting { checkmark } }
             .contentShape(.rect)
@@ -181,6 +184,7 @@ private struct ShotTile: View {
         var parts = [shot.name]
         if let date = shot.date { parts.append(date.formatted(date: .abbreviated, time: .shortened)) }
         if shot.raw != nil { parts.append("RAW") }
+        if shot.video != nil { parts.append("video") }
         if model.downloaded.contains(shot.id) { parts.append("downloaded") }
         return parts.joined(separator: ", ")
     }
@@ -209,6 +213,23 @@ private struct ShotTile: View {
             .foregroundStyle(.white, isSelected ? Color.accentColor : .white)
             .shadow(radius: 2)
             .padding(5)
+    }
+}
+
+struct VideoBadge: View {
+    let text: String
+
+    var body: some View {
+        HStack(spacing: 3) {
+            Image(systemName: "play.fill").imageScale(.small)
+            Text(text)
+        }
+        .font(.caption2.bold())
+        .foregroundStyle(.white)
+        .padding(.horizontal, 5)
+        .padding(.vertical, 2)
+        .background(.black.opacity(0.55), in: .capsule)
+        .padding(5)
     }
 }
 
@@ -246,6 +267,16 @@ private struct ShotPeek: View {
     }
 }
 
+extension CameraFile.Kind {
+    var title: String {
+        switch self {
+        case .jpeg: "JPEG"
+        case .raw: "RAW"
+        case .video: "Video"
+        }
+    }
+}
+
 /// The bottom bar: what will be downloaded, how it's going, or how it went.
 struct DownloadBar: View {
     @Bindable var model: GalleryModel
@@ -280,12 +311,19 @@ struct DownloadBar: View {
     private var canChoose: Bool { shots.contains { $0.raw != nil && $0.jpeg != nil } }
     private var files: [CameraFile] { shots.flatMap { $0.files(for: format) } }
 
+    private var title: String {
+        guard shots.count == 1 else { return countText(shots.count, videos: shots.count { $0.video != nil }) }
+        return files.first?.kind.title ?? "JPEG"
+    }
+
     private var ready: some View {
         let estimate = model.camera.estimate(files)
         let exact = files.allSatisfy { $0.size != nil }
         let size = Int64(estimate.bytes).formatted(.byteCount(style: .file))
         let time = Duration.seconds(max(1, estimate.seconds.rounded()))
             .formatted(.units(allowed: [.hours, .minutes, .seconds], width: .narrow, maximumUnitCount: 2))
+        // Videos vary too much in size for a guess.
+        let isUnknown = files.contains { $0.kind == .video && $0.size == nil }
         return HStack {
             VStack(alignment: .leading, spacing: 1) {
                 if canChoose {
@@ -299,13 +337,16 @@ struct DownloadBar: View {
                             Image(systemName: "chevron.up.chevron.down").imageScale(.small)
                         }
                         .font(.headline)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 5)
+                        .background(.tint.opacity(0.2), in: .capsule)
                     }
                     .accessibilityLabel("Format, \(format.rawValue)")
                 } else {
-                    Text(shots.count == 1 ? (files.first?.kind == .raw ? "RAW" : "JPEG") : "\(shots.count) photos")
+                    Text(title)
                         .font(.headline)
                 }
-                Text("\(exact ? "" : "About ")\(size), \(time)").font(.footnote).foregroundStyle(.secondary)
+                Text(isUnknown ? "Can take minutes" : "\(exact ? "" : "About ")\(size), \(time)").font(.footnote).foregroundStyle(.secondary)
             }
             .lineLimit(1)
             Spacer()

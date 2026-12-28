@@ -12,7 +12,7 @@ final class GalleryModel {
     }
 
     enum Filter: String, CaseIterable {
-        case all = "All photos", new = "Not downloaded", raw = "With RAW"
+        case all = "Everything", new = "Not downloaded", raw = "With RAW", video = "Videos"
     }
 
     struct Day: Identifiable {
@@ -161,6 +161,7 @@ final class GalleryModel {
         case .all: true
         case .new: !downloaded.contains(shot.id)
         case .raw: shot.raw != nil
+        case .video: shot.video != nil
         }
     }
 
@@ -238,6 +239,7 @@ final class GalleryModel {
             return
         }
         var saved = 0
+        var videos = 0
         var reduced = false
         var problem: (any Error)?
         for (index, shot) in wanted.enumerated() {
@@ -246,6 +248,7 @@ final class GalleryModel {
             do {
                 reduced = try await fetch(shot, format, session) || reduced
                 saved += 1
+                if shot.video != nil { videos += 1 }
                 selection.remove(shot.id)
                 downloaded.insert(shot.id)
                 UserDefaults.standard.set(Array(downloaded), forKey: downloadedKey)
@@ -259,11 +262,11 @@ final class GalleryModel {
             }
         }
         regroup()
-        finish(saved: saved, of: wanted.count, reduced: reduced, problem: problem)
+        finish(saved: saved, videos: videos, of: wanted.count, reduced: reduced, problem: problem)
     }
 
-    private func finish(saved: Int, of count: Int, reduced: Bool, problem: (any Error)?) {
-        let result = saved == 1 ? "1 photo saved" : "\(saved) photos saved"
+    private func finish(saved: Int, videos: Int, of count: Int, reduced: Bool, problem: (any Error)?) {
+        let result = "\(countText(saved, videos: videos)) saved"
         if let problem {
             notice = Notice(text: "\(result), \(count - saved) left. \(problem.localizedDescription)", isError: true)
         } else if saved < count {

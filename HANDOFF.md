@@ -51,6 +51,7 @@ Try ShutterDock with the real cameras, the X30 first, and fix what differs from 
 - Whether the X30 has setting `0xD226`, which libfuji says makes it send 400 to 800 KB copies for viewing. The app asks for it and otherwise loads the original, about 3 seconds each.
 - Whether the GX8's thumbnails say how the camera was held.
 - How fast the grid loads. Each X30 and D5300 photo needs its own request.
+- Videos on all three cameras: whether they list them, send a still image, and send the file. The app hides AVCHD (MTS), which Apple Photos can't open, and refuses files over 4 GB on the X30 and D5300.
 - Everything on the GX8, since the simulated one is the least detailed.
 
 The editor and photo versions are phase 2, and the owner wants to check phase 1 first. Sharing to Instagram, TikTok and others was suggested for later.

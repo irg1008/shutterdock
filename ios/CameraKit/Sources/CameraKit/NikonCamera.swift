@@ -106,7 +106,7 @@ actor NikonCamera: CameraSession {
         await hangUp()
     }
 
-    private func small(_ code: UInt16, _ location: CameraFile.Location) async throws -> Data {
+    private func small(_ code: UInt16, _ location: CameraFile.Location?) async throws -> Data {
         guard case .handle(let handle) = location else { throw CameraError.refused("thumbnail") }
         await turn.enter()
         defer { turn.leave() }

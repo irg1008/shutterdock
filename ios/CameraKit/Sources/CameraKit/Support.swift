@@ -105,6 +105,13 @@ extension Data {
             || starts(with: [0x49, 0x49, 0x2A, 0]) || starts(with: [0x49, 0x49, 0x55, 0])
     }
 
+    /// MOV and MP4 files start with the length and name of their first part.
+    var isVideo: Bool {
+        guard count >= 8 else { return false }
+        return ["ftyp", "moov", "mdat", "wide", "free", "skip", "pnot"]
+            .contains(String(decoding: dropFirst(4).prefix(4), as: UTF8.self))
+    }
+
     /// How the camera was held, from the start of a JPEG or RAW file. 1 is upright, 6 and 8 are on its side.
     var exifOrientation: Int? {
         var tiff = self
@@ -155,8 +162,16 @@ extension Data {
 extension CameraFile {
     static let rawExtensions: Set<String> = ["RAF", "NEF", "RW2", "RAW"]
 
+    /// AVCHD (MTS) is left out, since Apple Photos can't open it.
+    static let videoExtensions: Set<String> = ["MOV", "MP4", "M4V"]
+
     func checkStart(_ data: Data) throws {
-        guard kind == .raw ? data.isRAW : data.isJPEG else { throw CameraError.incomplete(name) }
+        let isRight = switch kind {
+        case .jpeg: data.isJPEG
+        case .raw: data.isRAW
+        case .video: data.isVideo
+        }
+        guard isRight else { throw CameraError.incomplete(name) }
     }
 
     /// Where to save the file. Names come from the camera, so only safe characters are kept.

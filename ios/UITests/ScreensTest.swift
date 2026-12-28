@@ -91,6 +91,33 @@ final class ScreensTest: XCTestCase {
         shot("09-album")
     }
 
+    func testVideo() {
+        app.launch()
+        XCTAssert(app.buttons["Connect to Fujifilm X30"].waitForExistence(timeout: 20))
+        app.buttons["Connect to Fujifilm X30"].tap()
+        XCTAssert(photo("DSCF2345").waitForExistence(timeout: 30))
+        XCTAssert(photo("DSCF2345").label.hasSuffix("video"))
+        photo("DSCF2345").tap()
+        XCTAssert(app.staticTexts["Download to play"].waitForExistence(timeout: 20))
+        shot("17-video")
+        app.buttons["Download"].tap()
+        allowPhotos()
+        let saved = app.staticTexts.matching(NSPredicate(format: "label CONTAINS '1 video saved'")).firstMatch
+        XCTAssert(saved.waitForExistence(timeout: 60))
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssert(app.buttons["Select"].waitForExistence(timeout: 10))
+        app.navigationBars.buttons.firstMatch.tap()
+        app.tabBars.buttons["Library"].tap()
+        let video = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Video,'")).firstMatch
+        XCTAssert(video.waitForExistence(timeout: 15))
+        shot("18-library-video")
+        video.tap()
+        XCTAssert(app.buttons["Play video"].waitForExistence(timeout: 20))
+        app.buttons["Play video"].tap()
+        XCTAssert(app.buttons["Done"].firstMatch.waitForExistence(timeout: 10))
+        shot("19-playing")
+    }
+
     func testRawCameras() {
         app.launch()
         for (camera, first) in [("Nikon D5300", "DSC_0776"), ("Panasonic GX8", "DO0058")] {
