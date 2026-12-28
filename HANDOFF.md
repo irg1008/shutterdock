@@ -52,6 +52,8 @@ Try ShutterDock with the real cameras, the X30 first, and fix what differs from 
 
 The editor and photo versions are phase 2, and the owner wants to check phase 1 first. Sharing to Instagram, TikTok and others was suggested for later.
 
+Once the app is finished, and not before, tidy the project structure. For example, the Python tests may belong somewhere else.
+
 Two alternatives were suggested, and the owner has not reported trying either:
 
 - Importing by cable with the iPhone's Photos app.

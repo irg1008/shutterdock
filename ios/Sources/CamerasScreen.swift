@@ -5,6 +5,7 @@ struct CamerasScreen: View {
     @AppStorage("lastCamera") private var lastCamera = CameraID.x30
     @State private var path: [CameraID] = []
     @State private var gallery: GalleryModel?
+    @State private var showsIcons = false
 
     private var cameras: [CameraID] { [lastCamera] + CameraID.allCases.filter { $0 != lastCamera } }
 
@@ -23,6 +24,12 @@ struct CamerasScreen: View {
                 .padding(.horizontal)
             }
             .navigationTitle("Cameras")
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("App icon", systemImage: "camera.aperture") { showsIcons = true }
+                }
+            }
+            .sheet(isPresented: $showsIcons) { AppIconPicker() }
             .navigationDestination(for: CameraID.self) { _ in
                 if let gallery { GalleryScreen(model: gallery) }
             }

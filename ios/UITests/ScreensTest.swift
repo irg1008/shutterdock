@@ -99,6 +99,23 @@ final class ScreensTest: XCTestCase {
         }
     }
 
+    func testAppIcon() {
+        app.launch()
+        app.buttons["App icon"].tap()
+        XCTAssert(app.buttons["Dark icon"].waitForExistence(timeout: 10))
+        XCTAssert(app.buttons["Dark icon"].isSelected)
+        for name in ["Light icon", "Orange icon"] {
+            app.buttons[name].tap()
+            // iOS confirms every icon change with its own message.
+            let confirm = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["OK"]
+            XCTAssert(confirm.waitForExistence(timeout: 30))
+            confirm.tap()
+            let selected = expectation(for: NSPredicate(format: "isSelected == true"), evaluatedWith: app.buttons[name])
+            wait(for: [selected], timeout: 10)
+        }
+        shot("14-app-icon")
+    }
+
     func testUnreachableCamera() {
         app.launchEnvironment["SIMULATED_CAMERAS"] = nil
         app.launch()
