@@ -31,6 +31,8 @@ actor NikonCamera: CameraSession {
     /// Oldest first, as the camera lists them. Taken from the end.
     private var handles: [UInt32] = []
     private var builder = ShotBuilder()
+    /// Read but not handed out yet, so that a cancelled request loses nothing.
+    private var ready: [Shot] = []
 
     init(_ endpoint: Endpoint) { self.endpoint = endpoint }
 
@@ -41,6 +43,7 @@ actor NikonCamera: CameraSession {
         transaction = 0
         handles = []
         builder = ShotBuilder()
+        ready = []
         do {
             try await introduce()
             step(.preparing)
@@ -57,8 +60,7 @@ actor NikonCamera: CameraSession {
     func nextShots(_ limit: Int) async throws -> [Shot] {
         await turn.enter()
         defer { turn.leave() }
-        var shots: [Shot] = []
-        while shots.count < limit, let handle = handles.last {
+        while ready.count < limit, let handle = handles.last {
             try Task.checkCancellation()
             let info: ObjectInfo?
             do {
@@ -67,10 +69,10 @@ actor NikonCamera: CameraSession {
                 info = nil
             }
             handles.removeLast()
-            if let info, let shot = builder.add(info, sizeIsReal: true, hasPreview: true) { shots.append(shot) }
+            if let info, let shot = builder.add(info, sizeIsReal: true, hasPreview: true) { ready.append(shot) }
         }
-        if handles.isEmpty, let last = builder.finish() { shots.append(last) }
-        return shots
+        if handles.isEmpty, let last = builder.finish() { ready.append(last) }
+        return ready.takeFirst(limit)
     }
 
     func thumbnail(of shot: Shot) async throws -> Data { try await small(PTP.getThumbnail, shot.thumbnail) }

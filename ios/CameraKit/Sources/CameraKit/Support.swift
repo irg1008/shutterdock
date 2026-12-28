@@ -80,6 +80,13 @@ struct Bytes {
     }
 }
 
+extension Array {
+    mutating func takeFirst(_ limit: Int) -> [Element] {
+        defer { removeFirst(Swift.min(limit, count)) }
+        return Array(prefix(limit))
+    }
+}
+
 extension Data {
     mutating func append<T: FixedWidthInteger>(le value: T) {
         Swift.withUnsafeBytes(of: value.littleEndian) { append(contentsOf: $0) }

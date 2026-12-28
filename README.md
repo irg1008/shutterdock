@@ -1,4 +1,4 @@
-# Camera wifi
+# ShutterDock
 
 One place to get photos off a camera over wifi, then organize and edit them.
 
@@ -8,7 +8,7 @@ The final goal is a universal photo app: retrieve photos from any camera, sort t
 
 It will start as an app installed outside the stores, and later become an official App Store and Google Play app.
 
-For now the scope is three cameras: Panasonic GX8, Fujifilm X30 and Nikon D5300. This first step tests each one from a laptop, before any app work. All three work from the laptop, so the app is next.
+For now the scope is three cameras: Panasonic GX8, Fujifilm X30 and Nikon D5300. This first step tests each one from a laptop, before any app work. All three work from the laptop, and the iPhone app now supports them, tested only on simulated cameras so far.
 
 ## GX8 test
 
@@ -71,11 +71,17 @@ The camera speaks standard PTP/IP on port 15740 at 192.168.1.1. The starting poi
 
 ## iPhone app
 
-`ios/` holds the app. For now it only shows "It works" and its build number, to prove it can be installed.
+ShutterDock, in `ios/`, connects to a camera, shows its photos newest first, and downloads JPEG, RAW or both. It needs iOS 26 or later.
+
+Downloads go to Apple Photos, into a folder named ShutterDock with one album for all downloads and the albums made in the app. They stay there if the app expires or is deleted. The app only reads from the camera.
+
+- `ios/CameraKit` talks to the cameras. `ios/Sources` holds the screens.
+- `ios/Tests/fake_cameras.py` simulates all three cameras, with generated pictures. GitHub runs the camera tests and a walk through every screen against it, and keeps the screenshots as artifacts.
+- The bundle identifier still says `wificam`. Don't change it, or iOS will treat the update as a different app.
 
 GitHub builds it on a Mac whenever `ios/` changes on any pushed branch. To install it from Windows:
 
-1. Open the latest "iPhone app" run in the repository's Actions tab and download the `WifiCam` artifact. Unzip it to get `WifiCam.ipa`.
+1. Open the latest "iPhone app" run in the repository's Actions tab and download the `ShutterDock` artifact. Unzip it to get `ShutterDock.ipa`.
 2. Install [iTunes](https://apple.co/ms) and [iloader](https://github.com/nab138/iloader/releases).
 3. Connect the iPhone by cable, open iloader, sign in and import the IPA. A separate Apple ID is safer, since iloader is a third-party tool.
 4. If iOS asks, trust the certificate and turn on Developer Mode in Settings.

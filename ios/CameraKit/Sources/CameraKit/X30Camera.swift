@@ -32,6 +32,8 @@ actor X30Camera: CameraSession {
     private var photoCount: UInt32 = 0
     private var nextHandle: UInt32 = 1
     private var builder = ShotBuilder()
+    /// Read but not handed out yet, so that a cancelled request loses nothing.
+    private var ready: [Shot] = []
     /// Full photos already fetched for viewing, so downloading them needs no second transfer.
     private var viewed: [(file: CameraFile, data: Data)] = []
 
@@ -53,16 +55,15 @@ actor X30Camera: CameraSession {
     func nextShots(_ limit: Int) async throws -> [Shot] {
         await turn.enter()
         defer { turn.leave() }
-        var shots: [Shot] = []
-        while shots.count < limit, nextHandle <= photoCount {
+        while ready.count < limit, nextHandle <= photoCount {
             try Task.checkCancellation()
             let info = try await describe(nextHandle)
             nextHandle += 1
             // The size is a placeholder until realSizes is set for a download.
-            if let info, let shot = builder.add(info, sizeIsReal: false, hasPreview: false) { shots.append(shot) }
+            if let info, let shot = builder.add(info, sizeIsReal: false, hasPreview: false) { ready.append(shot) }
         }
-        if nextHandle > photoCount, let last = builder.finish() { shots.append(last) }
-        return shots
+        if nextHandle > photoCount, let last = builder.finish() { ready.append(last) }
+        return ready.takeFirst(limit)
     }
 
     func thumbnail(of shot: Shot) async throws -> Data {
@@ -130,6 +131,7 @@ actor X30Camera: CameraSession {
         values = [:]
         nextHandle = 1
         builder = ShotBuilder()
+        ready = []
         channel = try await TCPChannel.open(endpoint)
         do {
             try await introduce(step: step)

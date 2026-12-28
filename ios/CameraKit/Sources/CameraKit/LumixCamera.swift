@@ -54,8 +54,7 @@ actor LumixCamera: CameraSession {
             remaining = start
             ready += items.reversed().compactMap(shot)
         }
-        defer { ready.removeFirst(min(limit, ready.count)) }
-        return Array(ready.prefix(limit))
+        return ready.takeFirst(limit)
     }
 
     func thumbnail(of shot: Shot) async throws -> Data { try await small(shot.thumbnail) }

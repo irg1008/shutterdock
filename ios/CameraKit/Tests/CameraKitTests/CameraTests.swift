@@ -113,6 +113,21 @@ struct CameraTests {
         }
     }
 
+    @Test(arguments: CameraID.allCases) func cancellingTheListLosesNoPhotos(_ id: CameraID) async throws {
+        try await withCamera(id) { camera in
+            var seen: [String] = []
+            for delay in [0, 1, 3] {
+                let task = Task { try await camera.nextShots(20) }
+                try await Task.sleep(for: .milliseconds(delay))
+                task.cancel()
+                if let shots = try? await task.value { seen += shots.map(\.id) }
+            }
+            seen += try await allShots(camera).map(\.id)
+            #expect(seen.count == (id == .gx8 ? 60 : 24))
+            #expect(Set(seen).count == seen.count)
+        }
+    }
+
     @Test func unreachableCameraExplainsItself() async throws {
         let camera = X30Camera(Endpoint(host: "127.0.0.1", port: 9, patience: 1))
         await #expect(throws: CameraError.unreachable) { try await camera.connect { _ in } }
