@@ -76,6 +76,7 @@ struct ShareStyle: Equatable {
     }
 
     /// Files ready to share, without the place where each photo was taken. Videos stay as they are.
+    @MainActor
     func files(for assets: [PHAsset], in folder: URL, progress: (Int) -> Void) async throws -> [URL] {
         var files: [URL] = []
         for (index, asset) in assets.enumerated() {

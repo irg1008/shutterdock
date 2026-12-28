@@ -91,10 +91,27 @@ If the camera doesn't answer, run it again with `--host` and the default gateway
 
 ShutterDock, in `ios/`, connects to a camera, shows its photos newest first, and downloads JPEG, RAW or both. It also downloads videos (MOV and MP4), which play in its Library afterwards. "Get all new" downloads everything taken since the last time. Each photo shows its shutter speed, aperture, ISO, focal length, camera and lens, and the Library can group by day, month or camera. It needs iOS 26 or later.
 
+A JPEG is always on offer. When a photo is only RAW, the app takes the full-size JPEG that Nikon keeps inside its RAW files, or converts the RAW on the iPhone.
+
+| Brand | Wifi | Bluetooth |
+| --- | --- | --- |
+| Fujifilm | Works (X30) | Soon |
+| Nikon | Works (D5300, 1 V3) | Soon |
+| Panasonic | Works (GX8) | Soon |
+| Canon, Sony, OM System, Leica, GoPro, DJI | Soon | Soon |
+
+Photos from any other camera can be imported from an SD card or Files. The originals on the card stay where they are.
+
+In the Library:
+
+- **Edit** changes light, color and crop, and applies looks. It saves to the same photo, with the original kept by Apple Photos, or as a copy.
+- **Looks** are LUTs in `.cube` files. The app imports them, saves your own colors as one, and exports them for other programs.
+- **Share** makes a copy in a ready size (4:5, square, 9:16 or original) without the place it was taken, and remembers which photos were shared, when and with which app. Videos are shared as they are.
+
 Downloads go to Apple Photos, into a folder named ShutterDock with one album for all downloads and the albums made in the app. They stay there if the app expires or is deleted. The app only reads from the camera.
 
-- `ios/CameraKit` talks to the cameras.
-- `ios/Sources` holds the screens, in three folders: `App`, `Cameras` (connecting, browsing and downloading) and `Library`.
+- `ios/CameraKit` is a package with two parts: `CameraKit` talks to the cameras, and `EditKit` changes photos and reads LUTs.
+- `ios/Sources` holds the screens, in five folders: `App`, `Cameras` (connecting, browsing, downloading and importing), `Library`, `Editor` and `Sharing`.
 - `ios/Tests/fake_cameras.py` simulates all four cameras, with generated pictures. GitHub runs the camera tests and a walk through every screen against it, and keeps the screenshots as artifacts.
 - `design/` makes the three app icons in Blender. The app lets you pick one.
 - The bundle identifier still says `wificam`. Don't change it, or iOS will treat the update as a different app.

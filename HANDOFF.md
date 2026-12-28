@@ -27,6 +27,9 @@ The living checklist is a Claude Doc: https://claude.ai/artifact/2FK2GXGEqqzsEDk
 - **iPhone app: ShutterDock.** It has the camera list, photo grid, viewer, downloads and a Library with albums, for all four cameras. GitHub builds it and tests it against simulated cameras. The owner installed it with iloader and connected it to a real camera on 2026-12-28. Thumbnails of photos taken on their side were shown sideways, now fixed but not checked again on the camera.
 - **Name:** ShutterDock, for now. No app had that exact name on the App Store or Google Play on 2026-12-28. That is not a trademark check.
 - **Brands:** the Cameras screen lists brands, not models, because cameras of one brand connect the same way so far. Under each brand it shows the cameras found in the downloaded photos. When models of a brand start to differ, or Bluetooth arrives, `Brand.makeSession` is the place that picks the connection.
+- **Home screen:** it shows only the brands the owner added. With none added, it shows small cards of known brands, and the ones the app can't talk to yet say "Soon" (`Offers.swift`). A brand with earlier downloads counts as added.
+- **Editor:** all color changes and the look become one table (`Cube`), so an exported LUT gives the same colors as the app. Sharpness, vignette and crop are not part of a LUT. Edits are saved in Apple Photos with their settings, so they can be changed again or undone.
+- **Not wanted:** the owner turned down picking the best photos, stars and comparing. A "to edit" list isn't needed either, since an album does that.
 - **App icons:** the owner chose three glass versions of the aperture, and the app lets them switch. `design/` renders them in Blender 5.3. The owner wanted no message when it changes, but iOS shows one itself. The undocumented `_setAlternateIconName` call was tried on iOS 26.5 and didn't stop it.
 - **App design:** the owner wants Apple's Liquid Glass look and a very usable, professional interface.
 - **Nikon 1 V3 laptop test: works on the real camera** with the D5300's code. It listed the card and downloaded a RAW. The card had no JPEG to try. The app has it too, not yet tried on the real camera.
@@ -55,9 +58,10 @@ Try ShutterDock with the real cameras, the X30 first, and fix what differs from 
 - How fast the grid loads. Each X30 and D5300 photo needs its own request.
 - Whether the X30 and GX8 send just the start of a file, which the app reads for the shutter speed, ISO and so on. The D5300 does.
 - Videos on all four cameras: whether they list them, send a still image, and send the file. The GX8 part follows what https://github.com/klausweiss/lumix-upnp-dump found on a GX800. The app hides AVCHD (MTS), which Apple Photos can't open, and refuses files over 4 GB on the X30 and the Nikons.
+- Whether a JPEG made from a RAW looks right for each camera. Real D5300 and V3 files do hold a full-size JPEG. The GX8's were never checked, so the app may have to convert those.
 - Everything on the GX8, since the simulated one is the least detailed.
 
-The editor and photo versions are phase 2, and the owner wants to check phase 1 first. Sharing to Instagram, TikTok and others was suggested for later. So was a "Your cameras" list with a plus button to add more cameras, grouped by protocol, with pictures of each camera that we are allowed to use. The owner had a brainstorm on 2026-12-28 and chose the one-tap download first ("Get all new", now built). Suggested after it: stars and comparing two photos side by side, then the editor with versions, then sharing at Instagram and TikTok sizes, then more cameras.
+Later ideas from the owner: a marketplace where people sell LUTs, more brands, and Bluetooth. Each new camera needs a script in `camera-tests/` and a real camera first.
 
 The project folders were tidied on 2026-12-28 at the owner's request: the Python scripts and their tests are in `camera-tests/`, and `ios/Sources` is split by screen.
 
