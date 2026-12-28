@@ -386,10 +386,11 @@ final class ScreensTest: XCTestCase {
         app.sliders.firstMatch.adjust(toNormalizedSliderPosition: 0.7)
         shot("37-adjust")
         let picture = app.descendants(matching: .any)["Edited photo"].firstMatch
-        let width = picture.frame.width
+        let height = picture.frame.height
         picture.pinch(withScale: 2.5, velocity: 2)
         shot("57-zoomed")
-        XCTAssertGreaterThan(picture.frame.width, width * 1.3)
+        // Only the part on the screen counts, and the photo already fills the width.
+        XCTAssertGreaterThan(picture.frame.height, height * 1.3)
         picture.doubleTap()
         app.buttons["Effects"].tap()
         app.sliders.firstMatch.adjust(toNormalizedSliderPosition: 0.9)
