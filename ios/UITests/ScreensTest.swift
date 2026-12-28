@@ -332,8 +332,13 @@ final class ScreensTest: XCTestCase {
 
         app.buttons["Edit"].tap()
         XCTAssert(app.buttons["Look Mono"].waitForExistence(timeout: 40))
-        app.buttons["Look Golden"].swipeLeft()
-        app.buttons["Look Mono"].tap()
+        let mono = app.buttons["Look Mono"]
+        // A busy computer can miss a swipe.
+        for _ in 0..<5 where !app.frame.contains(mono.frame) {
+            let row = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 0, dy: mono.frame.midY))
+            row.withOffset(CGVector(dx: 300, dy: 0)).press(forDuration: 0.05, thenDragTo: row.withOffset(CGVector(dx: 60, dy: 0)))
+        }
+        mono.tap()
         XCTAssert(app.buttons["Look Mono"].isSelected)
         shot("36-looks")
         app.buttons["Adjust"].tap()
