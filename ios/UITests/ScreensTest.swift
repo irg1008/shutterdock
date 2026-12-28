@@ -29,6 +29,11 @@ final class ScreensTest: XCTestCase {
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
     }
 
+    /// The editor shows its tools before the photo is open, and ignores taps until then.
+    private func waitUntilEnabled(_ button: XCUIElement) {
+        wait(for: [expectation(for: NSPredicate(format: "exists == true AND isEnabled == true"), evaluatedWith: button)], timeout: 60)
+    }
+
     private func allowPhotos() {
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let allow = springboard.buttons["Allow Full Access"]
@@ -331,7 +336,7 @@ final class ScreensTest: XCTestCase {
         photos.firstMatch.tap()
 
         app.buttons["Edit"].tap()
-        XCTAssert(app.buttons["Look Mono"].waitForExistence(timeout: 40))
+        waitUntilEnabled(app.buttons["Look Mono"])
         let mono = app.buttons["Look Mono"]
         // A busy computer can miss a swipe.
         for _ in 0..<5 where !app.frame.contains(mono.frame) {
@@ -365,8 +370,9 @@ final class ScreensTest: XCTestCase {
         // Changing the photo itself. iOS doesn't ask, since the app added the photo.
         photos.element(boundBy: 0).tap()
         app.buttons["Edit"].tap()
-        XCTAssert(app.buttons["Look Golden"].waitForExistence(timeout: 40))
+        waitUntilEnabled(app.buttons["Look Golden"])
         app.buttons["Look Golden"].tap()
+        waitUntilEnabled(app.buttons["Save"].firstMatch)
         app.buttons["Save"].tap()
         app.buttons["Save to this photo"].tap()
         XCTAssert(app.buttons["Save"].waitForNonExistence(timeout: 60))
