@@ -9,6 +9,7 @@ struct LibraryScreen: View {
     @State private var isNaming = false
     @State private var newName = ""
     @State private var isSelecting = false
+    @State private var options = AlbumOptions()
     @Environment(PhotoLog.self) private var log
 
     var body: some View {
@@ -32,6 +33,7 @@ struct LibraryScreen: View {
             .navigationDestination(for: AlbumInfo.self) { AlbumScreen(id: $0.id, title: $0.title) }
         }
         .task { await library.start() }
+        .modifier(AlbumDialogs(options: $options))
         .alert("New album", isPresented: $isNaming) {
             TextField("Name", text: $newName)
             Button("Cancel", role: .cancel) { newName = "" }
@@ -84,6 +86,8 @@ struct LibraryScreen: View {
                     }
                     ForEach(library.albums) { album in
                         NavigationLink(value: album) { AlbumCard(album: album) }
+                            .contentShape(.contextMenuPreview, .rect(cornerRadius: 20))
+                            .contextMenu { AlbumButtons(album: album, options: $options) }
                     }
                 }
                 .padding(.horizontal)
@@ -119,50 +123,65 @@ private struct AlbumCard: View {
     }
 }
 
+/// What is being done to an album, from its own screen or from a long press on it.
+private struct AlbumOptions {
+    var name = ""
+    var renamed: AlbumInfo?
+    var deleted: AlbumInfo?
+}
+
+private struct AlbumButtons: View {
+    let album: AlbumInfo
+    @Binding var options: AlbumOptions
+
+    var body: some View {
+        Button("Rename album", systemImage: "pencil") {
+            options.name = album.title
+            options.renamed = album
+        }
+        Button("Delete album", systemImage: "trash", role: .destructive) { options.deleted = album }
+    }
+}
+
+private struct AlbumDialogs: ViewModifier {
+    @Environment(LibraryModel.self) private var library
+    @Binding var options: AlbumOptions
+    var deleted: () -> Void = {}
+
+    func body(content: Content) -> some View {
+        content
+            .alert("Rename album", isPresented: Binding { options.renamed != nil } set: { if !$0 { options.renamed = nil } }, presenting: options.renamed) { album in
+                TextField("Name", text: $options.name)
+                Button("Cancel", role: .cancel) {}
+                Button("Save") {
+                    let name = options.name.trimmingCharacters(in: .whitespaces)
+                    if !name.isEmpty { library.change { [id = album.id] in try await PhotoLibrary.rename(id, to: name) } }
+                }
+            }
+            .alert("Delete this album?", isPresented: Binding { options.deleted != nil } set: { if !$0 { options.deleted = nil } }, presenting: options.deleted) { album in
+                Button("Cancel", role: .cancel) {}
+                Button("Delete album", role: .destructive) {
+                    library.change { [id = album.id] in try await PhotoLibrary.delete(id) }
+                    deleted()
+                }
+            } message: { _ in
+                Text("The photos stay in your library.")
+            }
+    }
+}
+
 private struct AlbumScreen: View {
     @Environment(LibraryModel.self) private var library
     @Environment(\.dismiss) private var dismiss
     let id: String
     let title: String
-    @State private var isRenaming = false
-    @State private var isDeleting = false
+    @State private var options = AlbumOptions()
     @State private var isSelecting = false
-    @State private var newName = ""
-
-    private var album: AlbumInfo? { library.albums.first { $0.id == id } }
 
     var body: some View {
-        AlbumPhotos(
-            title: album?.title ?? title, album: album ?? AlbumInfo(id: id, title: title, count: 0), isDownloads: false,
-            isSelecting: $isSelecting
-        ) { EmptyView() }
-            .navigationBarTitleDisplayMode(.inline)
-            // Under the title, since a third button would cut the name off.
-            .toolbarTitleMenu {
-                if !isSelecting {
-                    Button("Rename", systemImage: "pencil") {
-                        newName = album?.title ?? title
-                        isRenaming = true
-                    }
-                    Button("Delete album", systemImage: "trash", role: .destructive) { isDeleting = true }
-                }
-            }
-            .alert("Rename album", isPresented: $isRenaming) {
-                TextField("Name", text: $newName)
-                Button("Cancel", role: .cancel) {}
-                Button("Save") {
-                    let name = newName.trimmingCharacters(in: .whitespaces)
-                    if !name.isEmpty { library.change { [id] in try await PhotoLibrary.rename(id, to: name) } }
-                }
-            }
-            .confirmationDialog("Delete this album?", isPresented: $isDeleting, titleVisibility: .visible) {
-                Button("Delete album", role: .destructive) {
-                    library.change { [id] in try await PhotoLibrary.delete(id) }
-                    dismiss()
-                }
-            } message: {
-                Text("The photos stay in your library.")
-            }
+        let album = library.albums.first { $0.id == id } ?? AlbumInfo(id: id, title: title, count: 0)
+        AlbumPhotos(title: album.title, album: album, isDownloads: false, options: $options, isSelecting: $isSelecting) { EmptyView() }
+            .modifier(AlbumDialogs(options: $options) { dismiss() })
     }
 }
 
@@ -210,6 +229,7 @@ private struct AlbumPhotos<Header: View>: View {
     let isDownloads: Bool
     /// Shows only the photos it took. Nil shows all.
     var camera: String?
+    var options: Binding<AlbumOptions>?
     @Binding var isSelecting: Bool
     @ViewBuilder let header: Header
     @AppStorage("grouping") private var grouping = Grouping.day
@@ -223,6 +243,10 @@ private struct AlbumPhotos<Header: View>: View {
     @State private var isWriting = false
     @State private var sent: LinkOffer.Sent?
     @State private var linking: LinkOffer.Sent?
+    @State private var versionBefore = 0
+    @State private var editing: EditedPhoto?
+    @State private var editsNext: PHAsset?
+    @Environment(LookStore.self) private var looks
     @State private var isBackingUp = false
     @State private var isRestoring = false
     @Environment(PhotoLog.self) private var log
@@ -230,7 +254,12 @@ private struct AlbumPhotos<Header: View>: View {
     @Namespace private var zoom
 
     private struct OpenedPhoto: Identifiable, Hashable { let id: String }
-    private struct SharedPhotos: Identifiable { let id = UUID(); let assets: [PHAsset] }
+    private struct EditedPhoto: Identifiable { let asset: PHAsset; var id: String { asset.localIdentifier } }
+    private struct SharedPhotos: Identifiable {
+        let id = UUID()
+        let assets: [PHAsset]
+        var editable: PHAsset? { assets.count == 1 && assets[0].mediaType == .image ? assets[0] : nil }
+    }
 
     private struct PhotoGroup: Identifiable {
         let id: String
@@ -263,6 +292,7 @@ private struct AlbumPhotos<Header: View>: View {
                                 tile(asset).matchedTransitionSource(id: asset.localIdentifier, in: zoom)
                             }
                             .buttonStyle(.plain)
+                            .contextMenu { photoMenu(asset) } preview: { AssetPeek(asset: asset) }
                         }
                     } header: {
                         if grouping != .none {
@@ -290,7 +320,7 @@ private struct AlbumPhotos<Header: View>: View {
             .navigationBarBackButtonHidden(isSelecting)
             .toolbarVisibility(isSelecting ? .hidden : .automatic, for: .tabBar)
             .toolbar {
-                if isSelecting { selectionBar } else if !groups.isEmpty || shown != .all { browsingBar }
+                if isSelecting { selectionBar } else { browsingBar }
             }
             .safeAreaBar(edge: .bottom) {
                 if let sent, !isSelecting { LinkOffer(sent: sent) { linking = sent } close: { self.sent = nil } }
@@ -304,15 +334,16 @@ private struct AlbumPhotos<Header: View>: View {
     // In three parts, since the compiler gives up on one this long.
     var body: some View {
         screen
-            .sheet(item: $sharing) { photos in
-                ShareScreen(assets: photos.assets, shared: {
+            .sheet(item: $sharing, onDismiss: editNext) { photos in
+                ShareScreen(assets: photos.assets, edit: photos.editable.map { asset in { editsNext = asset } }, shared: {
                     sent = $0
                     finish()
                 })
             }
+            .fullScreenCover(item: $editing) { photo in EditorScreen(asset: photo.asset, looks: looks, log: edits) { library.reload() } }
             .sheet(isPresented: $isAdding) { AlbumPicker(count: selection.count, current: album.id, picked: add) }
-            .sheet(isPresented: $isPosting, onDismiss: finish) { PostScreen(photos: selected.map(\.localIdentifier)) }
-            .sheet(isPresented: $isWriting, onDismiss: finish) { if let photo = selection.first { NoteScreen(photo: photo) } }
+            .sheet(isPresented: $isPosting, onDismiss: finishIfSaved) { PostScreen(photos: selected.map(\.localIdentifier)) }
+            .sheet(isPresented: $isWriting, onDismiss: finishIfSaved) { if let photo = selection.first { NoteScreen(photo: photo) } }
             .sheet(item: $linking, onDismiss: { sent = nil }) { PostScreen(photos: $0.photos, post: $0.post) }
             .fileExporter(isPresented: $isBackingUp, document: log.backup, contentType: .json, defaultFilename: "ShutterDock posts and notes") { _ in }
             .fileImporter(isPresented: $isRestoring, allowedContentTypes: [.json]) { if case .success(let file) = $0 { log.restore(from: file) } }
@@ -358,7 +389,7 @@ private struct AlbumPhotos<Header: View>: View {
     }
 
     private func tile(_ asset: PHAsset) -> some View {
-        let isSelected = selection.contains(asset.localIdentifier)
+        let isSelected = isSelecting && selection.contains(asset.localIdentifier)
         let isPosted = !log.posts(of: asset.localIdentifier).isEmpty
         let hasNote = log.note(for: asset.localIdentifier) != nil
         let isEdited = edits.text(for: asset) != nil
@@ -397,24 +428,83 @@ private struct AlbumPhotos<Header: View>: View {
 
     @ToolbarContentBuilder private var browsingBar: some ToolbarContent {
         ToolbarItem(placement: .topBarTrailing) {
-            Menu("Filter and group", systemImage: shown == .all ? "line.3.horizontal.decrease" : "line.3.horizontal.decrease.circle.fill") {
-                Picker("Show", selection: $shown) {
-                    ForEach(Shown.allCases, id: \.self) { Label($0.rawValue, systemImage: $0.symbol) }
+            if let options {
+                // One button for both, since a third one would cut the album's name off.
+                Menu("Album options", systemImage: shown == .all ? "ellipsis" : "ellipsis.circle.fill") {
+                    Menu("Filter and group", systemImage: "line.3.horizontal.decrease") { filters }
+                    AlbumButtons(album: album, options: options)
                 }
-                Picker("Group by", selection: $grouping) {
-                    ForEach(Grouping.allCases, id: \.self) { Text($0.rawValue) }
-                }
-                Menu("Posts and notes", systemImage: "externaldrive") {
-                    Button("Save a backup", systemImage: "square.and.arrow.up") { isBackingUp = true }
-                        .disabled(log.records.isEmpty)
-                    Button("Restore a backup", systemImage: "square.and.arrow.down") { isRestoring = true }
+            } else if !groups.isEmpty || shown != .all {
+                Menu("Filter and group", systemImage: shown == .all ? "line.3.horizontal.decrease" : "line.3.horizontal.decrease.circle.fill") {
+                    filters
+                    Menu("Posts and notes", systemImage: "externaldrive") {
+                        Button("Save a backup", systemImage: "square.and.arrow.up") { isBackingUp = true }
+                            .disabled(log.records.isEmpty)
+                        Button("Restore a backup", systemImage: "square.and.arrow.down") { isRestoring = true }
+                    }
                 }
             }
         }
         ToolbarSpacer(.fixed, placement: .topBarTrailing)
         ToolbarItem(placement: .topBarTrailing) {
-            Button("Select") { withAnimation { isSelecting = true } }
+            if !groups.isEmpty {
+                Button("Select") {
+                    withAnimation {
+                        selection = []
+                        isSelecting = true
+                    }
+                }
+            }
         }
+    }
+
+    @ViewBuilder private var filters: some View {
+        Picker("Show", selection: $shown) {
+            ForEach(Shown.allCases, id: \.self) { Label($0.rawValue, systemImage: $0.symbol) }
+        }
+        Picker("Group by", selection: $grouping) {
+            ForEach(Grouping.allCases, id: \.self) { Text($0.rawValue) }
+        }
+    }
+
+    /// After a long press. While selecting, it's for a closer look, as in a camera's gallery.
+    @ViewBuilder private func photoMenu(_ asset: PHAsset) -> some View {
+        let id = asset.localIdentifier
+        if isSelecting {
+            let isSelected = selection.contains(id)
+            let noun = asset.mediaType == .video ? "video" : "photo"
+            Button(isSelected ? "Deselect \(noun)" : "Select \(noun)", systemImage: isSelected ? "circle" : "checkmark.circle") { tap(id) }
+        } else {
+            Button("Share", systemImage: "square.and.arrow.up") { sharing = SharedPhotos(assets: [asset]) }
+            if asset.mediaType == .image {
+                Button("Edit", systemImage: "slider.horizontal.3") { editing = EditedPhoto(asset: asset) }
+            }
+            // These work on the selection, which is this one here.
+            Button("Add to album", systemImage: "rectangle.stack.badge.plus") { (selection, isAdding) = ([id], true) }
+            Button("Add post", systemImage: "link") { (selection, isPosting) = ([id], true) }
+            Button(log.note(for: id) == nil ? "Write a note" : "Edit note", systemImage: "square.and.pencil") { (selection, isWriting) = ([id], true) }
+            Divider()
+            if !isDownloads {
+                Button("Remove from album", systemImage: "rectangle.stack.badge.minus") {
+                    selection = [id]
+                    removeSelected()
+                }
+            }
+            Button("Delete from iPhone", systemImage: "trash", role: .destructive) {
+                selection = [id]
+                deleteSelected()
+            }
+        }
+    }
+
+    /// The editor can only open once Share is gone.
+    private func editNext() {
+        if let asset = editsNext { editing = EditedPhoto(asset: asset) }
+        editsNext = nil
+    }
+
+    private func removeSelected() {
+        act { [id = album.id] photos in try await PhotoLibrary.remove(photos, from: id) }
     }
 
     /// In the same places as below an open photo.
@@ -433,8 +523,8 @@ private struct AlbumPhotos<Header: View>: View {
         ToolbarItemGroup(placement: .bottomBar) {
             Button("Add to album", systemImage: "rectangle.stack.badge.plus") { isAdding = true }.disabled(selection.isEmpty)
             Menu("More", systemImage: "ellipsis") {
-                Button("Add post", systemImage: "link") { isPosting = true }
-                if selection.count == 1 { Button("Write a note", systemImage: "square.and.pencil") { isWriting = true } }
+                Button("Add post", systemImage: "link") { (versionBefore, isPosting) = (log.version, true) }
+                if selection.count == 1 { Button("Write a note", systemImage: "square.and.pencil") { (versionBefore, isWriting) = (log.version, true) } }
             }
             .disabled(selection.isEmpty)
         }
@@ -445,9 +535,7 @@ private struct AlbumPhotos<Header: View>: View {
                     Button("Delete", systemImage: "trash", action: deleteSelected)
                 } else {
                     Menu("Remove or delete", systemImage: "trash") {
-                        Button("Remove from album", systemImage: "rectangle.stack.badge.minus") {
-                            act { [id = album.id] photos in try await PhotoLibrary.remove(photos, from: id) }
-                        }
+                        Button("Remove from album", systemImage: "rectangle.stack.badge.minus", action: removeSelected)
                         Button("Delete from iPhone", systemImage: "trash", role: .destructive, action: deleteSelected)
                     }
                 }
@@ -461,6 +549,11 @@ private struct AlbumPhotos<Header: View>: View {
             isSelecting = false
             selection = []
         }
+    }
+
+    /// Closing without saving keeps the selection.
+    private func finishIfSaved() {
+        if !isSelecting || log.version != versionBefore { finish() }
     }
 
     private func add(to choice: AlbumPicker.Choice) {
@@ -486,6 +579,25 @@ private struct AlbumPhotos<Header: View>: View {
         let photos = Array(selection)
         library.change { try await work(photos) }
         finish()
+    }
+}
+
+/// The photo as it pops up after a long press.
+private struct AssetPeek: View {
+    let asset: PHAsset
+    @State private var image: UIImage?
+
+    var body: some View {
+        // The shape has to be right from the start, since the popup keeps its first size.
+        let (width, height) = (CGFloat(max(1, asset.pixelWidth)), CGFloat(max(1, asset.pixelHeight)))
+        let scale = min(360 / width, 480 / height)
+        Color(.secondarySystemBackground)
+            .frame(width: width * scale, height: height * scale)
+            .overlay { if let image { Image(uiImage: image).resizable().scaledToFill() } }
+            .clipped()
+            .task {
+                for await next in PhotoLibrary.images(for: asset, size: CGSize(width: 1100, height: 1500), fill: false) { image = next }
+            }
     }
 }
 

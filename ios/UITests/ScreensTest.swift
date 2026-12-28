@@ -16,6 +16,15 @@ final class ScreensTest: XCTestCase {
         if (testRun?.totalFailureCount ?? 0) > 0 { shot("99-failed") }
     }
 
+    /// A busy computer can miss the first one.
+    private func longPress(_ item: XCUIElement, until button: XCUIElement) {
+        for _ in 0..<3 where !button.exists {
+            item.press(forDuration: 1.5)
+            _ = button.waitForExistence(timeout: 5)
+        }
+        XCTAssert(button.exists)
+    }
+
     private func shot(_ name: String, settles: Bool = true) {
         // Lets animations and thumbnails settle.
         if settles { Thread.sleep(forTimeInterval: 1.5) }
@@ -115,7 +124,11 @@ final class ScreensTest: XCTestCase {
         XCTAssert(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Mountains'")).firstMatch.waitForExistence(timeout: 10))
         app.buttons["Select"].tap()
         photos.element(boundBy: 0).tap()
-        photos.element(boundBy: 1).tap()
+        // While selecting, a long press shows the photo larger, as with a camera.
+        longPress(photos.element(boundBy: 1), until: app.buttons["Select photo"])
+        shot("61-library-long-press-selecting")
+        app.buttons["Select photo"].tap()
+        XCTAssert(app.navigationBars["2 selected"].waitForExistence(timeout: 10))
         shot("07-library-selecting")
         app.buttons["Add to album"].tap()
         XCTAssert(app.navigationBars["Add to album"].waitForExistence(timeout: 10))
@@ -127,6 +140,27 @@ final class ScreensTest: XCTestCase {
         album.tap()
         XCTAssert(app.navigationBars["Mountains"].waitForExistence(timeout: 10))
         shot("09-album")
+        app.buttons["Album options"].tap()
+        XCTAssert(app.buttons["Delete album"].waitForExistence(timeout: 10))
+        shot("62-album-options")
+        app.buttons["Rename album"].tap()
+        app.textFields["Name"].typeText(" 2")
+        app.buttons["Save"].tap()
+        XCTAssert(app.navigationBars["Mountains 2"].waitForExistence(timeout: 15))
+        longPress(photos.firstMatch, until: app.buttons["Remove from album"])
+        shot("63-photo-options")
+        app.buttons["Remove from album"].tap()
+        wait(for: [expectation(for: NSPredicate(format: "count == 1"), evaluatedWith: photos)], timeout: 20)
+        app.navigationBars.buttons.firstMatch.tap()
+        let renamed = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Mountains 2'")).firstMatch
+        XCTAssert(renamed.waitForExistence(timeout: 10))
+        longPress(renamed, until: app.buttons["Delete album"])
+        shot("64-album-long-press")
+        app.buttons["Delete album"].tap()
+        XCTAssert(app.alerts.buttons["Delete album"].waitForExistence(timeout: 10))
+        app.alerts.buttons["Delete album"].tap()
+        XCTAssert(renamed.waitForNonExistence(timeout: 20))
+        let before = photos.count
 
         // iOS asks before anything is deleted, and the next photo takes its place.
         photos.firstMatch.tap()
@@ -138,7 +172,7 @@ final class ScreensTest: XCTestCase {
         XCTAssert(sure.waitForNonExistence(timeout: 30))
         shot("47-after-deleting")
         app.navigationBars.buttons.firstMatch.tap()
-        let one = expectation(for: NSPredicate(format: "count == 1"), evaluatedWith: photos)
+        let one = expectation(for: NSPredicate(format: "count == \(before - 1)"), evaluatedWith: photos)
         wait(for: [one], timeout: 20)
     }
 
