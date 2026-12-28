@@ -162,7 +162,7 @@ private struct ShotTile: View {
     }
 
     private var rawBadge: some View {
-        Text(shot.jpeg == nil ? "RAW" : "R+J")
+        Text(shot.jpeg == nil ? "RAW" : "RAW+JPG")
             .font(.caption2.bold())
             .foregroundStyle(.white)
             .padding(.horizontal, 5)
