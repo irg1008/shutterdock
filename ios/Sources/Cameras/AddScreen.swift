@@ -77,9 +77,9 @@ struct BrandGrid: View {
                 Button { if let brand = offer.brand { add(brand) } } label: {
                     VStack(spacing: 7) {
                         BrandLogo(name: offer.name, width: nil, height: 74).opacity(offer.brand == nil ? 0.4 : 1)
-                        Text(offer.brand == nil ? "Soon" : "Add")
-                            .font(.footnote.weight(.semibold))
-                            .foregroundStyle(offer.brand == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(.tint))
+                        if offer.brand == nil {
+                            Text("Soon").font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
+                        }
                     }
                     .contentShape(.rect)
                 }

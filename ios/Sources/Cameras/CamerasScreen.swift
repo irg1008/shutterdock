@@ -64,9 +64,12 @@ struct CamerasScreen: View {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("App icon", systemImage: "camera.aperture") { showsIcons = true }
                 }
-                ToolbarSpacer(.fixed, placement: .topBarTrailing)
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("Add", systemImage: "plus") { isAdding = true }
+                // Without cameras, the screen itself offers them.
+                if !brands.isEmpty {
+                    ToolbarSpacer(.fixed, placement: .topBarTrailing)
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button("Add", systemImage: "plus") { isAdding = true }
+                    }
                 }
             }
             .safeAreaBar(edge: .bottom) { importProgress }

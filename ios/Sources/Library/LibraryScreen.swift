@@ -471,19 +471,18 @@ private struct AssetViewer: View {
         .navigationSubtitle(asset?.creationDate?.formatted(.dateTime.hour().minute()) ?? "")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button("Photo details", systemImage: "info.circle") { showsInfo = true }
-            }
+            // In the same places as in Apple Photos.
             ToolbarItem(placement: .bottomBar) {
                 Button("Share", systemImage: "square.and.arrow.up") { isSharing = true }
             }
             ToolbarSpacer(.flexible, placement: .bottomBar)
-            if let asset, asset.mediaType == .image {
-                ToolbarItem(placement: .bottomBar) {
+            ToolbarItemGroup(placement: .bottomBar) {
+                Button("Photo details", systemImage: "info.circle") { showsInfo = true }
+                if let asset, asset.mediaType == .image {
                     Button("Edit", systemImage: "slider.horizontal.3") { editing = EditedPhoto(asset: asset) }
                 }
-                ToolbarSpacer(.flexible, placement: .bottomBar)
             }
+            ToolbarSpacer(.flexible, placement: .bottomBar)
             ToolbarItem(placement: .bottomBar) {
                 Button("Delete", systemImage: "trash", action: delete)
             }
