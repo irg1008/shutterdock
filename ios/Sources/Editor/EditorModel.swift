@@ -21,6 +21,17 @@ final class EditorModel {
         didSet { if edit != oldValue { draw() } }
     }
 
+    /// The frame goes around what is kept, so it's hidden while choosing that.
+    var isCropping = false {
+        didSet { if edit.frame != Frame() { draw() } }
+    }
+
+    private var shown: PhotoEdit {
+        var shown = edit
+        if isCropping { shown.frame = Frame() }
+        return shown
+    }
+
     private var opened = PhotoEdit()
     private var source: PhotoSource?
     private var small: CIImage?
@@ -91,8 +102,8 @@ final class EditorModel {
         guard drawing == nil, let small else { return }
         drawing = Task {
             var drawn: PhotoEdit?
-            while drawn != edit {
-                let now = edit
+            while drawn != shown {
+                let now = shown
                 let cube = await currentCube()
                 if let image = await Self.render(now, small, cube, context) { picture = image }
                 drawn = now

@@ -109,6 +109,23 @@ struct EditTests {
         #expect(width(at: 240) > width(at: 160) + 5)
     }
 
+    @Test func vignettesGoBothWays() {
+        let frame = CGRect(x: 0, y: 0, width: 300, height: 200)
+        let photo = CIImage(color: CIColor(red: 0.5, green: 0.5, blue: 0.5)).cropped(to: frame)
+        func light(_ amount: Double, _ x: Double, _ y: Double) -> Float {
+            var edit = PhotoEdit()
+            edit.vignette = amount
+            let result = edit.apply(to: photo, cube: Cube(ColorEdit()))
+            #expect(result.extent == frame)
+            return pixel(of: result, at: CGPoint(x: x, y: y)).x
+        }
+        let plain = light(0, 2, 2)
+        #expect(light(1, 2, 2) < plain - 0.1)
+        #expect(light(-1, 2, 2) > 0.9)
+        #expect(light(-0.5, 2, 2) > plain + 0.1 && light(-0.5, 2, 2) < light(-1, 2, 2))
+        for amount in [-1.0, 1] { #expect(abs(light(amount, 150, 100) - plain) < 0.03) }
+    }
+
     @Test func framesAddAndNeverCut() {
         let photo = CIImage(color: .red).cropped(to: CGRect(x: 10, y: 20, width: 600, height: 400))
         var frame = Frame()

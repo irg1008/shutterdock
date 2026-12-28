@@ -14,6 +14,7 @@ public struct PhotoEdit: Codable, Equatable, Sendable {
     public var effects = Effects()
     /// From 0 to 1.
     public var sharpness = 0.0
+    /// From -1, white edges, to 1, dark edges.
     public var vignette = 0.0
     public var frame = Frame()
 
@@ -37,7 +38,7 @@ public struct PhotoEdit: Codable, Equatable, Sendable {
         var parts: [String] = []
         if let look, strength > 0 { parts.append("look " + (look.split(separator: ":", maxSplits: 1).last ?? "").replacing(".cube", with: "")) }
         if color != ColorEdit() { parts.append("light and color") }
-        if effects != Effects() || vignette > 0 { parts.append("effects") }
+        if effects != Effects() || vignette != 0 { parts.append("effects") }
         if sharpness > 0 { parts.append("sharpness") }
         if crop != Crop() { parts.append("crop") }
         if frame.color != nil { parts.append("frame") }
@@ -73,6 +74,16 @@ public struct PhotoEdit: Codable, Equatable, Sendable {
             filter.intensity = Float(vignette)
             filter.falloff = 0.5
             result = filter.outputImage?.cropped(to: extent) ?? result
+        }
+        if vignette < 0 {
+            let filter = CIFilter.radialGradient()
+            let corner = Float(hypot(extent.width, extent.height) / 2)
+            filter.center = CGPoint(x: extent.midX, y: extent.midY)
+            filter.radius0 = corner * 0.35
+            filter.radius1 = corner
+            filter.color0 = CIColor(red: 1, green: 1, blue: 1, alpha: 0)
+            filter.color1 = CIColor(red: 1, green: 1, blue: 1, alpha: min(1, -vignette))
+            result = filter.outputImage?.composited(over: result).cropped(to: extent) ?? result
         }
         return frame.apply(to: result)
     }

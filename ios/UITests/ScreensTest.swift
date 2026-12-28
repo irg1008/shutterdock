@@ -16,9 +16,9 @@ final class ScreensTest: XCTestCase {
         if (testRun?.totalFailureCount ?? 0) > 0 { shot("99-failed") }
     }
 
-    private func shot(_ name: String) {
+    private func shot(_ name: String, settles: Bool = true) {
         // Lets animations and thumbnails settle.
-        Thread.sleep(forTimeInterval: 1.5)
+        if settles { Thread.sleep(forTimeInterval: 1.5) }
         let picture = XCTAttachment(screenshot: app.screenshot())
         picture.name = name
         picture.lifetime = .keepAlways
@@ -361,12 +361,18 @@ final class ScreensTest: XCTestCase {
         app.sliders.firstMatch.adjust(toNormalizedSliderPosition: 0.9)
         app.buttons["Light leak"].tap()
         app.sliders.firstMatch.adjust(toNormalizedSliderPosition: 0.6)
+        app.scrollViews.firstMatch.swipeLeft()
+        app.buttons["Vignette"].tap()
+        app.sliders.firstMatch.adjust(toNormalizedSliderPosition: 0.1)
         shot("44-effects")
         app.buttons["Crop"].tap()
         app.buttons["Square"].tap()
         app.buttons["Vertical"].tap()
         app.sliders.firstMatch.adjust(toNormalizedSliderPosition: 0.9)
+        shot("58-tilt-guides", settles: false)
         shot("38-crop")
+        app.descendants(matching: .any)["Edited photo"].firstMatch.pinch(withScale: 1.6, velocity: 1)
+        shot("59-crop-guides", settles: false)
         app.buttons["Save"].tap()
         app.buttons["Save as a copy"].tap()
         XCTAssert(app.buttons["Save"].waitForNonExistence(timeout: 60))

@@ -57,6 +57,7 @@ struct EditorScreen: View {
             Text(model.problem ?? "")
         }
         .sensoryFeedback(.selection, trigger: tool)
+        .onChange(of: tool) { model.isCropping = tool == .crop }
     }
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
@@ -114,6 +115,7 @@ struct EditorScreen: View {
         ZStack {
             if let picture = showsBefore ? model.before : model.picture {
                 Image(decorative: picture, scale: 1).resizable().scaledToFit()
+                    .overlay { if tool == .crop { CropGuides(crop: model.edit.crop).transition(.opacity) } }
                     .accessibilityElement()
                     .accessibilityLabel(showsBefore ? "Original photo" : "Edited photo")
             } else {
@@ -121,7 +123,7 @@ struct EditorScreen: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .padding(.horizontal, tool == .crop ? 16 : 0)
+        .padding(tool == .crop ? 16 : 0)
         .contentShape(.rect)
         .modifier(CropGestures(crop: $model.edit.crop, shape: model.shape, isActive: tool == .crop))
         .modifier(Zoom(isActive: tool != .crop))
@@ -246,6 +248,76 @@ private struct Zoom: ViewModifier {
     private func inside(_ offset: CGSize) -> CGSize {
         let (x, y) = (size.width * (scale - 1) / 2, size.height * (scale - 1) / 2)
         return CGSize(width: min(x, max(-x, offset.width)), height: min(y, max(-y, offset.height)))
+    }
+}
+
+/// The edge of what is kept, and lines to line things up with while it moves.
+private struct CropGuides: View {
+    let crop: Crop
+    /// How many parts the lines cut each side into. Nil while nothing moves.
+    @State private var parts: Int?
+
+    var body: some View {
+        ZStack {
+            // Dark below white, to be seen on any photo.
+            ForEach([3, 9], id: \.self) { count in
+                ZStack {
+                    GridLines(parts: count).stroke(.black.opacity(0.3), lineWidth: 1.5)
+                    GridLines(parts: count).stroke(.white.opacity(count == 3 ? 0.85 : 0.6), lineWidth: count == 3 ? 0.8 : 0.5)
+                }
+                .opacity(parts == count ? 1 : 0)
+            }
+            Rectangle().strokeBorder(.white, lineWidth: 1)
+            Corners().stroke(.white, style: StrokeStyle(lineWidth: 4, lineCap: .square)).padding(-2)
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+        .onChange(of: crop) { old, new in
+            if old.angle != new.angle || old.vertical != new.vertical || old.horizontal != new.horizontal {
+                show(9)
+            } else if old.zoom != new.zoom || old.x != new.x || old.y != new.y {
+                show(3)
+            }
+        }
+        .task(id: crop) {
+            try? await Task.sleep(for: .seconds(1))
+            if !Task.isCancelled { withAnimation(.easeOut(duration: 0.3)) { parts = nil } }
+        }
+    }
+
+    private func show(_ count: Int) {
+        if parts != count { withAnimation(.easeOut(duration: 0.15)) { parts = count } }
+    }
+}
+
+private struct GridLines: Shape {
+    let parts: Int
+
+    func path(in frame: CGRect) -> Path {
+        Path { path in
+            for line in 1..<parts {
+                let share = Double(line) / Double(parts)
+                path.move(to: CGPoint(x: frame.minX + frame.width * share, y: frame.minY))
+                path.addLine(to: CGPoint(x: frame.minX + frame.width * share, y: frame.maxY))
+                path.move(to: CGPoint(x: frame.minX, y: frame.minY + frame.height * share))
+                path.addLine(to: CGPoint(x: frame.maxX, y: frame.minY + frame.height * share))
+            }
+        }
+    }
+}
+
+private struct Corners: Shape {
+    func path(in frame: CGRect) -> Path {
+        let length = min(22, frame.width / 4, frame.height / 4)
+        return Path { path in
+            for (x, inX) in [(frame.minX, length), (frame.maxX, -length)] {
+                for (y, inY) in [(frame.minY, length), (frame.maxY, -length)] {
+                    path.move(to: CGPoint(x: x + inX, y: y))
+                    path.addLine(to: CGPoint(x: x, y: y))
+                    path.addLine(to: CGPoint(x: x, y: y + inY))
+                }
+            }
+        }
     }
 }
 
@@ -415,7 +487,7 @@ private struct Setting: Identifiable {
         Setting(name: "Halation", symbol: "lightbulb", path: \.effects.halation, range: 0...1),
         Setting(name: "Light leak", symbol: "sun.horizon", path: \.effects.leak, range: 0...1),
         Setting(name: "Grain", symbol: "circle.dotted", path: \.effects.grain, range: 0...1),
-        Setting(name: "Vignette", symbol: "camera.filters", path: \.vignette, range: 0...1),
+        Setting(name: "Vignette", symbol: "camera.filters", path: \.vignette),
     ]
 
     @MainActor static let adjust = [
