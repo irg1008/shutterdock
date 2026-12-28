@@ -97,13 +97,50 @@ actor LumixCamera: CameraSession {
         await turn.enter()
         defer { turn.leave() }
         try Task.checkCancellation()
+        if file.isFromRAW {
+            // The whole file comes first, because the camera may ignore requests for a part of it.
+            let raw = CameraFile(kind: .raw, name: url.lastPathComponent, size: nil, location: file.location)
+            let parts = folder.appending(path: "original")
+            try FileManager.default.createDirectory(at: parts, withIntermediateDirectories: true)
+            defer { try? FileManager.default.removeItem(at: parts) }
+            let original = try await fetchWhole(raw, url, to: parts, progress: progress)
+            let handle = try FileHandle(forReadingFrom: original)
+            defer { try? handle.close() }
+            return try await makeJPEG(file, to: folder, progress: { _ in }) { offset, length in
+                try handle.seek(toOffset: UInt64(offset))
+                return try handle.read(upToCount: length) ?? Data()
+            } original: { _ in original }
+        }
+        return DownloadedFile(url: try await fetchWhole(file, url, to: folder, progress: progress), isReduced: false)
+    }
+
+    private func fetchWhole(
+        _ file: CameraFile, _ url: URL, to folder: URL, progress: @escaping ProgressHandler
+    ) async throws -> URL {
         let target = file.destination(in: folder)
         try await HTTPDownload(name: file.name, target: target, progress: progress)
             .run(url, configuration: Self.configuration)
         let handle = try FileHandle(forReadingFrom: target)
         defer { try? handle.close() }
         try file.checkStart(try handle.read(upToCount: 16) ?? Data())
-        return DownloadedFile(url: target, isReduced: false)
+        return target
+    }
+
+    func size(of file: CameraFile) async throws -> Int? {
+        if let size = file.size { return size }
+        guard let url = file.url else { return nil }
+        await turn.enter()
+        defer { turn.leave() }
+        try Task.checkCancellation()
+        do {
+            // Only the start of the answer matters.
+            let (bytes, response) = try await session.bytes(for: URLRequest(url: url))
+            bytes.task.cancel()
+            return (response as? HTTPURLResponse)?.statusCode == 200 ? response.fileSize.map(Int.init) : nil
+        } catch let error as URLError {
+            if error.code == .cancelled { throw CancellationError() }
+            throw CameraError.connectionLost
+        }
     }
 
     func disconnect() async {

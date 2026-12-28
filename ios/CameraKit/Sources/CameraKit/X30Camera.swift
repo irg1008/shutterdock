@@ -119,10 +119,16 @@ actor X30Camera: CameraSession {
         if let known = viewed.first(where: { $0.file == file }) {
             let url = file.destination(in: folder)
             try known.data.write(to: url)
-            progress(1)
+            progress(Received(done: known.data.count, total: known.data.count))
             return DownloadedFile(url: url, isReduced: known.data.jpegLongestSide.map { $0 < 3000 } ?? false)
         }
         return try await transfer(file, small: false, to: folder, progress: progress)
+    }
+
+    func size(of file: CameraFile) async throws -> Int? {
+        guard case .handle(let handle) = file.location else { return nil }
+        // Without the preparation, the camera answers with a placeholder.
+        return try await prepared(small: false) { try await describe(handle)?.size }
     }
 
     private func hasSmallCopies() async throws -> Bool {

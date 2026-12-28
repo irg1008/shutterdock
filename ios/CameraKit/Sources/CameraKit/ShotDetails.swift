@@ -168,6 +168,8 @@ struct TIFFReader {
         let type: Int
         let count: Int
         let offset: Int
+        /// The number itself, for entries small enough to hold it.
+        let inline: Int
     }
 
     private static let sizes = [1: 1, 2: 1, 3: 2, 4: 4, 5: 8, 6: 1, 7: 1, 8: 2, 9: 4, 10: 8]
@@ -184,6 +186,13 @@ struct TIFFReader {
     init(littleEndian data: Data) {
         bytes = [UInt8](data)
         isLittle = true
+    }
+
+    /// Tables from further into a file.
+    init?(_ data: Data, isLittle: Bool) {
+        guard !data.isEmpty else { return nil }
+        bytes = [UInt8](data)
+        self.isLittle = isLittle
     }
 
     /// A RAW file is one itself, and a JPEG has one inside.
@@ -209,7 +218,10 @@ struct TIFFReader {
             guard place + 12 <= bytes.count else { break }
             let (type, count) = (number(place + 2, 2), number(place + 4, 4))
             let fits = count * (Self.sizes[type] ?? 1) <= 4
-            found[number(place, 2)] = Entry(type: type, count: count, offset: fits ? place + 8 : number(place + 8, 4))
+            found[number(place, 2)] = Entry(
+                type: type, count: count, offset: fits ? place + 8 : number(place + 8, 4),
+                inline: number(place + 8, type == 3 ? 2 : 4)
+            )
         }
         return found
     }
@@ -217,6 +229,17 @@ struct TIFFReader {
     func integer(_ entry: Entry) -> Int? {
         guard [3, 4].contains(entry.type), entry.count > 0 else { return nil }
         return number(entry.offset, entry.type == 3 ? 2 : 4)
+    }
+
+    func integers(_ entry: Entry) -> [Int] {
+        guard entry.type == 4, entry.count < 16 else { return [] }
+        return (0..<entry.count).map { number(entry.offset + 4 * $0, 4) }
+    }
+
+    /// Nil when some of it lies beyond the part that was read.
+    func value(of entry: Entry) -> Data? {
+        guard let size = Self.sizes[entry.type], entry.offset + size * entry.count <= bytes.count else { return nil }
+        return Data(bytes[entry.offset..<entry.offset + size * entry.count])
     }
 
     func fraction(_ entry: Entry, _ index: Int = 0) -> Double? {

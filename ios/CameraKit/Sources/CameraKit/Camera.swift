@@ -48,9 +48,11 @@ public enum Brand: String, CaseIterable, Codable, Identifiable, Sendable {
 
     public func estimate(_ files: [CameraFile]) -> (bytes: Int, seconds: Double) {
         files.reduce(into: (0, 0)) { total, file in
-            let bytes = file.size ?? typicalSize(file.kind)
+            // The GX8 sends the whole RAW, and the Nikons only the JPEG inside it.
+            let kind = file.isFromRAW && self == .panasonic ? .raw : file.kind
+            let bytes = file.size ?? (file.isFromRAW && self == .nikon ? 3_200_000 : typicalSize(kind))
             total.bytes += bytes
-            total.seconds += Double(bytes) / typicalSpeed(file.kind)
+            total.seconds += Double(bytes) / typicalSpeed(kind)
         }
     }
 
@@ -118,6 +120,29 @@ public struct CameraFile: Hashable, Sendable {
     /// Nil when the camera doesn't say before the download.
     public let size: Int?
     let location: Location
+    /// The camera has only the RAW, so this JPEG has to come out of it.
+    public private(set) var isFromRAW = false
+
+    public func with(size: Int) -> CameraFile {
+        var copy = CameraFile(kind: kind, name: name, size: size, location: location)
+        copy.isFromRAW = isFromRAW
+        return copy
+    }
+
+    fileprivate var asJPEG: CameraFile {
+        var copy = CameraFile(
+            kind: .jpeg, name: name.replacing(/\.[^.]*$/, with: "") + ".JPG", size: nil, location: location
+        )
+        copy.isFromRAW = true
+        return copy
+    }
+
+    init(kind: Kind, name: String, size: Int?, location: Location) {
+        self.kind = kind
+        self.name = name
+        self.size = size
+        self.location = location
+    }
 }
 
 /// One press of the shutter: a JPEG, a RAW, or both. Or one video.
@@ -140,7 +165,7 @@ public struct Shot: Identifiable, Hashable, Sendable {
     public func files(for format: DownloadFormat) -> [CameraFile] {
         if let video { return [video] }
         return switch format {
-        case .jpeg: [jpeg ?? raw].compactMap(\.self)
+        case .jpeg: [jpeg ?? raw?.asJPEG].compactMap(\.self)
         case .raw: [raw ?? jpeg].compactMap(\.self)
         case .both: [jpeg, raw].compactMap(\.self)
         }
@@ -161,7 +186,14 @@ public struct DownloadedFile: Sendable {
     public let isReduced: Bool
 }
 
-public typealias ProgressHandler = @Sendable (Double) -> Void
+/// Bytes of one file so far.
+public struct Received: Sendable {
+    public let done: Int
+    /// Nil when the camera doesn't say.
+    public let total: Int?
+}
+
+public typealias ProgressHandler = @Sendable (Received) -> Void
 
 /// A connection to one camera. It only reads: nothing here deletes, changes or takes photos.
 public protocol CameraSession: Actor {
@@ -176,10 +208,14 @@ public protocol CameraSession: Actor {
     /// The start of the original file, which says how the photo was taken.
     func beginning(of shot: Shot) async throws -> Data
     func download(_ file: CameraFile, to folder: URL, progress: @escaping ProgressHandler) async throws -> DownloadedFile
+    /// For files listed without their size. Nil when the camera doesn't say.
+    func size(of file: CameraFile) async throws -> Int?
     func disconnect() async
 }
 
 extension CameraSession {
+    public func size(of file: CameraFile) async throws -> Int? { file.size }
+
     public func model(from shot: Shot?) async throws -> String? {
         guard let shot else { return nil }
         return ShotDetails(try await beginning(of: shot))?.camera
@@ -197,6 +233,7 @@ public enum CameraError: LocalizedError, Equatable {
     case refused(String)
     case incomplete(String)
     case tooLarge(String)
+    case noJPEG(String)
 
     public var errorDescription: String? {
         switch self {
@@ -208,6 +245,8 @@ public enum CameraError: LocalizedError, Equatable {
         case .connectionLost: "The connection to the camera was lost."
         case .refused(let detail): "The camera refused a request (\(detail))."
         case .incomplete(let name): "\(name) didn't arrive complete."
+        case .noJPEG(let name):
+            "\(name) can't be made from its RAW file on this iPhone. Choose RAW to get the original."
         case .tooLarge(let name): "\(name) is over 4 GB, too large for this camera to send over wifi."
         }
     }

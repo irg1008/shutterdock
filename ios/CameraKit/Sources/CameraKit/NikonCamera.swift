@@ -98,11 +98,23 @@ actor NikonCamera: CameraSession {
     func download(
         _ file: CameraFile, to folder: URL, progress: @escaping ProgressHandler
     ) async throws -> DownloadedFile {
-        guard case .handle(let handle) = file.location, let size = file.size else {
-            throw CameraError.refused("file")
-        }
+        guard case .handle(let handle) = file.location else { throw CameraError.refused("file") }
         await turn.enter()
         defer { turn.leave() }
+        if file.isFromRAW {
+            return try await makeJPEG(file, to: folder, progress: progress) { offset, length in
+                try await request(PTP.getPartialObject, [handle, UInt32(offset), UInt32(length)])
+            } original: { parts in
+                guard let info = ObjectInfo(handle: handle, try await request(PTP.getObjectInfo, [handle])) else {
+                    throw CameraError.refused(file.name)
+                }
+                let raw = CameraFile(kind: .raw, name: info.name, size: info.size, location: file.location)
+                return try await fetchFile(raw, size: info.size, to: parts, progress: progress) { offset, length in
+                    try await request(PTP.getPartialObject, [handle, offset, length])
+                }.url
+            }
+        }
+        guard let size = file.size else { throw CameraError.refused("file") }
         return try await fetchFile(file, size: size, to: folder, progress: progress) { offset, length in
             try await request(PTP.getPartialObject, [handle, offset, length])
         }

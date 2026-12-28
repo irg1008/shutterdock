@@ -101,6 +101,26 @@ def tagged(jpeg, tags):
     return jpeg[:2] + b"\xff\xe1" + struct.pack(">H", len(tags) + 2) + tags + jpeg[2:]
 
 
+def raw(tags, jpeg, tag):
+    """A RAW file with a JPEG inside, where the camera keeps it: 0x14A on Nikons and 0x2E on Panasonics."""
+    content = bytearray(tags[6:])
+    start = struct.unpack_from("<I", content, 4)[0]
+    count = struct.unpack_from("<H", content, start)[0]
+    entries = [bytes(content[start + 2 + 12 * i :][:12]) for i in range(count)]
+    # Nikons keep it further in than the app reads at first.
+    place = 70_000
+    if tag == 0x14A:
+        extra = struct.pack("<HHII", tag, 4, 1, place)
+        inside = struct.pack("<HHHIIHHIIHHII4x", 3, 0x100, 4, 1, 1800, 0x201, 4, 1, place + 100, 0x202, 4, 1, len(jpeg))
+    else:
+        extra, inside = struct.pack("<HHII", tag, 7, len(jpeg), place + 100), b""
+    content += bytes(len(content) % 2)
+    struct.pack_into("<I", content, 4, len(content))
+    content += struct.pack("<H", count + 1) + b"".join(sorted([*entries, extra], key=lambda entry: entry[:2][::-1])) + bytes(4)
+    content += bytes(place - len(content)) + inside
+    return bytes(content) + bytes(place + 100 - len(content)) + jpeg + b"r" * 1_000_000
+
+
 FULL = [picture(seed) for seed in range(24)]
 SMALL = [picture(seed, (320, 214)) for seed in range(24)]
 FUJIFILM, D5300, V3, PANASONIC = (
@@ -155,7 +175,7 @@ class Nikon(test_d5300_test.FakeCamera):
             # Every third photo is RAW only, as on the owner's card.
             if i % 3 != 2:
                 items[0x291A0000 + number] = (0x3801, f"DSC_{number:04}.JPG", tagged(FULL[seed], tags[seed]), taken(i))
-            items[0x091A0000 + number] = (0x3000, f"DSC_{number:04}.NEF", tags[seed][6:] + b"r" * 1_400_000, taken(i))
+            items[0x091A0000 + number] = (0x3000, f"DSC_{number:04}.NEF", raw(tags[seed], FULL[seed], 0x14A), taken(i))
         super().__init__(items=items, port=port)
         threading.Thread(target=self.keep_serving, daemon=True).start()
 
@@ -184,7 +204,7 @@ class GX8(test_gx8_test.FakeCamera):
             return self.reply({"T": SMALL, "L": VIEW}[match[1]][seed] if match[1] != "O" else tagged(FULL[seed], PANASONIC[seed]))
         if self.path.endswith((".RW2", ".RAW")):
             seed = int(self.path[3:7]) % 24
-            return self.reply(b"IIU\0" + PANASONIC[seed][10:] + b"r" * 1_400_000)
+            return self.reply(b"IIU\0" + raw(PANASONIC[seed], FULL[seed], 0x2E)[4:])
         if self.path.endswith(".MP4"):
             # Like the GX800, with the size only in its own header.
             self.send_response(200)

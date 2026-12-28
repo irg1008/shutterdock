@@ -17,6 +17,9 @@ targets:
     sources: [Sources]
     dependencies:
       - package: CameraKit
+        product: CameraKit
+      - package: CameraKit
+        product: EditKit
     settings:
       base:
         # Never change this: iOS would treat a new value as a different app and lose its data.

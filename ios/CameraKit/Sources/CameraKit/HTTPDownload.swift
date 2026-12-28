@@ -1,6 +1,14 @@
 import Foundation
 import Synchronization
 
+extension URLResponse {
+    /// Some Lumix cameras only give the size of a video in their own header.
+    var fileSize: Int64? {
+        if expectedContentLength >= 0 { return expectedContentLength }
+        return (self as? HTTPURLResponse)?.value(forHTTPHeaderField: "X-FILE_SIZE").flatMap { Int64($0) }
+    }
+}
+
 /// Streams one file to disk with progress, and fails if any byte is missing.
 final class HTTPDownload: NSObject, URLSessionDataDelegate {
     private struct State {
@@ -47,21 +55,19 @@ final class HTTPDownload: NSObject, URLSessionDataDelegate {
     ) {
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         state.withLock {
-            // Some Lumix cameras only give the size of a video in their own header.
-            let size = (response as? HTTPURLResponse)?.value(forHTTPHeaderField: "X-FILE_SIZE").flatMap { Int64($0) }
-            $0.expected = response.expectedContentLength >= 0 ? response.expectedContentLength : size ?? -1
+            $0.expected = response.fileSize ?? -1
             if status != 200 { $0.failure = .refused("\(status)") }
         }
         completionHandler(status == 200 ? .allow : .cancel)
     }
 
     func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
-        let fraction = state.withLock { state -> Double? in
+        let received = state.withLock { state in
             do { try state.output?.write(contentsOf: data) } catch { state.failure = .incomplete(name) }
             state.received += Int64(data.count)
-            return state.expected > 0 ? Double(state.received) / Double(state.expected) : nil
+            return Received(done: Int(state.received), total: state.expected > 0 ? Int(state.expected) : nil)
         }
-        if let fraction { progress(fraction) }
+        progress(received)
     }
 
     func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: (any Error)?) {

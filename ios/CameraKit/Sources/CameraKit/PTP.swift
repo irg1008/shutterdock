@@ -125,7 +125,7 @@ func fetchFile(
         }
         try output.write(contentsOf: data)
         received += data.count
-        progress(Double(received) / Double(size))
+        progress(Received(done: received, total: size))
     }
     guard size > 0, received == size else { throw CameraError.incomplete(file.name) }
     return DownloadedFile(url: url, isReduced: longestSide.map { $0 < 3000 } ?? false)

@@ -67,7 +67,7 @@ struct CameraTests {
             let target = try folder()
             let progress = Highest()
             let file = try #require(shots[1].jpeg)
-            let result = try await camera.download(file, to: target) { progress.add($0) }
+            let result = try await camera.download(file, to: target) { progress.add(Double($0.done) / Double($0.total ?? 0)) }
             #expect(result.url.lastPathComponent == "DSCF2349.JPG")
             #expect(progress.value == 1)
             // The pictures are 1800 pixels wide, so they look like the camera's reduced copies.
@@ -183,6 +183,36 @@ struct CameraTests {
                 let result = try await camera.download(file, to: target) { _ in }
                 #expect(try Data(contentsOf: result.url).count == file.size)
             }
+        }
+    }
+
+    @Test(arguments: [Fake.d5300, .v3, .gx8]) func rawOnlyPhotosGiveAJPEG(_ id: Fake) async throws {
+        try await withCamera(id) { camera in
+            let shots = try await camera.nextShots(12)
+            // The GX8's newest photo, and on the Nikons one taken with the camera on its side.
+            let shot = shots[id == .gx8 ? 0 : 11]
+            #expect(shot.jpeg == nil && shot.raw != nil)
+            let file = try #require(shot.files(for: .jpeg).first)
+            #expect(file.kind == .jpeg && file.isFromRAW && file.name.hasSuffix(".JPG"))
+            let result = try await camera.download(file, to: try folder()) { _ in }
+            let data = try Data(contentsOf: result.url)
+            #expect(data.isJPEG && data.jpegLongestSide == 1800)
+            // iOS can't convert the GX8's made-up RAW, so this is the preview inside it.
+            #expect(result.isReduced == (id == .gx8))
+            let details = try #require(ShotDetails(data))
+            #expect(details.camera == id.name && details.summary.count == 4)
+            #expect(details.lens == [Fake.d5300: "18–140 mm ƒ/3.5–5.6", .v3: "1 NIKKOR 18.5mm f/1.8"][id])
+            if id != .gx8 { #expect(data.exifOrientation == 8) }
+            #expect(shot.files(for: .raw).first?.kind == .raw)
+        }
+    }
+
+    @Test(arguments: Fake.allCases) func videosSayTheirSize(_ id: Fake) async throws {
+        try await withCamera(id) { camera in
+            let video = try #require(try await allShots(camera).first { $0.video != nil }?.video)
+            let size = try #require(try await camera.size(of: video))
+            let result = try await camera.download(video, to: try folder()) { _ in }
+            #expect(try Data(contentsOf: result.url).count == size)
         }
     }
 
