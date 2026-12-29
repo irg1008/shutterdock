@@ -3,7 +3,7 @@
   "nonRenewingSubscriptions": [],
   "products": [
     {
-      "displayPrice": "4.99",
+      "displayPrice": "1.99",
       "internalID": "6E0A0001",
       "localizations": [
         {
@@ -29,7 +29,7 @@
       "name": "Pro",
       "subscriptions": [
         {
-          "displayPrice": "9.99",
+          "displayPrice": "4.99",
           "internalID": "6E0A0002",
           "localizations": [
             {

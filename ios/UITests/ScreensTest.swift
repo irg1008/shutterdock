@@ -600,7 +600,7 @@ final class ScreensTest: XCTestCase {
         let buy = app.buttons["Get Pro"]
         let price = app.descendants(matching: .any)["Pro price"].firstMatch
         XCTAssert(price.waitForExistence(timeout: 30))
-        XCTAssert(price.label.contains("4.99"), price.label)
+        XCTAssert(price.label.contains("1.99"), price.label)
         shot("110-pro-many")
         app.buttons["Close"].tap()
         XCTAssert(buy.waitForNonExistence(timeout: 10))
