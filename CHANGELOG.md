@@ -2,7 +2,7 @@
 
 Versions follow [semantic versioning](https://semver.org): the last number is for fixes, the middle one for new features. 1.0.0 will be the first App Store version. The number in brackets inside the app is the build.
 
-## Next
+## 0.6.0
 
 ### New
 
