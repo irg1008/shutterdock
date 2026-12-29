@@ -289,7 +289,10 @@ nonisolated enum PhotoLibrary {
             PHAssetResourceManager.default().requestData(for: file, options: options) { part in
                 if let data = start.add(part) { continuation.resume(returning: data) }
             } completionHandler: { _ in
-                if let data = start.finish() { continuation.resume(returning: data) }
+                if let data = start.finish() {
+                    log.notice("details: \(data.count) bytes, HEIC \(isHEIC), found \(ShotDetails(data) != nil)")
+                    continuation.resume(returning: data)
+                }
             }
         }
     }

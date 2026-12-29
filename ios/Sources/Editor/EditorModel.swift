@@ -227,7 +227,8 @@ final class EditorModel {
         phase = .saving
         defer { phase = .ready }
         do {
-            try await Task.detached(operation: work).value
+            // At a lower priority, Photos opens a second connection to its database first, which can take a minute.
+            try await Task.detached(priority: .userInitiated, operation: work).value
             return true
         } catch {
             // Photos asks before changing a photo, and saying no isn't a problem.

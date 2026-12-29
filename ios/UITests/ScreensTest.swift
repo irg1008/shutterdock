@@ -402,12 +402,13 @@ final class ScreensTest: XCTestCase {
         XCTAssert(app.buttons["Edit"].waitForExistence(timeout: 30))
         shot("83-iphone-photo")
         app.buttons["Photo details"].tap()
+        let found = app.staticTexts["iPhone X"].waitForExistence(timeout: 15)
         shot("84-iphone-details")
-        app.swipeDown(velocity: .fast)
+        for _ in 0..<4 where app.navigationBars["Details"].exists { app.swipeDown(velocity: .fast) }
         XCTAssert(app.buttons["Edit"].waitForExistence(timeout: 10))
         app.buttons["Edit"].tap()
-        waitUntilEnabled(app.buttons["Look Mono"])
-        app.buttons["Look Mono"].tap()
+        waitUntilEnabled(app.buttons["Look Golden"])
+        app.buttons["Look Golden"].tap()
         save("Save to this photo")
         app.navigationBars.buttons.firstMatch.tap()
         XCTAssert(photos.matching(NSPredicate(format: "label CONTAINS ', edited'")).firstMatch.waitForExistence(timeout: 30))
@@ -427,6 +428,7 @@ final class ScreensTest: XCTestCase {
         app.tabBars.buttons["Cameras"].tap()
         XCTAssert(app.staticTexts["In your Library"].waitForExistence(timeout: 20))
         shot("88-iphone-on-home")
+        XCTAssert(found, "The details of an iPhone photo name its camera")
     }
 
     /// In Apple's own picker.
@@ -504,7 +506,6 @@ final class ScreensTest: XCTestCase {
         while brightness(at: middle) < 0.6, Date.now.timeIntervalSince(start) < 60 { Thread.sleep(forTimeInterval: 1) }
         print("time: the saved photo showed after \(Date.now.timeIntervalSince(start)) s")
         shot("74-lens-saved-later")
-        for page in app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Photo'")).allElementsBoundByIndex { print("time: the page at", page.frame) }
         XCTAssertGreaterThan(brightness(at: middle), 0.6)
         app.buttons["Edit"].tap()
         waitUntilEnabled(app.buttons["Look Mono"])

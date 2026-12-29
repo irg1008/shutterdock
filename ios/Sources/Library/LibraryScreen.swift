@@ -813,6 +813,9 @@ private struct AssetPage: View {
                     .accessibilityLabel("Play video")
                 }
             }
+            .onScrollVisibilityChange(threshold: 0.5) { isVisible in
+                PhotoLibrary.log.notice("page \(asset.localIdentifier.prefix(8), privacy: .public) visible \(isVisible)")
+            }
             .fullScreenCover(isPresented: $isPlaying) { PlayerScreen(asset: asset) }
             .task(id: library.version) {
                 let asset = PhotoLibrary.latest([asset])[0]
