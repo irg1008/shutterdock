@@ -4,6 +4,8 @@ Versions follow [semantic versioning](https://semver.org): the last number is fo
 
 ## 0.5.0
 
+The first version to download. It moves photos from a Fujifilm X30, Nikon D5300, Nikon 1 V3 or Panasonic GX8 to your iPhone over wifi, edits them, and keeps track of where you posted them. The versions below were test builds.
+
 ### New
 
 - Curves for light, red, green and blue, drawn over the photo.
@@ -27,6 +29,7 @@ Versions follow [semantic versioning](https://semver.org): the last number is fo
 - A look now goes on top of the effects, so a black and white look also takes the color out of flares and light leaks.
 - The choices in Lens, Crop and Frame look the same.
 - A black frame no longer blends into the editor.
+- After "Save as a copy", the viewer no longer stays on the first photo.
 
 ## 0.4.0
 
