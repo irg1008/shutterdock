@@ -59,6 +59,7 @@ struct ShareScreen: View {
                 .padding(.horizontal)
                 .accessibilityIdentifier("Share now")
             }
+            .padding(.top, 16)
             .padding(.bottom, 8)
             .navigationTitle(title)
             .navigationSubtitle(subtitle)
