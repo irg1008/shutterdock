@@ -300,6 +300,56 @@ struct EditTests {
         _ = average { $0.effects.haze = -1; $0.effects.glow = 1 }
     }
 
+    /// A wood with small lights in front of a bright sky, in any size.
+    private func wood(_ size: CGSize) throws -> CIImage {
+        let context = try #require(CGContext(
+            data: nil, width: Int(size.width), height: Int(size.height), bitsPerComponent: 8, bytesPerRow: 0,
+            space: try #require(CGColorSpace(name: CGColorSpace.sRGB)), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+        ))
+        context.scaleBy(x: size.width / 300, y: size.height / 200)
+        for y in 0..<200 {
+            let light = Double(y) / 200
+            context.setFillColor(red: 0.15 + 0.8 * light, green: 0.2 + 0.6 * light, blue: 0.3 + 0.35 * light, alpha: 1)
+            context.fill(CGRect(x: 0, y: y, width: 300, height: 1))
+        }
+        context.setFillColor(red: 0.06, green: 0.08, blue: 0.07, alpha: 1)
+        context.fill(CGRect(x: 0, y: 0, width: 300, height: 45))
+        for tree in 0..<22 { context.fill(CGRect(x: tree * 14 + tree * 37 % 9, y: 30, width: 3 + tree * 5 % 6, height: 170)) }
+        for lamp in 0..<14 {
+            context.setFillColor(red: 1, green: 0.95, blue: 0.8, alpha: 1)
+            context.fillEllipse(in: CGRect(x: 10 + lamp * 21, y: 12 + lamp * 17 % 40, width: 3, height: 3))
+        }
+        return CIImage(cgImage: try #require(context.makeImage()))
+    }
+
+    /// Saving works on every pixel of the photo, unlike the editor's preview.
+    @Test func largePhotosSaveFast() throws {
+        let photo = try wood(CGSize(width: 6000, height: 4000))
+        let file = URL.temporaryDirectory.appending(path: "\(UUID().uuidString).jpg")
+        defer { try? FileManager.default.removeItem(at: file) }
+        let context = CIContext()
+        func time(_ name: String, _ change: (inout Lens) -> Void) throws {
+            let result = through(photo, change)
+            let time = try ContinuousClock().measure { try PhotoFile.write(result, like: photo, to: file, with: context) }
+            print("time: save \(name) \(time.formatted(.units(allowed: [.milliseconds])))")
+            #expect(time < .seconds(5), "\(name)")
+        }
+        try time("nothing") { _ in }
+        for path in Self.lensEffects { try time("\(path)") { $0[keyPath: path] = 0.8 } }
+        try time("every lens effect") { for path in Self.lensEffects { $0[keyPath: path] = 0.8 } }
+    }
+
+    /// Pictures to look at after a change, since numbers can't tell whether an effect is beautiful.
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["EDIT_PICTURES"] != nil)) func drawPictures() throws {
+        let folder = URL(filePath: try #require(ProcessInfo.processInfo.environment["EDIT_PICTURES"]))
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let photo = try wood(CGSize(width: 1500, height: 1000))
+        for (number, path) in Self.lensEffects.enumerated() {
+            let result = through(photo) { $0[keyPath: path] = 1 }
+            try PhotoFile.write(result, like: photo, to: folder.appending(path: "lens-\(number).jpg"), with: CIContext())
+        }
+    }
+
     private static var lensEffects: [WritableKeyPath<Lens, Double>] { [\.rays, \.flare, \.streaks, \.swirl, \.softEdges, \.fringe] }
 
     /// A light and a grey line on black.

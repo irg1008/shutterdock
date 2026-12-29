@@ -59,6 +59,13 @@ jobs:
           for _ in $(seq 60); do grep -q ready /tmp/fakes.log && exit 0; sleep 1; done
           cat /tmp/fakes.log; exit 1
       - run: swift test --package-path CameraKit
+        env:
+          EDIT_PICTURES: ${{ github.workspace }}/ios/edits
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: edits
+          path: ios/edits
       - if: failure()
         run: cat /tmp/fakes.log
 
@@ -71,7 +78,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        test: [testX30DownloadAndLibrary, testVideo, testGetAllNew, testRawCameras, testCamerasOfABrand, testLostConnection, testAddingBrands, testEditAndShare, testUnreachableCamera, testAppIcon]
+        test: [testX30DownloadAndLibrary, testVideo, testGetAllNew, testRawCameras, testCamerasOfABrand, testLostConnection, testAddingBrands, testEditAndShare, testLensEffects, testUnreachableCamera, testAppIcon]
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7

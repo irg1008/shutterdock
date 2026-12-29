@@ -384,7 +384,8 @@ final class ScreensTest: XCTestCase {
         shot("34-import")
     }
 
-    func testEditAndShare() {
+    /// Leaves the first photo of the Library open.
+    private func openDownloadedPhoto() {
         app.launch()
         // Only in RAW on the simulated Nikon, so the JPEG has to come out of it.
         app.buttons["Connect to Nikon"].tap()
@@ -399,9 +400,52 @@ final class ScreensTest: XCTestCase {
         XCTAssert(app.buttons["Select"].waitForExistence(timeout: 10))
         app.navigationBars.buttons.firstMatch.tap()
         app.tabBars.buttons["Library"].tap()
-        let photos = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Photo,'"))
         XCTAssert(photos.firstMatch.waitForExistence(timeout: 20))
         photos.firstMatch.tap()
+    }
+
+    private var photos: XCUIElementQuery { app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Photo,'")) }
+
+    func testLensEffects() {
+        openDownloadedPhoto()
+        app.buttons["Edit"].tap()
+        waitUntilEnabled(app.buttons["Look Mono"])
+        let picture = app.descendants(matching: .any)["Edited photo"].firstMatch
+        app.buttons["Lens"].tap()
+        let light = app.descendants(matching: .any)["Light"].firstMatch
+        XCTAssertFalse(light.exists)
+        app.sliders.firstMatch.adjust(toNormalizedSliderPosition: 0.9)
+        app.buttons["Flare"].tap()
+        app.sliders.firstMatch.adjust(toNormalizedSliderPosition: 0.8)
+        XCTAssert(light.waitForExistence(timeout: 10))
+        let place = light.frame
+        // The simulator takes seconds to draw these.
+        Thread.sleep(forTimeInterval: 8)
+        shot("69-lens")
+        light.press(forDuration: 0.05, thenDragTo: picture)
+        XCTAssertLessThan(light.frame.midX, place.midX - 10)
+        XCTAssertGreaterThan(light.frame.midY, place.midY + 10)
+        Thread.sleep(forTimeInterval: 8)
+        shot("70-light-moved")
+        app.buttons["Swirl"].tap()
+        app.sliders.firstMatch.adjust(toNormalizedSliderPosition: 0.9)
+        Thread.sleep(forTimeInterval: 8)
+        shot("71-swirl")
+        save("Save as a copy")
+        app.navigationBars.buttons.firstMatch.tap()
+        // The copy keeps its light, so it can be moved again.
+        let copy = photos.matching(NSPredicate(format: "label CONTAINS ', edited'")).firstMatch
+        XCTAssert(copy.waitForExistence(timeout: 30))
+        copy.tap()
+        shot("72-lens-saved")
+        app.buttons["Edit"].tap()
+        waitUntilEnabled(app.buttons["Look Mono"])
+        app.buttons["Lens"].tap()
+        XCTAssert(light.waitForExistence(timeout: 10))
+    }
+
+    func testEditAndShare() {
+        openDownloadedPhoto()
 
         app.buttons["Edit"].tap()
         waitUntilEnabled(app.buttons["Look Mono"])
@@ -445,22 +489,6 @@ final class ScreensTest: XCTestCase {
         app.buttons["Vignette"].tap()
         app.sliders.firstMatch.adjust(toNormalizedSliderPosition: 0.1)
         shot("44-effects")
-        app.buttons["Lens"].tap()
-        let light = app.descendants(matching: .any)["Light"].firstMatch
-        XCTAssertFalse(light.exists)
-        app.sliders.firstMatch.adjust(toNormalizedSliderPosition: 0.9)
-        app.buttons["Flare"].tap()
-        app.sliders.firstMatch.adjust(toNormalizedSliderPosition: 0.8)
-        XCTAssert(light.waitForExistence(timeout: 10))
-        let place = light.frame
-        shot("69-lens")
-        light.press(forDuration: 0.05, thenDragTo: picture)
-        XCTAssertLessThan(light.frame.midX, place.midX - 10)
-        XCTAssertGreaterThan(light.frame.midY, place.midY + 10)
-        shot("70-light-moved")
-        app.buttons["Swirl"].tap()
-        app.sliders.firstMatch.adjust(toNormalizedSliderPosition: 0.9)
-        shot("71-swirl")
         app.buttons["Crop"].tap()
         XCTAssert(app.images["Part to keep"].waitForExistence(timeout: 90))
         app.buttons["Square"].tap()
