@@ -3,8 +3,8 @@ import Foundation
 /// Cameras of a brand that belong together, by the name photographers know. CAMERAS.md has the same list.
 public struct Series: Identifiable, Sendable {
     public enum Status: Equatable, Sendable {
-        /// With the model that was tried for real.
-        case tested(String)
+        /// With at least one real camera. CAMERAS.md says which.
+        case tested
         /// The app can talk to these, but nobody has confirmed one yet.
         case untried
         case soon
@@ -33,13 +33,13 @@ public struct Offer: Identifiable, Sendable {
 private extension Brand {
     var series: [Series] {
         switch self {
-        case .fujifilm: [Series(name: "X compacts", status: .tested("X30")), Series(name: "X mirrorless", status: .untried)]
+        case .fujifilm: [Series(name: "X compacts", status: .tested), Series(name: "X mirrorless", status: .untried)]
         case .nikon:
             [
-                Series(name: "D series", status: .tested("D5300")), Series(name: "Nikon 1", status: .tested("1 V3")),
+                Series(name: "D series", status: .tested), Series(name: "Nikon 1", status: .tested),
                 Series(name: "Z series", status: .soon),
             ]
-        case .panasonic: [Series(name: "Lumix G", status: .tested("GX8")), Series(name: "Lumix S", status: .soon)]
+        case .panasonic: [Series(name: "Lumix G", status: .tested), Series(name: "Lumix S", status: .soon)]
         }
     }
 }

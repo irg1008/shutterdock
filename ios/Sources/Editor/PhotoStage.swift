@@ -329,7 +329,11 @@ struct CropStage: View {
                     .accessibilityLabel("Part to keep")
                     .accessibilityValue(Crop.ratio(of: kept.size))
                     .accessibilityAddTraits(.isImage)
-                if isFree { RatioLabel(ratio: Crop.ratio(of: kept.size), isResizing: resizing != nil) }
+                if isFree {
+                    RatioLabel(ratio: Crop.ratio(of: kept.size), isResizing: resizing != nil)
+                        .padding(.bottom, 14)
+                        .frame(width: frame.width, height: frame.height, alignment: .bottom)
+                }
             }
             .frame(width: frame.width, height: frame.height)
             .position(x: free.midX + moved.width, y: free.midY + moved.height)

@@ -36,7 +36,7 @@ struct AddScreen: View {
                 } header: {
                     Text("Connect a camera")
                 } footer: {
-                    Text("Tested means that it worked with that model. Others of the same series with wifi may work too.")
+                    Text("A tick means that it worked with a real camera of that series. Others with wifi may work too.")
                 }
             }
             .navigationTitle("Add")
@@ -74,12 +74,7 @@ struct AddScreen: View {
         HStack(spacing: 5) {
             Text(series.name.translated)
             switch series.status {
-            case .tested(let model):
-                HStack(spacing: 3) {
-                    Image(systemName: "checkmark.seal.fill").accessibilityHidden(true)
-                    Text("Tested: \(model)")
-                }
-                .foregroundStyle(.tint)
+            case .tested: Image(systemName: "checkmark.seal.fill").foregroundStyle(.tint).accessibilityLabel("Tested")
             case .untried: Text("Not tried yet").foregroundStyle(.secondary)
             case .soon: Text("Soon").foregroundStyle(.secondary)
             }

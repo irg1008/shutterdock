@@ -341,6 +341,16 @@
         }
       }
     },
+    "A tick means that it worked with a real camera of that series. Others with wifi may work too." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La marca indica que funcionó con una cámara real de esa serie. Otras con wifi también pueden funcionar."
+          }
+        }
+      }
+    },
     "About" : {
       "localizations" : {
         "es" : {
@@ -4201,12 +4211,12 @@
         }
       }
     },
-    "Tested means that it worked with that model. Others of the same series with wifi may work too." : {
+    "Tested" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Probada quiere decir que funcionó con ese modelo. Otras de la misma serie con wifi también pueden funcionar."
+            "value" : "Probada"
           }
         }
       }
@@ -4217,16 +4227,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Probada con %@. Otros modelos también pueden funcionar."
-          }
-        }
-      }
-    },
-    "Tested: %@" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Probada: %@"
           }
         }
       }
