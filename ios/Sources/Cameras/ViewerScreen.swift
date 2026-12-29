@@ -99,11 +99,16 @@ struct PagedPhotos<Page: View>: View {
 
     /// Asking a scroll view to start at a photo sometimes leaves it at the first one, so this checks where it is.
     private func goToCurrent() async {
-        guard !isPlaced, let current, let index = ids.firstIndex(of: current) else { return }
+        guard !isPlaced else { return }
+        var arrivals = 0
         for _ in 0..<60 {
+            // Another photo can be picked while this still scrolls to the last one.
+            guard let current, let index = ids.firstIndex(of: current) else { return }
             if place.width > 0 {
-                if place.page == index { break }
-                position.scrollTo(x: Double(index) * place.width)
+                arrivals = place.page == index ? arrivals + 1 : 0
+                // A scroll that was asked for just before can still move it away, so it has to stay there.
+                if arrivals == 2 { break }
+                if arrivals == 0 { position.scrollTo(x: Double(index) * place.width) }
             }
             try? await Task.sleep(for: .milliseconds(30))
             if Task.isCancelled { return }
