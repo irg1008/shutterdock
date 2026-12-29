@@ -817,6 +817,10 @@ final class ScreensTest: XCTestCase {
         shot("106-own-edits")
         // The Library behind has one too.
         app.buttons["Cancel"].firstMatch.tap()
+        // The photos are still chosen, for something else.
+        XCTAssert(app.buttons["Effects"].waitForNonExistence(timeout: 10))
+        XCTAssert(app.navigationBars["2 selected"].exists)
+        app.buttons["Cancel"].tap()
 
         app.buttons["Filter and group"].tap()
         shot("103-filters")
