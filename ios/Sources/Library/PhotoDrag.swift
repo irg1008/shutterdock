@@ -8,6 +8,13 @@ struct DraggedPhotos {
     let photos: [String]
     /// A long press picks photos up too, before it's clear that they will move.
     var isMoving = false
+    /// The album under the finger.
+    fileprivate(set) var target: Target?
+
+    fileprivate struct Target {
+        let id: UUID
+        let take: @MainActor ([String]) -> Void
+    }
 }
 
 /// What the app hands to iOS for a drag. iOS lets go of it when the drag is over, which nothing else tells on iOS 26.
@@ -35,6 +42,15 @@ extension LibraryModel {
     }
 }
 
+private extension LibraryModel {
+    func drop() -> Bool {
+        guard let dragged, let target = dragged.target else { return false }
+        self.dragged = nil
+        target.take(dragged.photos)
+        return true
+    }
+}
+
 private let photoTypes: [UTType] = [.image, .movie]
 
 extension View {
@@ -55,41 +71,40 @@ private struct DragWatch: ViewModifier {
 
         func validateDrop(info: DropInfo) -> Bool { library.dragged != nil }
         func dropEntered(info: DropInfo) { library.dragged?.isMoving = true }
-        // They are here already.
-        func dropUpdated(info: DropInfo) -> DropProposal? { DropProposal(operation: .cancel) }
-        func performDrop(info: DropInfo) -> Bool { false }
+        // Between albums there is nothing to do, since the photos are here already. Over one, iOS can still ask the list around it.
+        func dropUpdated(info: DropInfo) -> DropProposal? { DropProposal(operation: library.dragged?.target == nil ? .cancel : .copy) }
+        func performDrop(info: DropInfo) -> Bool { library.drop() }
     }
 }
 
 private struct PhotoTarget: ViewModifier {
     let take: ([String]) -> Void
     @Environment(LibraryModel.self) private var library
-    @State private var isOver = false
+    @State private var id = UUID()
 
     func body(content: Content) -> some View {
+        // From the drag itself, so that it can't stay large when that ends.
+        let isOver = library.dragged?.target?.id == id
         content
             .scaleEffect(isOver ? 1.08 : 1)
             .animation(.snappy(duration: 0.2), value: isOver)
             .sensoryFeedback(.selection, trigger: isOver) { _, new in new }
-            .onDrop(of: photoTypes, delegate: Target(library: library, isOver: $isOver, take: take))
+            .onDrop(of: photoTypes, delegate: Target(library: library, id: id, take: take))
     }
 
     private struct Target: DropDelegate {
         let library: LibraryModel
-        @Binding var isOver: Bool
+        let id: UUID
         let take: ([String]) -> Void
 
         func validateDrop(info: DropInfo) -> Bool { library.dragged != nil }
-        func dropEntered(info: DropInfo) { isOver = true }
-        func dropExited(info: DropInfo) { isOver = false }
+        func dropEntered(info: DropInfo) { library.dragged?.target = .init(id: id, take: take) }
+        func dropExited(info: DropInfo) { if library.dragged?.target?.id == id { library.dragged?.target = nil } }
         func dropUpdated(info: DropInfo) -> DropProposal? { DropProposal(operation: .copy) }
 
         func performDrop(info: DropInfo) -> Bool {
-            isOver = false
-            guard let photos = library.dragged?.photos else { return false }
-            library.dragged = nil
-            take(photos)
-            return true
+            library.dragged?.target = .init(id: id, take: take)
+            return library.drop()
         }
     }
 }

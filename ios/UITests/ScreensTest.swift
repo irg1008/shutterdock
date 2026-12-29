@@ -812,7 +812,8 @@ final class ScreensTest: XCTestCase {
         picture.swipeLeft()
         wait(for: [expectation(for: hasHaze, evaluatedWith: nil)], timeout: 30)
         shot("106-own-edits")
-        app.buttons["Cancel"].tap()
+        // The Library behind has one too.
+        app.buttons["Cancel"].firstMatch.tap()
 
         app.buttons["Filter and group"].tap()
         shot("103-filters")

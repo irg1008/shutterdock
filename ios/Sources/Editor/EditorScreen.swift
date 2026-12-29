@@ -66,7 +66,7 @@ struct EditorScreen: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { toolbar }
         }
-        .preferredColorScheme(.dark)
+        .alwaysDark()
         .interactiveDismissDisabled()
         .task { await model.open() }
         .alert("Edit", isPresented: Binding { model.problem != nil } set: { _ in model.problem = nil }) {

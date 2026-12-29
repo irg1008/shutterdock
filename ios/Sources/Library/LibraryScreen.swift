@@ -1187,7 +1187,7 @@ struct PlayerScreen: View {
             .background(.black)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done", role: .close) { dismiss() } } }
         }
-        .preferredColorScheme(.dark)
+        .alwaysDark()
         .task {
             guard let video = await PhotoLibrary.video(for: asset) else { return failed = true }
             // Without this, the silent switch also mutes videos.
