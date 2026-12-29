@@ -21,16 +21,6 @@
         }
       }
     },
-    "%@ a year" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ al año"
-          }
-        }
-      }
-    },
     "%@ added to %@" : {
       "localizations" : {
         "es" : {
@@ -537,26 +527,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ajustar"
-          }
-        }
-      }
-    },
-    "After %@" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Después del %@"
-          }
-        }
-      }
-    },
-    "After the first month" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Después del primer mes"
           }
         }
       }
@@ -3207,6 +3177,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sin marcar, los cambios solo van a la foto en pantalla. Cada foto conserva siempre su recorte."
+          }
+        }
+      }
+    },
+    "Offer ends %@. New buyers then pay %@ a year." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La oferta termina el %1$@. Después, quien compre pagará %2$@ al año."
+          }
+        }
+      }
+    },
+    "Offer for the first month after launch. New buyers then pay %@ a year." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oferta del primer mes tras el lanzamiento. Después, quien compre pagará %@ al año."
           }
         }
       }

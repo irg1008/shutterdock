@@ -172,13 +172,18 @@ private struct PriceRows: View {
             }
             if price.isOnce, let later = price.later {
                 Divider()
-                HStack {
-                    if let ends { Text("After \(ends.formatted(.dateTime.month(.wide).day()))") } else { Text("After the first month") }
-                    Spacer()
-                    Text("\(later) a year")
+                // Must not read like a free trial, or as if buyers of the offer pay again later.
+                Group {
+                    if let ends {
+                        Text("Offer ends \(ends.formatted(.dateTime.month(.wide).day())). New buyers then pay \(later) a year.")
+                    } else {
+                        Text("Offer for the first month after launch. New buyers then pay \(later) a year.")
+                    }
                 }
-                .font(.subheadline)
+                .font(.footnote)
                 .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .fixedSize(horizontal: false, vertical: true)
             }
         }
         .accessibilityElement(children: .combine)
