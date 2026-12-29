@@ -603,8 +603,10 @@ final class ScreensTest: XCTestCase {
         app.buttons["All looks"].tap()
         XCTAssert(app.buttons["Favorite Golden"].waitForExistence(timeout: 10))
         let make = app.buttons["Save my edit as a look"]
-        for _ in 0..<4 where !make.isHittable { app.swipeUp() }
+        // Under the search field it counts as hittable, but the field gets the tap.
+        for _ in 0..<4 where !make.exists || make.frame.maxY > app.searchFields.firstMatch.frame.minY { app.swipeUp(velocity: .slow) }
         make.tap()
+        XCTAssert(app.alerts.textFields.firstMatch.waitForExistence(timeout: 10))
         app.alerts.textFields.firstMatch.typeText("Mine")
         app.alerts.buttons["Save"].tap()
         XCTAssert(app.buttons["Mine"].waitForExistence(timeout: 20))
