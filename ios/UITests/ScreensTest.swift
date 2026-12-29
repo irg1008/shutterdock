@@ -403,7 +403,7 @@ final class ScreensTest: XCTestCase {
         shot("83-iphone-photo")
         app.buttons["Photo details"].tap()
         shot("84-iphone-details")
-        app.buttons["Done"].firstMatch.tap()
+        app.swipeDown(velocity: .fast)
         XCTAssert(app.buttons["Edit"].waitForExistence(timeout: 10))
         app.buttons["Edit"].tap()
         waitUntilEnabled(app.buttons["Look Mono"])
@@ -504,6 +504,7 @@ final class ScreensTest: XCTestCase {
         while brightness(at: middle) < 0.6, Date.now.timeIntervalSince(start) < 60 { Thread.sleep(forTimeInterval: 1) }
         print("time: the saved photo showed after \(Date.now.timeIntervalSince(start)) s")
         shot("74-lens-saved-later")
+        for page in app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Photo'")).allElementsBoundByIndex { print("time: the page at", page.frame) }
         XCTAssertGreaterThan(brightness(at: middle), 0.6)
         app.buttons["Edit"].tap()
         waitUntilEnabled(app.buttons["Look Mono"])

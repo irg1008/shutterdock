@@ -7,6 +7,10 @@ clean=$(xcrun simctl create clean "iPhone 13 mini")
 xcrun simctl bootstatus "$clean" -b > /dev/null
 xcrun simctl launch "$clean" com.apple.mobileslideshow
 sleep 10
+for file in ~/Library/Developer/CoreSimulator/Devices/"$clean"/data/Media/DCIM/*/*; do
+  sips -g make -g model "$file" | tail -2 | tr '\n' ' '
+  python3 -c "import re,sys; d=open(sys.argv[1],'rb').read(); print('PHOTO', sys.argv[1][-12:], len(d), [(m.start(), d[m.start():m.start()+14]) for m in re.finditer(b'Exif', d)][:5])" "$file"
+done
 xcrun simctl shutdown "$clean"
 
 failed=()
@@ -19,6 +23,10 @@ for test in "$@"; do
   for _ in $(seq 60); do grep -q ready /tmp/fakes.log && break; sleep 1; done
   device=$(xcrun simctl clone "$clean" "$test")
   xcrun simctl bootstatus "$device" -b > /dev/null
+  # Where the app is stuck, if it is: what each of its threads does, once a minute.
+  mkdir -p "screenshots/$test"
+  (n=0; while sleep 60; do n=$((n + 1)); sample ShutterDock 1 -file "screenshots/$test/threads-$n.txt" > /dev/null 2>&1; done) &
+  watcher=$!
   xcodebuild test-without-building -quiet -testProductsPath ScreensTest.xctestproducts \
     -destination "id=$device" -resultBundlePath "$test.xcresult" \
     -only-testing:"ShutterDockUITests/ScreensTest/$test" || {
@@ -28,7 +36,7 @@ for test in "$@"; do
       'subsystem == "io.github.irg1008.wificam" OR (process == "ShutterDock" AND subsystem CONTAINS "photo" AND messageType == error)' | tail -80 | sed 's/^/LOG /'
   }
   xcrun xcresulttool export attachments --path "$test.xcresult" --output-path "screenshots/$test"
-  kill "$fakes"; wait "$fakes" 2> /dev/null
+  kill "$fakes" "$watcher"; wait "$fakes" "$watcher" 2> /dev/null
   xcrun simctl delete "$device"
   cat /tmp/fakes.log
   echo "::endgroup::"

@@ -3,6 +3,7 @@ import EditKit
 import ImageIO
 import Photos
 import Synchronization
+import os
 import UIKit
 import UniformTypeIdentifiers
 
@@ -34,6 +35,7 @@ nonisolated func countText(_ count: Int, videos: Int) -> String {
 /// Everything here is nonisolated: Photos runs its change blocks on its own queue.
 nonisolated enum PhotoLibrary {
     static let downloadsTitle = "All downloads"
+    static let log = Logger(subsystem: "io.github.irg1008.wificam", category: "photos")
 
     /// Albums need full access. With less, photos are still saved but can't be sorted.
     static func requestAccess() async -> Bool {
@@ -49,7 +51,9 @@ nonisolated enum PhotoLibrary {
     ) async throws -> String {
         let album = hasFullAccess ? try await downloadsAlbum() : nil
         let saved = Created()
+        log.notice("save: album ready")
         try await PHPhotoLibrary.shared().performChanges {
+            log.notice("save: in the change")
             let request = PHAssetCreationRequest.forAsset()
             if let taken { request.creationDate = taken }
             for (index, file) in files.enumerated() {
@@ -66,6 +70,7 @@ nonisolated enum PhotoLibrary {
                 PHAssetCollectionChangeRequest(for: collection)?.addAssets([photo] as NSArray)
             }
         }
+        log.notice("save: done")
         remember([saved.id: camera])
         return saved.id
     }

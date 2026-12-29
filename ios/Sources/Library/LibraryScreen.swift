@@ -751,6 +751,7 @@ private struct AssetViewer: View {
         }
         .task(id: current) {
             details = nil
+            PhotoLibrary.log.notice("viewer at \(current?.prefix(8) ?? "none", privacy: .public) of \(assets.map { String($0.localIdentifier.prefix(8)) }, privacy: .public)")
             guard let current else { return }
             let found = await PhotoLibrary.details(of: current)
             if !Task.isCancelled { details = found }
@@ -816,6 +817,7 @@ private struct AssetPage: View {
             .task(id: library.version) {
                 let asset = PhotoLibrary.latest([asset])[0]
                 for await next in PhotoLibrary.images(for: asset, size: CGSize(width: 3000, height: 3000), fill: false) {
+                    PhotoLibrary.log.notice("page \(asset.localIdentifier.prefix(8), privacy: .public) edited \(asset.hasAdjustments) \(Int(next.size.width))")
                     image = next
                 }
             }
