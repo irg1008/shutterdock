@@ -785,6 +785,7 @@ final class ScreensTest: XCTestCase {
         let saved = Date.now
         while brightness(at: center) < 0.6, Date.now.timeIntervalSince(saved) < 60 { Thread.sleep(forTimeInterval: 1) }
         shot("75-copy-after-saving")
+        if brightness(at: center) < 0.6 { print(app.debugDescription) }
         XCTAssertGreaterThan(brightness(at: center), 0.6)
         app.navigationBars.buttons.firstMatch.tap()
         // The copy keeps its light, so it can be moved again.

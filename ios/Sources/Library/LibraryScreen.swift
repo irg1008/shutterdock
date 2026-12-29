@@ -738,14 +738,18 @@ struct AssetTile: View {
 }
 
 private struct AssetViewer: View {
-    let assets: [PHAsset]
+    /// As it was in the grid, which can stop updating while a photo covers it.
+    private let listed: [PHAsset]
+    /// Photos deleted or removed here.
+    @State private var gone: Set<String> = []
+    /// Copies saved here, each with the photo it was made from.
+    @State private var copies: [(copy: PHAsset, original: String)] = []
     @State private var current: String?
     @State private var details: (photo: String, found: ShotDetails?)?
     @State private var showsInfo = false
     @State private var isSharing = false
     @State private var editing: EditedPhoto?
     @State private var editsNext = false
-    @State private var waiting: String?
     @State private var sent: LinkOffer.Sent?
     @State private var linking: LinkOffer.Sent?
     @Environment(LookStore.self) private var looks
@@ -756,8 +760,17 @@ private struct AssetViewer: View {
     private struct EditedPhoto: Identifiable { let asset: PHAsset; var id: String { asset.localIdentifier } }
 
     init(assets: [PHAsset], start: String) {
-        self.assets = assets
+        listed = assets
         _current = State(initialValue: start)
+    }
+
+    private var assets: [PHAsset] {
+        var all = listed.filter { !gone.contains($0.localIdentifier) }
+        for (copy, original) in copies where !gone.contains(copy.localIdentifier) && !all.contains(where: { $0.localIdentifier == copy.localIdentifier }) {
+            let place = all.firstIndex { $0.localIdentifier == original } ?? 0
+            all.insert(copy, at: place)
+        }
+        return all
     }
 
     private var asset: PHAsset? { assets.first { $0.localIdentifier == current } }
@@ -816,13 +829,10 @@ private struct AssetViewer: View {
         .sheet(item: $linking, onDismiss: { sent = nil }) { PostScreen(photos: $0.photos, post: $0.post) }
         .fullScreenCover(item: $editing) { photo in
             EditorScreen(asset: photo.asset, looks: looks, log: edits) { copy in
-                waiting = copy
                 library.reload()
+                show(copy, of: photo.id)
             }
         }
-        // A copy just saved shows once it's in the list. It can get there before or after the editor is done with it.
-        .onChange(of: assets.map(\.localIdentifier)) { showWaiting() }
-        .onChange(of: waiting) { showWaiting() }
         .toolbarVisibility(.hidden, for: .tabBar)
         .sheet(isPresented: $showsInfo) {
             if let asset { DetailsSheet(photo: asset.localIdentifier, file: rows(of: PhotoLibrary.latest([asset])[0]), details: found) }
@@ -835,10 +845,11 @@ private struct AssetViewer: View {
         }
     }
 
-    private func showWaiting() {
-        guard let waiting, assets.contains(where: { $0.localIdentifier == waiting }) else { return }
-        current = waiting
-        self.waiting = nil
+    /// A copy just saved takes the place of the photo it was made from.
+    private func show(_ copy: String?, of original: String) {
+        guard let copy, let asset = PHAsset.fetchAssets(withLocalIdentifiers: [copy], options: nil).firstObject else { return }
+        copies.append((asset, original))
+        current = copy
     }
 
     private func delete() { leave { try await PhotoLibrary.deletePhotos([$0]) } }
@@ -853,7 +864,9 @@ private struct AssetViewer: View {
         Task {
             do {
                 guard try await work(id) else { return }
-                if let follower { current = follower } else { dismiss() }
+                guard let follower else { return dismiss() }
+                current = follower
+                gone.insert(id)
             } catch {
                 library.problem = error.localizedDescription
             }
