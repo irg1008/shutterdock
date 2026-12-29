@@ -17,11 +17,12 @@ struct BrandLogo: View {
         "Fujifilm": Style(back: 0xFB0020, front: 0xFFFFFF),
         "Nikon": Style(back: 0xFFE100, front: 0x000000),
         "Panasonic": Style(back: 0x0049AB, front: 0xFFFFFF),
-        "Canon": Style(back: 0xFFFFFF, front: 0xCC0000, hasLogo: false),
+        "Canon": Style(back: 0xFFFFFF, front: 0xCC0000),
         "Sony": Style(back: 0x000000, front: 0xFFFFFF),
-        "OM System": Style(back: 0x0B1F4B, front: 0xFFFFFF, hasLogo: false),
+        "OM System": Style(back: 0x000000, front: 0xFFFFFF),
+        "Olympus": Style(back: 0x08107B, front: 0xFFFFFF),
         "Leica": Style(back: 0xFFFFFF, front: 0xE20612),
-        "GoPro": Style(back: 0x000000, front: 0xFFFFFF, hasLogo: false),
+        "GoPro": Style(back: 0x000000, front: 0xFFFFFF),
         "DJI": Style(back: 0x000000, front: 0xFFFFFF),
     ]
 

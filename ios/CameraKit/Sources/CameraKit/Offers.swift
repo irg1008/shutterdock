@@ -25,7 +25,7 @@ public struct Offer: Identifiable, Sendable {
 
     /// The best known brands. The ones that work come first.
     public static let all = Brand.allCases.map { Offer(name: $0.name, brand: $0, series: $0.series) } + [
-        ("Canon", "EOS R, EOS, PowerShot"), ("Sony", "Alpha, RX, ZV"), ("OM System", "OM, Olympus OM-D, PEN, Tough"), ("Leica", "M, Q, SL"), ("GoPro", "HERO, MAX"),
+        ("Canon", "EOS R, EOS, PowerShot"), ("Sony", "Alpha, RX, ZV"), ("OM System", "OM, Tough"), ("Olympus", "OM-D, PEN, Tough"), ("Leica", "M, Q, SL"), ("GoPro", "HERO, MAX"),
         ("DJI", "Osmo"),
     ].map { Offer(name: $0.0, brand: nil, series: [Series(name: $0.1, status: .soon)]) }
 }

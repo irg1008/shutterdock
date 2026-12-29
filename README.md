@@ -45,7 +45,7 @@ It replaces Fujifilm Camera Remote, Nikon Wireless Mobile Utility and Panasonic 
 
 The [full list](CAMERAS.md) shows what was tested on each one. Yours isn't there? Other models with wifi from these brands may work too. [Try it and tell us](https://github.com/irg1008/shutterdock/issues/new?template=camera.yml), it takes about 10 minutes.
 
-Canon, Sony, OM System, Leica, GoPro and DJI come later.
+Canon, Sony, OM System, Olympus, Leica, GoPro and DJI come later.
 
 ## Install
 
