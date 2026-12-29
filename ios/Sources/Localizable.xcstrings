@@ -761,12 +761,12 @@
         }
       }
     },
-    "Camera and brand names belong to their owners, who have no part in this app.\n\n%@" : {
+    "Camera and brand names belong to their owners, who have no part in this app." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Los nombres de cámaras y marcas pertenecen a sus dueños, que no tienen relación con esta app.\n\n%@"
+            "value" : "Los nombres de cámaras y marcas pertenecen a sus dueños, que no tienen relación con esta app."
           }
         }
       }
