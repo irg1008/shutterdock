@@ -2431,7 +2431,7 @@
         }
       }
     },
-    "Looking for new photos, %lld so far" : {
+    "Looking for new photos, %@ so far" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {

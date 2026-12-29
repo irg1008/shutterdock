@@ -413,8 +413,10 @@ final class ScreensTest: XCTestCase {
         app.buttons["Photo details"].tap()
         // The camera comes after the exposure, further down than the sheet shows at first.
         XCTAssert(app.staticTexts["Exposure"].waitForExistence(timeout: 15))
-        for _ in 0..<4 where !app.staticTexts["iPhone X"].exists { app.swipeUp() }
-        let found = app.staticTexts["iPhone X"].waitForExistence(timeout: 5)
+        // A row can read as one text, with its name and value together.
+        let camera = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'iPhone X' OR value CONTAINS 'iPhone X'")).firstMatch
+        for _ in 0..<4 where !camera.exists { app.swipeUp() }
+        let found = camera.waitForExistence(timeout: 5)
         shot("84-iphone-details")
         for _ in 0..<4 where app.navigationBars["Details"].exists { app.swipeDown(velocity: .fast) }
         XCTAssert(app.buttons["Edit"].waitForExistence(timeout: 10))
