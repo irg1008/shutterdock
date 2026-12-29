@@ -25,7 +25,7 @@ ShutterDock may be sold on the App Store later, while its [license](LICENSE.md) 
 
 1. Start a short branch from `main` for one change: `feat/...`, `fix/...` or `docs/...`.
 2. Open a pull request. The quick tests run on every push, and the screen tests on the pull request.
-3. Merge it once the tests pass. The branch is deleted.
+3. Merge it once the tests pass. The branch is deleted, and `main` skips the screen tests when they passed with exactly the same app.
 4. For a release, change the version in `ios/project.yml` and write what's new in `CHANGELOG.md`, in a pull request like any other.
 5. Once the tests of `main` pass, tag that commit, for example `v0.5.0`. GitHub publishes the release with the install file that was tested.
 

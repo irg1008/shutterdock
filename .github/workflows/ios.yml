@@ -20,6 +20,7 @@ concurrency:
 
 permissions:
   contents: read
+  actions: read
 
 defaults:
   run:
@@ -93,9 +94,38 @@ jobs:
             CODE_SIGNING_ALLOWED=NO > export.log 2>&1 || { tail -40 export.log; exit 1; }
           python3 Tests/translations.py texts/es.xcloc/Localized\ Contents/es.xliff
 
-  # The screen tests are slow, so they only run for main, for pull requests and when started by hand. They share one build.
-  screens-build:
+  # The screen tests are slow, so they only run for main, for pull requests and when started by hand.
+  # Once all of them passed with a version of the app, that version isn't tested again, such as on main after its pull request.
+  known:
     if: github.event_name != 'push' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      mark: ${{ steps.look.outputs.mark }}
+      passed: ${{ steps.look.outputs.passed }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: look
+        env:
+          GH_TOKEN: ${{ github.token }}
+          # Forks could leave a mark for anything, so only this repository's own count.
+          OWN: ${{ github.repository_id }}
+        run: |
+          mark=screens-passed-$(git rev-parse HEAD:ios HEAD:.github/workflows/ios.yml | sha1sum | cut -c1-40)
+          passed=false
+          if [ "$GITHUB_EVENT_NAME" != workflow_dispatch ]; then
+            count=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=$mark" \
+              --jq "[.artifacts[] | select(.expired | not) | select(.workflow_run.head_repository_id == $OWN)] | length")
+            [ "$count" -gt 0 ] && passed=true
+          fi
+          echo "mark=$mark" >> "$GITHUB_OUTPUT"
+          echo "passed=$passed" >> "$GITHUB_OUTPUT"
+          echo "$mark: $passed"
+
+  # One build for all screen tests.
+  screens-build:
+    needs: known
+    if: needs.known.outputs.passed == 'false'
     runs-on: macos-26
     timeout-minutes: 20
     steps:
@@ -147,3 +177,18 @@ jobs:
         with:
           name: screenshots-${{ strategy.job-index }}
           path: ios/screenshots
+
+  screens-passed:
+    needs: [known, screens]
+    if: ${{ !inputs.tests }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - run: echo "$GITHUB_SHA" > passed.txt
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ needs.known.outputs.mark }}
+          path: passed.txt
