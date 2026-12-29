@@ -308,10 +308,11 @@ private struct PhotoStrip: View {
             }
             Button { model.changesAll.toggle() } label: {
                 HStack(spacing: 7) {
-                    Image(systemName: model.changesAll ? "checkmark.circle.fill" : "circle")
-                        .symbolRenderingMode(model.changesAll ? .palette : .monochrome)
-                        .foregroundStyle(model.changesAll ? AnyShapeStyle(.white) : AnyShapeStyle(.secondary), .orange)
-                        .contentTransition(.symbolEffect(.replace))
+                    ZStack {
+                        Circle().strokeBorder(.secondary, lineWidth: 1.5).frame(width: 22, height: 22)
+                        if model.changesAll { Tick().transition(.scale.combined(with: .opacity)) }
+                    }
+                    .animation(.snappy(duration: 0.2), value: model.changesAll)
                     Text("Change all \(model.assets.count) photos").foregroundStyle(model.changesAll ? .primary : .secondary)
                 }
                 .font(.subheadline.weight(.medium))

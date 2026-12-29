@@ -20,19 +20,26 @@ struct PerRowPicker: View {
     }
 }
 
+/// Marks what is chosen, the same everywhere.
+struct Tick: View {
+    var body: some View {
+        Image(systemName: "checkmark")
+            .font(.system(size: 11, weight: .medium))
+            .foregroundStyle(.white)
+            .frame(width: 22, height: 22)
+            // Not the accent color, which follows whatever the photo is in.
+            .background(.orange, in: .circle)
+            .overlay { Circle().strokeBorder(.white, lineWidth: 1.5) }
+    }
+}
+
 extension View {
     /// A chosen photo looks as in Apple's photo picker, which adds photos from the iPhone.
     func ticked(_ isSelected: Bool) -> some View {
         overlay { if isSelected { Color.white.opacity(0.2) } }
             .overlay(alignment: .bottomTrailing) {
                 if isSelected {
-                    Image(systemName: "checkmark")
-                        .font(.system(size: 11, weight: .medium))
-                        .foregroundStyle(.white)
-                        .frame(width: 22, height: 22)
-                        // Not the accent color, which follows whatever the photo is in.
-                        .background(.orange, in: .circle)
-                        .overlay { Circle().strokeBorder(.white, lineWidth: 1.5) }
+                    Tick()
                         .padding(6)
                         .transition(.scale.combined(with: .opacity))
                 }
