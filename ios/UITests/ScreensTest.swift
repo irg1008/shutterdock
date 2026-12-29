@@ -1333,7 +1333,10 @@ final class ScreensTest: XCTestCase {
         Thread.sleep(forTimeInterval: 3)
         for hold in [0.7, 1, 1.5] where album("0 photos").exists {
             photos.element(boundBy: 0).press(forDuration: hold, thenDragTo: album("0 photos"), withVelocity: .slow, thenHoldForDuration: 1.5)
-            _ = album("1 photo").waitForExistence(timeout: 10)
+            guard !album("1 photo").waitForExistence(timeout: 10) else { break }
+            // The press opened the menu, and the way to the album got lost.
+            if app.buttons["Add to album"].exists { app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.95)).tap() }
+            _ = app.buttons["Add to album"].waitForNonExistence(timeout: 5)
         }
         XCTAssert(album("1 photo").exists)
         shot("93-dropped-on-album", settles: false)
