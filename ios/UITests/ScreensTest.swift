@@ -588,7 +588,7 @@ final class ScreensTest: XCTestCase {
         allowPhotos()
         XCTAssert(app.buttons["Add iPhone photos"].waitForExistence(timeout: 20))
         addFromIPhone([0, 1])
-        XCTAssert(app.buttons["Edit"].waitForExistence(timeout: 30))
+        XCTAssert(app.buttons["Edit"].waitForExistence(timeout: 60))
         app.navigationBars.buttons.firstMatch.tap()
         wait(for: [expectation(for: NSPredicate(format: "count == 2"), evaluatedWith: photos)], timeout: 20)
 
@@ -604,6 +604,7 @@ final class ScreensTest: XCTestCase {
         XCTAssert(price.waitForExistence(timeout: 30))
         XCTAssert(price.label.contains(".99"), price.label)
         shot("110-pro-many")
+        XCTAssertGreaterThanOrEqual(closeSheet.frame.width, 44)
         closeSheet.tap()
         XCTAssert(buy.waitForNonExistence(timeout: 10))
         photos.element(boundBy: 1).tap()

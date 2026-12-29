@@ -54,20 +54,22 @@ struct ProSheet: View {
                     .padding(.horizontal)
                     if let price = pro.price { PriceRows(price: price, ends: pro.offerEnds).padding(.horizontal, 24) }
                 }
-                .padding(.bottom, 12)
+                .padding(.bottom, 20)
                 .frame(minHeight: space.size.height)
             }
             .scrollBounceBehavior(.basedOnSize)
         }
         .safeAreaBar(edge: .bottom) { buttons }
         .overlay(alignment: .topTrailing) {
-            Button("Close", systemImage: "xmark") { dismiss() }
-                .labelStyle(.iconOnly)
-                .font(.headline)
-                .foregroundStyle(.primary)
-                .frame(width: 44, height: 44)
-                .glassEffect(.regular.interactive(), in: .circle)
+            // The frame belongs inside the button, or only the small cross can be tapped.
+            Button { dismiss() } label: {
+                Image(systemName: "xmark").font(.headline).foregroundStyle(.primary)
+                    .frame(width: 44, height: 44)
+                    .contentShape(.circle)
+                    .glassEffect(.regular.interactive(), in: .circle)
+            }
                 .buttonStyle(.plain)
+                .accessibilityLabel("Close")
                 .padding(16)
                 .accessibilityIdentifier("Close Pro")
         }
