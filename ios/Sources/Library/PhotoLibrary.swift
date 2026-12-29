@@ -36,7 +36,7 @@ nonisolated func countText(_ count: Int, videos: Int) -> String {
 /// Everything here is nonisolated: Photos runs its change blocks on its own queue.
 nonisolated enum PhotoLibrary {
     static let downloadsTitle = "All downloads"
-    static let log = Logger(subsystem: "io.github.irg1008.wificam", category: "photos")
+    static let log = Logger(subsystem: "com.shutterdock.app", category: "photos")
 
     /// Albums need full access. With less, photos are still saved but can't be sorted.
     static func requestAccess() async -> Bool {

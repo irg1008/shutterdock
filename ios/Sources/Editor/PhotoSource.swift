@@ -6,9 +6,10 @@ import os
 
 /// A photo opened for editing. Photos keeps the original, so every edit can be undone later.
 nonisolated struct PhotoSource: @unchecked Sendable {
+    /// From before the app got its own ID. It stays, so that photos edited back then can still be changed.
     private static let format = "io.github.irg1008.wificam.edit"
     private static let version = "1"
-    private static let log = Logger(subsystem: "io.github.irg1008.wificam", category: "editor")
+    private static let log = Logger(subsystem: "com.shutterdock.app", category: "editor")
 
     let asset: PHAsset
     private let input: PHContentEditingInput

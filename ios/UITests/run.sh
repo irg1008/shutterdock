@@ -36,7 +36,7 @@ run() {
     failed+=("$test")
     # What the app said, and what Photos complained about inside it.
     xcrun simctl spawn "$device" log show --last 6m --info --style compact --predicate \
-      'subsystem == "io.github.irg1008.wificam" OR (process == "ShutterDock" AND subsystem CONTAINS "photo" AND messageType == error)' | tail -80 | sed 's/^/LOG /'
+      'subsystem == "com.shutterdock.app" OR (process == "ShutterDock" AND subsystem CONTAINS "photo" AND messageType == error)' | tail -80 | sed 's/^/LOG /'
   }
   xcrun xcresulttool export attachments --path "$test.xcresult" --output-path "screenshots/$test"
   [ "$test" = testLaunchTime ] && xcrun xcresulttool get test-results metrics --path "$test.xcresult"

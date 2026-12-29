@@ -71,7 +71,7 @@ With a free Apple ID, the app stops opening after 7 days. That is Apple's limit.
 - `design/` draws the logo and the app icons.
 - [docs/app.md](docs/app.md) explains what isn't obvious from the code.
 
-The bundle identifier still says `wificam`. Don't change it, or iOS will treat the update as a different app.
+The bundle identifier is `com.shutterdock.app`. Don't change it, or iOS will treat the update as a different app.
 
 ## Get involved
 

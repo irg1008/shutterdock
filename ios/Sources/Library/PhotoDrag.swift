@@ -67,7 +67,7 @@ private extension LibraryModel {
     }
 }
 
-private let log = Logger(subsystem: "io.github.irg1008.wificam", category: "drag")
+private let log = Logger(subsystem: "com.shutterdock.app", category: "drag")
 private let photoTypes: [UTType] = [.image, .movie]
 
 extension View {
