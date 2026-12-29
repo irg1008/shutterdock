@@ -37,10 +37,13 @@ final class ScreensTest: XCTestCase {
     /// Just below the editor's top buttons, where it's black until a wide photo with a bright sky is zoomed in.
     /// The photo's frame can't tell, since it's the same at any zoom.
     private func brightnessAbovePhoto() -> Double {
-        let y = app.buttons["Cancel"].firstMatch.frame.maxY + 30
+        brightness(at: CGPoint(x: app.frame.midX, y: app.buttons["Cancel"].firstMatch.frame.maxY + 30))
+    }
+
+    private func brightness(at place: CGPoint) -> Double {
         let screen = app.screenshot().image
         let scale = CGFloat(screen.cgImage!.width) / app.frame.width
-        let spot = screen.cgImage!.cropping(to: CGRect(x: app.frame.midX * scale, y: y * scale, width: 4, height: 4))!
+        let spot = screen.cgImage!.cropping(to: CGRect(x: place.x * scale, y: place.y * scale, width: 4, height: 4))!
         var pixel: UInt8 = 0
         let context = CGContext(data: &pixel, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 1, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: 0)!
         context.draw(spot, in: CGRect(x: 0, y: 0, width: 1, height: 1))
@@ -436,8 +439,16 @@ final class ScreensTest: XCTestCase {
         // The copy keeps its light, so it can be moved again.
         let copy = photos.matching(NSPredicate(format: "label CONTAINS ', edited'")).firstMatch
         XCTAssert(copy.waitForExistence(timeout: 30))
+        shot("73-lens-in-library")
         copy.tap()
         shot("72-lens-saved")
+        // The light was dragged to the middle, over dark hills. A large photo can take a while to show.
+        let middle = CGPoint(x: app.frame.midX, y: app.frame.midY + 20)
+        let start = Date.now
+        while brightness(at: middle) < 0.6, Date.now.timeIntervalSince(start) < 60 { Thread.sleep(forTimeInterval: 1) }
+        print("time: the saved photo showed after \(Date.now.timeIntervalSince(start)) s")
+        shot("74-lens-saved-later")
+        XCTAssertGreaterThan(brightness(at: middle), 0.6)
         app.buttons["Edit"].tap()
         waitUntilEnabled(app.buttons["Look Mono"])
         app.buttons["Lens"].tap()
