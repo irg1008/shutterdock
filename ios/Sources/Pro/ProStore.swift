@@ -16,7 +16,7 @@ final class ProStore {
     private(set) var yearly: Product?
     /// From last time until Apple answers, so that nothing looks locked for a moment.
     private(set) var isOwned = UserDefaults.standard.bool(forKey: ProStore.ownedKey)
-    /// Off until Pro can be bought in the App Store. Tryout versions, which are never released, can turn it on in Settings.
+    /// Only versions from the App Store or TestFlight can sell Pro, so the others lock nothing. Tryout versions, which are never released, can turn it on in Settings.
     var isLocking: Bool {
         didSet { UserDefaults.standard.set(isLocking, forKey: Self.lockKey) }
     }
@@ -31,6 +31,8 @@ final class ProStore {
         var locks = false
         #if DEBUG
         locks = ProcessInfo.processInfo.environment["PRO"] != nil
+        #elseif STORE
+        locks = true
         #elseif TRYOUT
         locks = UserDefaults.standard.bool(forKey: Self.lockKey)
         #endif
