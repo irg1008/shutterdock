@@ -475,8 +475,15 @@ final class ScreensTest: XCTestCase {
         app.buttons["Lens"].tap()
         let light = app.descendants(matching: .any)["Light"].firstMatch
         XCTAssertFalse(light.exists)
+        app.buttons["Add an effect"].tap()
+        XCTAssert(app.buttons["Add Sun rays"].waitForExistence(timeout: 10))
+        // The pictures of all effects, drawn one after the other.
+        Thread.sleep(forTimeInterval: 15)
+        shot("68-lens-effects")
+        app.buttons["Add Sun rays"].tap()
+        XCTAssert(app.buttons["Sun rays layer"].waitForExistence(timeout: 10))
         app.sliders.firstMatch.adjust(toNormalizedSliderPosition: 0.9)
-        app.buttons["Flare"].tap()
+        addLens("Flare")
         app.sliders.firstMatch.adjust(toNormalizedSliderPosition: 0.8)
         XCTAssert(light.waitForExistence(timeout: 10))
         let place = light.frame
@@ -488,11 +495,26 @@ final class ScreensTest: XCTestCase {
         XCTAssertGreaterThan(light.frame.midY, place.midY + 10)
         Thread.sleep(forTimeInterval: 8)
         shot("70-light-moved")
-        app.buttons["Swirl"].tap()
-        app.sliders.firstMatch.adjust(toNormalizedSliderPosition: 0.9)
-        Thread.sleep(forTimeInterval: 8)
-        shot("71-swirl")
+        app.buttons["Color"].tap()
+        app.buttons["Orange"].tap()
+        XCTAssert(app.buttons["Orange"].isSelected)
+        Thread.sleep(forTimeInterval: 5)
+        shot("71-lens-color")
+        addLens("Bokeh")
+        XCTAssertFalse(light.exists)
+        app.buttons["Layer options"].tap()
+        app.buttons["Hide"].tap()
+        XCTAssertEqual(app.buttons["Bokeh layer"].value as? String, "Hidden")
+        app.buttons["Layer options"].tap()
+        app.buttons["Delete layer"].tap()
+        XCTAssertFalse(app.buttons["Bokeh layer"].waitForExistence(timeout: 2))
         save("Save as a copy")
+        // The new copy shows, not the photo it was made from.
+        let center = CGPoint(x: app.frame.midX, y: app.frame.midY + 20)
+        let saved = Date.now
+        while brightness(at: center) < 0.6, Date.now.timeIntervalSince(saved) < 60 { Thread.sleep(forTimeInterval: 1) }
+        shot("75-copy-after-saving")
+        XCTAssertGreaterThan(brightness(at: center), 0.6)
         app.navigationBars.buttons.firstMatch.tap()
         // The copy keeps its light, so it can be moved again.
         let copy = photos.matching(NSPredicate(format: "label CONTAINS ', edited'")).firstMatch
@@ -511,6 +533,15 @@ final class ScreensTest: XCTestCase {
         waitUntilEnabled(app.buttons["Look Mono"])
         app.buttons["Lens"].tap()
         XCTAssert(light.waitForExistence(timeout: 10))
+    }
+
+    private func addLens(_ name: String) {
+        app.buttons["Add an effect"].tap()
+        let tile = app.buttons["Add \(name)"]
+        XCTAssert(tile.waitForExistence(timeout: 10))
+        for _ in 0..<6 where !tile.isHittable { app.swipeUp() }
+        tile.tap()
+        XCTAssert(app.buttons["\(name) layer"].waitForExistence(timeout: 10))
     }
 
     func testEditAndShare() {

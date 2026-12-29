@@ -21,7 +21,11 @@ final class EditorModel {
     /// All of the photo with its colors, while choosing which part to keep.
     private(set) var whole: Whole?
     private(set) var samples: [String: CGImage] = [:]
+    /// What each lens effect does to this photo.
+    private(set) var lensSamples: [LensLayer.Kind: CGImage] = [:]
     private(set) var isChanged = false
+    /// The new photo, once an edit is saved as a copy.
+    private(set) var copy: String?
     /// The camera and its settings, for the frame.
     private(set) var caption: Frame.Caption?
     var problem: String?
@@ -148,6 +152,20 @@ final class EditorModel {
         }
     }
 
+    func loadLensSamples() async {
+        guard let small else { return }
+        let tiny = small.fitted(to: 300)
+        let plain = Cube(ColorEdit())
+        for kind in LensLayer.Kind.allCases where lensSamples[kind] == nil {
+            guard !Task.isCancelled else { return }
+            var edit = PhotoEdit()
+            var layer = LensLayer(kind)
+            layer.strength = 1
+            edit.lens.layers = [layer]
+            lensSamples[kind] = await Self.render(edit, tiny, plain, context)
+        }
+    }
+
     /// Draws the newest change, and skips the ones it can't keep up with.
     private func draw() {
         guard drawing == nil, let small else { return }
@@ -209,6 +227,7 @@ final class EditorModel {
             if asCopy {
                 let copy = try await source.saveCopy(edit, cube: cube, with: context)
                 await self.log.add(copy, edit.summary)
+                await MainActor.run { self.copy = copy }
             } else if edit == PhotoEdit(), source.isChanged {
                 try await source.revert()
             } else {

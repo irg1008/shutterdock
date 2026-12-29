@@ -1,47 +1,103 @@
 import CoreImage
 import CoreImage.CIFilterBuiltins
 
-/// What special lenses do to light and to the edges of a photo. All go from 0 to 1.
+/// Light, weather and lens effects, one on top of the other.
 public struct Lens: Codable, Equatable, Sendable {
-    /// Light that shines from one point through the bright parts of the photo.
-    public var rays = 0.0
-    /// Light that bounces inside the lens.
-    public var flare = 0.0
-    /// Blue lines through small lights, as in films shot with wide lenses.
-    public var streaks = 0.0
-    /// The turning blur of some old lenses.
-    public var swirl = 0.0
-    public var softEdges = 0.0
-    /// Red and blue that part toward the edges.
-    public var fringe = 0.0
-    /// Where rays and flare come from, from 0 to 1 across the part that is kept. Right and up are positive.
-    public var lightX = 0.7
-    public var lightY = 0.85
+    public var layers: [LensLayer] = []
 
     public init() {}
 
-    /// Whether it has a light to place.
-    public var hasLight: Bool { rays > 0 || flare > 0 }
+    private enum Keys: String, CodingKey { case layers, rays, flare, streaks, swirl, softEdges, fringe, lightX, lightY }
 
-    /// The place of the light alone changes nothing.
-    var isOn: Bool { hasLight || [streaks, swirl, softEdges, fringe].contains { $0 > 0 } }
+    /// Before there were layers, each effect was one number, and they shared a light.
+    public init(from decoder: any Decoder) throws {
+        let saved = try decoder.container(keyedBy: Keys.self)
+        if let layers = try saved.decodeIfPresent([LensLayer].self, forKey: .layers) {
+            self.layers = layers
+            return
+        }
+        let old: [(Keys, LensLayer.Kind)] = [
+            (.swirl, .swirl), (.softEdges, .softEdges), (.fringe, .fringe), (.streaks, .streaks), (.rays, .rays), (.flare, .flare),
+        ]
+        for (key, kind) in old {
+            guard let strength = try saved.decodeIfPresent(Double.self, forKey: key), strength > 0 else { continue }
+            var layer = LensLayer(kind)
+            layer.strength = strength
+            layer.x = try saved.decodeIfPresent(Double.self, forKey: .lightX) ?? layer.x
+            layer.y = try saved.decodeIfPresent(Double.self, forKey: .lightY) ?? layer.y
+            layers.append(layer)
+        }
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        var saved = encoder.container(keyedBy: Keys.self)
+        try saved.encode(layers, forKey: .layers)
+    }
+
+    var isOn: Bool { layers.contains(where: \.isOn) }
 
     /// Sizes follow the photo's, so that the small preview looks like the finished photo.
     func apply(to image: CIImage) -> CIImage {
         guard isOn else { return image }
         let frame = image.extent
-        var result = image
-        if swirl > 0 { result = addSwirl(to: result, frame) }
-        if softEdges > 0 { result = soften(result, frame) }
-        if fringe > 0 { result = addFringe(to: result, frame) }
-        if streaks > 0 { result = addStreaks(to: result, frame) }
-        if rays > 0 { result = addRays(to: result, frame) }
-        if flare > 0 { result = addFlare(to: result, frame) }
+        // What bends the photo comes first. Light then falls on it, and every light reads the photo without the others.
+        let photo = layers.filter { $0.isOn && !$0.kind.isLight }.reduce(image) { $1.bend($0, frame) }
+        let result = layers.filter { $0.isOn && $0.kind.isLight }.reduce(photo) { $1.shine(on: $0, photo, frame) }
         return result.cropped(to: frame)
+    }
+}
+
+extension LensLayer {
+    func bend(_ image: CIImage, _ frame: CGRect) -> CIImage {
+        switch kind {
+        case .swirl: addSwirl(to: image, frame)
+        case .softEdges: soften(image, frame)
+        default: addFringe(to: image, frame)
+        }
+    }
+
+    func shine(on image: CIImage, _ photo: CIImage, _ frame: CGRect) -> CIImage {
+        let blur = 25 * softness
+        // How strong each light is in red, green and blue.
+        let (light, gain): (CIImage, SIMD3<Double>) = switch kind {
+        case .rays: (rays(through: photo, blur), [1.5, 1.3, 0.93])
+        case .streaks: (stretchedLights(of: photo, [turn], blur), [1.75, 3, 5])
+        case .cross: (stretchedLights(of: photo, [turn + 45, turn - 45], blur), [4, 3.8, 3.4])
+        default: (drawing(over: frame, blur), [1, 1, 1])
+        }
+        return Self.screen(colored(light, gain), over: image)
+    }
+
+    /// With a color of its own, only the brightness of the light counts.
+    private func colored(_ light: CIImage, _ gain: SIMD3<Double>) -> CIImage? {
+        guard let tint, let most = tint.max(), most > 0, tint.count == 3 else {
+            return Self.tinted(light, gain.x * strength, gain.y * strength, gain.z * strength)
+        }
+        let filter = CIFilter.colorMatrix()
+        filter.inputImage = light
+        func row(_ part: Double) -> CIVector {
+            let factor = part / most * gain.max() * 1.15 * strength
+            return CIVector(x: 0.3 * factor, y: 0.45 * factor, z: 0.25 * factor)
+        }
+        (filter.rVector, filter.gVector, filter.bVector) = (row(tint[0]), row(tint[1]), row(tint[2]))
+        let limit = CIFilter.colorClamp()
+        limit.inputImage = filter.outputImage
+        return limit.outputImage
     }
 
     private func light(in frame: CGRect) -> CGPoint {
-        CGPoint(x: frame.minX + frame.width * lightX, y: frame.minY + frame.height * lightY)
+        CGPoint(x: frame.minX + frame.width * x, y: frame.minY + frame.height * y)
+    }
+
+    /// The light drawn for this layer, stretched over the photo.
+    private func drawing(over frame: CGRect, _ blur: Double) -> CIImage {
+        guard let picture = LensDrawing.picture(of: self, shape: frame.size) else { return CIImage.empty() }
+        var image = CIImage(cgImage: picture)
+        let whole = image.extent
+        let radius = blur + LensDrawing.blur(of: kind)
+        if radius > 0 { image = image.clampedToExtent().applyingGaussianBlur(sigma: radius).cropped(to: whole) }
+        return image.clampedToExtent().transformed(by: CGAffineTransform(translationX: frame.minX, y: frame.minY)
+            .scaledBy(x: frame.width / whole.width, y: frame.height / whole.height)).cropped(to: frame)
     }
 
     // MARK: Edges
@@ -50,7 +106,7 @@ public struct Lens: Codable, Equatable, Sendable {
         let turned = small(image, 1600) { image, scale in
             let center = CGPoint(x: frame.midX * scale, y: frame.midY * scale)
             return smear(image.clampedToExtent(), steps: 6) { step in
-                let angle = 0.2 * swirl * pow(0.5, Double(step + 2))
+                let angle = 0.2 * strength * pow(0.5, Double(step + 2))
                 return (Self.around(center) { $0.rotated(by: angle) }, Self.around(center) { $0.rotated(by: -angle) })
             }
         }
@@ -65,13 +121,13 @@ public struct Lens: Codable, Equatable, Sendable {
         let filter = CIFilter.maskedVariableBlur()
         filter.inputImage = image.clampedToExtent()
         filter.mask = edges(of: frame, from: 0.25, to: 0.8, .black)
-        filter.radius = Float(max(frame.width, frame.height) * 0.012 * softEdges)
+        filter.radius = Float(max(frame.width, frame.height) * 0.012 * strength)
         return filter.outputImage?.cropped(to: frame) ?? image
     }
 
     private func addFringe(to image: CIImage, _ frame: CGRect) -> CIImage {
         let center = CGPoint(x: frame.midX, y: frame.midY)
-        let factor = 1 + 0.007 * fringe
+        let factor = 1 + 0.007 * strength
         func part(_ x: Double, _ y: Double, _ z: Double, scale: Double) -> CIImage? {
             let filter = CIFilter.colorMatrix()
             filter.inputImage = image.clampedToExtent().transformed(by: Self.around(center) { $0.scaledBy(x: scale, y: scale) })
@@ -104,72 +160,57 @@ public struct Lens: Codable, Equatable, Sendable {
 
     // MARK: Light
 
-    private func addStreaks(to image: CIImage, _ frame: CGRect) -> CIImage {
-        let lines = small(image, 1000) { image, _ in
+    /// The small bright lights of the photo, pulled into lines.
+    private func stretchedLights(of image: CIImage, _ angles: [Double], _ soft: Double) -> CIImage {
+        small(image, 1000) { image, _ in
             let side = max(image.extent.width, image.extent.height)
             let bright = Self.lights(of: image, above: 0.6)
-            // Leaves out large bright areas, such as the sky, which would turn all blue.
+            // Leaves out large bright areas, such as the sky, which would shine all over.
             let less = CIFilter.subtractBlendMode()
             let around = bright.clampedToExtent().applyingGaussianBlur(sigma: side * 0.02).cropped(to: image.extent)
             less.inputImage = Self.tinted(around, 1.5, 1.5, 1.5)
             less.backgroundImage = bright
             let limit = CIFilter.colorClamp()
             limit.inputImage = less.outputImage
-            let blur = CIFilter.motionBlur()
-            blur.inputImage = limit.outputImage?.composited(over: .black)
-            blur.radius = Float(side * 0.12)
-            blur.angle = 0
-            return blur.outputImage ?? image
+            let start = limit.outputImage?.composited(over: .black)
+            let lines = angles.reduce(nil as CIImage?) { lines, angle in
+                let blur = CIFilter.motionBlur()
+                blur.inputImage = start
+                blur.radius = Float(side * 0.12 * scale)
+                blur.angle = Float(angle * .pi / 180)
+                guard let lines else { return blur.outputImage }
+                let both = CIFilter.maximumCompositing()
+                (both.inputImage, both.backgroundImage) = (blur.outputImage, lines)
+                return both.outputImage
+            }
+            return Self.softer(lines ?? image, soft)
         }
-        return Self.screen(Self.tinted(lines, 1.75 * streaks, 3 * streaks, 5 * streaks), over: image)
     }
 
-    private func addRays(to image: CIImage, _ frame: CGRect) -> CIImage {
-        let shine = small(image, 1000) { image, _ in
+    private func rays(through image: CIImage, _ soft: Double) -> CIImage {
+        small(image, 1000) { image, _ in
             let light = self.light(in: image.extent)
             let near = CIFilter.radialGradient()
             near.center = light
             near.radius0 = 0
-            near.radius1 = Float(max(image.extent.width, image.extent.height) * 0.55)
+            // From outside the photo, it has to reach further.
+            let outside = hypot(max(0, -x, x - 1) * image.extent.width, max(0, -y, y - 1) * image.extent.height)
+            near.radius1 = Float(max(image.extent.width, image.extent.height) * 0.55 * scale + outside)
             (near.color0, near.color1) = (.white, .black)
             let filter = CIFilter.multiplyCompositing()
             filter.inputImage = near.outputImage?.cropped(to: image.extent)
             filter.backgroundImage = Self.lights(of: image, above: 0.25)
             let start = (filter.outputImage ?? image).composited(over: .black)
-            return smear(start, steps: 7) { step in
+            let shine = smear(start, steps: 7) { step in
                 let factor = 1 + 0.9 * pow(0.5, Double(step + 1))
                 return (.identity, Self.around(light) { $0.scaledBy(x: factor, y: factor) })
             }
+            return Self.softer(shine, soft)
         }
-        return Self.screen(Self.tinted(shine, 1.5 * rays, 1.3 * rays, 0.93 * rays), over: image)
     }
 
-    private func addFlare(to image: CIImage, _ frame: CGRect) -> CIImage {
-        let side = max(frame.width, frame.height)
-        let light = self.light(in: frame)
-        var result = image
-        func add(_ place: CGPoint, _ size: Double, edge: Double, _ red: Double, _ green: Double, _ blue: Double) {
-            let filter = CIFilter.radialGradient()
-            filter.center = place
-            filter.radius0 = Float(side * size * (1 - edge))
-            filter.radius1 = Float(side * size)
-            (filter.color0, filter.color1) = (.white, .black)
-            result = Self.screen(Self.tinted(filter.outputImage, red * flare, green * flare, blue * flare), over: result)
-        }
-        // The glow around the light, brighter toward its middle.
-        add(light, 0.45, edge: 1, 0.2, 0.11, 0.05)
-        add(light, 0.2, edge: 1, 0.3, 0.2, 0.11)
-        add(light, 0.07, edge: 1, 1, 0.95, 0.85)
-        // Spots on the line from the light through the middle of the photo.
-        let spots: [(along: Double, size: Double, edge: Double, color: (Double, Double, Double))] = [
-            (0.45, 0.018, 0.3, (0.10, 0.16, 0.06)), (0.8, 0.04, 0.15, (0.05, 0.09, 0.10)), (1.25, 0.025, 0.3, (0.16, 0.09, 0.04)),
-            (1.6, 0.075, 0.12, (0.035, 0.06, 0.08)), (1.95, 0.03, 0.2, (0.09, 0.05, 0.12)), (2.3, 0.12, 0.1, (0.05, 0.035, 0.02)),
-        ]
-        for spot in spots {
-            let place = CGPoint(x: light.x + (frame.midX - light.x) * spot.along, y: light.y + (frame.midY - light.y) * spot.along)
-            add(place, spot.size, edge: spot.edge, spot.color.0, spot.color.1, spot.color.2)
-        }
-        return result
+    private static func softer(_ image: CIImage, _ radius: Double) -> CIImage {
+        radius > 0 ? image.applyingGaussianBlur(sigma: radius) : image
     }
 
     /// How much brighter than the limit each pixel is, in grey.

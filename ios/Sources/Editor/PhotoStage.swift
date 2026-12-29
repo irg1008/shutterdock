@@ -8,7 +8,9 @@ struct ZoomStage: UIViewRepresentable {
     let original: CGImage?
     /// What the buttons and tools cover.
     let covered: EdgeInsets
-    /// Where the light of an effect is, from 0 to 1 across the photo and down. Nil without one.
+    /// Room beside the photo, for a light outside of it.
+    let margin: Double
+    /// Where the light of an effect is, from 0 to 1 across the photo and down, or outside of that. Nil without one.
     let light: Binding<CGPoint>?
     @Binding var showsOriginal: Bool
 
@@ -16,6 +18,7 @@ struct ZoomStage: UIViewRepresentable {
 
     func updateUIView(_ view: StageView, context: Context) {
         view.covered = UIEdgeInsets(top: covered.top, left: covered.leading, bottom: covered.bottom, right: covered.trailing)
+        view.margin = margin
         view.held = { showsOriginal = $0 }
         view.show(picture)
         view.lightMoved = { light?.wrappedValue = $0 }
@@ -27,6 +30,13 @@ struct ZoomStage: UIViewRepresentable {
         var held: (Bool) -> Void = { _ in }
         var covered = UIEdgeInsets.zero {
             didSet { if covered != oldValue { setNeedsLayout() } }
+        }
+        var margin = 0.0 {
+            didSet {
+                guard margin != oldValue else { return }
+                setNeedsLayout()
+                if window != nil { UIView.animate(withDuration: 0.25) { self.layoutIfNeeded() } }
+            }
         }
         var lightMoved: (CGPoint) -> Void = { _ in }
         var light: CGPoint? {
@@ -92,7 +102,7 @@ struct ZoomStage: UIViewRepresentable {
             }
         }
 
-        private var free: CGRect { CGRect(origin: .zero, size: bounds.size).inset(by: covered) }
+        private var free: CGRect { CGRect(origin: .zero, size: bounds.size).inset(by: covered).insetBy(dx: margin, dy: 0) }
 
         private func same(_ one: CGSize, _ other: CGSize) -> Bool {
             abs(one.width * other.height - other.width * one.height) < 0.01 * one.width * other.height
@@ -125,7 +135,8 @@ struct ZoomStage: UIViewRepresentable {
             let across = max(0, (free.width - contentSize.width) / 2)
             let along = max(0, (free.height - contentSize.height) / 2)
             contentInset = UIEdgeInsets(
-                top: covered.top + along, left: covered.left + across, bottom: covered.bottom + along, right: covered.right + across
+                top: free.minY + along, left: free.minX + across,
+                bottom: bounds.height - free.maxY + along, right: bounds.width - free.maxX + across
             )
         }
 
@@ -135,20 +146,31 @@ struct ZoomStage: UIViewRepresentable {
             placeLight()
         }
 
+        /// Outside the photo, a third of the way on screen is the whole way for the light. There's little room there.
+        private static func shown(_ place: Double) -> Double { place < 0 ? place / 3 : place > 1 ? 1 + (place - 1) / 3 : place }
+        private static func real(_ shown: Double) -> Double { shown < 0 ? shown * 3 : shown > 1 ? 1 + (shown - 1) * 3 : shown }
+
         private func placeLight() {
             handle.isHidden = light == nil
             guard let light else { return }
-            handle.center = CGPoint(x: photo.frame.minX + photo.frame.width * light.x, y: photo.frame.minY + photo.frame.height * light.y)
+            handle.center = CGPoint(
+                x: photo.frame.minX + photo.frame.width * Self.shown(light.x), y: photo.frame.minY + photo.frame.height * Self.shown(light.y)
+            )
         }
 
         @objc private func dragLight(_ drag: UIPanGestureRecognizer) {
-            guard let light, photo.frame.width > 0, photo.frame.height > 0 else { return }
+            guard light != nil, photo.frame.width > 0, photo.frame.height > 0 else { return }
             let step = drag.translation(in: self)
             drag.setTranslation(.zero, in: self)
+            // Stays where a finger can reach it.
+            let visible = CGRect(origin: contentOffset, size: bounds.size).inset(by: covered).insetBy(dx: 14, dy: 14)
+            let x = min(visible.maxX, max(visible.minX, handle.center.x + step.x))
+            let y = min(visible.maxY, max(visible.minY, handle.center.y + step.y))
+            func place(_ share: Double) -> Double { min(LensLayer.reach.upperBound, max(LensLayer.reach.lowerBound, Self.real(share))) }
             let next = CGPoint(
-                x: min(1, max(0, light.x + step.x / photo.frame.width)), y: min(1, max(0, light.y + step.y / photo.frame.height))
+                x: place((x - photo.frame.minX) / photo.frame.width), y: place((y - photo.frame.minY) / photo.frame.height)
             )
-            self.light = next
+            light = next
             lightMoved(next)
         }
 

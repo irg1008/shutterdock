@@ -250,6 +250,8 @@ private struct AlbumPhotos<Header: View>: View {
     @State private var groups: [PhotoGroup] = []
     @State private var selection: Set<String> = []
     @State private var opened: OpenedPhoto?
+    /// A copy just saved, to open once it is in the list.
+    @State private var opensNext: String?
     @State private var sharing: SharedPhotos?
     @State private var shown = Shown.all
     @State private var isAdding = false
@@ -359,7 +361,12 @@ private struct AlbumPhotos<Header: View>: View {
                     finish()
                 })
             }
-            .fullScreenCover(item: $editing) { photo in EditorScreen(asset: photo.asset, looks: looks, log: edits) { library.reload() } }
+            .fullScreenCover(item: $editing) { photo in
+                EditorScreen(asset: photo.asset, looks: looks, log: edits) { copy in
+                    opensNext = copy
+                    library.reload()
+                }
+            }
             .sheet(isPresented: $isAdding) { AlbumPicker(count: selection.count, current: album.id, picked: add) }
             .sheet(isPresented: $isPosting, onDismiss: finishIfSaved) { PostScreen(photos: selected.map(\.localIdentifier)) }
             .sheet(isPresented: $isWriting, onDismiss: finishIfSaved) { if let photo = selection.first { NoteScreen(photo: photo) } }
@@ -395,6 +402,10 @@ private struct AlbumPhotos<Header: View>: View {
             }
         }
         self.groups = groups
+        if let copy = opensNext, all.contains(where: { $0.localIdentifier == copy }) {
+            opensNext = nil
+            opened = OpenedPhoto(id: copy)
+        }
         if isLibrary, let new = library.opens {
             library.opens = nil
             if all.contains(where: { $0.localIdentifier == new }) { opened = OpenedPhoto(id: new) }
@@ -683,6 +694,7 @@ private struct AssetViewer: View {
     @State private var isSharing = false
     @State private var editing: EditedPhoto?
     @State private var editsNext = false
+    @State private var waiting: String?
     @State private var sent: LinkOffer.Sent?
     @State private var linking: LinkOffer.Sent?
     @Environment(LookStore.self) private var looks
@@ -749,7 +761,18 @@ private struct AssetViewer: View {
             }
         }
         .sheet(item: $linking, onDismiss: { sent = nil }) { PostScreen(photos: $0.photos, post: $0.post) }
-        .fullScreenCover(item: $editing) { photo in EditorScreen(asset: photo.asset, looks: looks, log: edits) { library.reload() } }
+        .fullScreenCover(item: $editing) { photo in
+            EditorScreen(asset: photo.asset, looks: looks, log: edits) { copy in
+                waiting = copy
+                library.reload()
+            }
+        }
+        // A copy just saved shows once it's in the list.
+        .onChange(of: assets.map(\.localIdentifier)) { _, ids in
+            guard let waiting, ids.contains(waiting) else { return }
+            current = waiting
+            self.waiting = nil
+        }
         .toolbarVisibility(.hidden, for: .tabBar)
         .sheet(isPresented: $showsInfo) {
             if let asset { DetailsSheet(photo: asset.localIdentifier, file: rows(of: PhotoLibrary.latest([asset])[0]), details: details) }

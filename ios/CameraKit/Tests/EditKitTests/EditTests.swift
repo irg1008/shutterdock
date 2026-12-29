@@ -78,14 +78,11 @@ struct EditTests {
             ("sharpness", { $0.sharpness = 0.5 }), ("dark vignette", { $0.vignette = 0.9 }), ("white vignette", { $0.vignette = -0.9 }),
             ("leak", { $0.effects.leak = 0.6 }), ("haze", { $0.effects.haze = 0.6 }), ("no haze", { $0.effects.haze = -0.6 }),
             ("glow", { $0.effects.glow = 0.6 }), ("halation", { $0.effects.halation = 0.6 }), ("grain", { $0.effects.grain = 0.6 }),
-            ("rays", { $0.lens.rays = 0.6 }), ("flare", { $0.lens.flare = 0.6 }), ("streaks", { $0.lens.streaks = 0.6 }),
-            ("swirl", { $0.lens.swirl = 0.6 }), ("soft edges", { $0.lens.softEdges = 0.6 }), ("fringe", { $0.lens.fringe = 0.6 }),
-            ("every lens effect", { edit in
-                for path in Self.lensEffects { edit.lens[keyPath: path] = 0.6 }
-            }),
+            ("ten lens layers", { $0.lens = Self.lens([.swirl, .softEdges, .rays, .rays, .streaks, .cross, .flare, .prism, .fog, .bokeh], 0.6) }),
             ("leak, vignette, tilt", { ($0.effects.leak, $0.vignette, $0.crop.vertical) = (0.6, -0.9, 0.9) }),
         ]
-        for (name, change) in changes {
+        let lens = LensLayer.Kind.allCases.map { kind in (kind.rawValue, { (edit: inout PhotoEdit) in edit.lens = Self.lens([kind], 0.6) }) }
+        for (name, change) in changes + lens {
             var edit = PhotoEdit()
             change(&edit)
             var times: [Duration] = []
@@ -336,8 +333,10 @@ struct EditTests {
             #expect(time < .seconds(5), "\(name)")
         }
         try time("nothing") { _ in }
-        for path in Self.lensEffects { try time("\(path)") { $0[keyPath: path] = 0.8 } }
-        try time("every lens effect") { for path in Self.lensEffects { $0[keyPath: path] = 0.8 } }
+        for kind in LensLayer.Kind.allCases { try time(kind.rawValue) { $0 = Self.lens([kind], 0.8) } }
+        try time("ten lens layers") {
+            $0 = Self.lens([.swirl, .softEdges, .rays, .rays, .streaks, .cross, .flare, .prism, .fog, .bokeh], 0.8)
+        }
     }
 
     /// Pictures to look at after a change, since numbers can't tell whether an effect is beautiful.
@@ -345,13 +344,30 @@ struct EditTests {
         let folder = URL(filePath: try #require(ProcessInfo.processInfo.environment["EDIT_PICTURES"]))
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let photo = try wood(CGSize(width: 1500, height: 1000))
-        for (number, path) in Self.lensEffects.enumerated() {
-            let result = through(photo) { $0[keyPath: path] = 1 }
-            try PhotoFile.write(result, like: photo, to: folder.appending(path: "lens-\(number).jpg"), with: CIContext())
+        func draw(_ name: String, _ change: (inout Lens) -> Void) throws {
+            try PhotoFile.write(through(photo, change), like: photo, to: folder.appending(path: "lens-\(name).jpg"), with: CIContext())
+        }
+        for kind in LensLayer.Kind.allCases { try draw(kind.rawValue) { $0 = Self.lens([kind], 1) } }
+        try draw("several") {
+            $0 = Self.lens([.beams, .cinema, .bokeh], 0.8)
+            ($0.layers[0].x, $0.layers[0].y, $0.layers[0].tint) = (-0.2, 1.2, [1, 0.5, 0.15])
+            $0.layers[2].tint = [0.2, 0.9, 0.85]
+        }
+        try draw("rays-outside") {
+            $0 = Self.lens([.rays], 1)
+            ($0.layers[0].x, $0.layers[0].y) = (1.3, 1.3)
         }
     }
 
-    private static var lensEffects: [WritableKeyPath<Lens, Double>] { [\.rays, \.flare, \.streaks, \.swirl, \.softEdges, \.fringe] }
+    private static func lens(_ kinds: [LensLayer.Kind], _ strength: Double, x: Double = 0.7, y: Double = 0.85) -> Lens {
+        var lens = Lens()
+        lens.layers = kinds.map { kind in
+            var layer = LensLayer(kind)
+            (layer.strength, layer.x, layer.y) = (strength, x, y)
+            return layer
+        }
+        return lens
+    }
 
     /// A light and a grey line on black.
     private var night: CIImage {
@@ -371,13 +387,14 @@ struct EditTests {
         let frame = CGRect(x: 0, y: 0, width: 300, height: 200)
         let grey = CIImage(color: CIColor(red: 0.4, green: 0.4, blue: 0.4)).cropped(to: frame)
         let plain = pixel(of: grey, at: CGPoint(x: 150, y: 100))
-        for path in Self.lensEffects {
-            #expect(through(night) { $0[keyPath: path] = 1 }.extent == frame)
-            guard path != \.flare, path != \.rays else { continue }
+        for kind in LensLayer.Kind.allCases {
+            #expect(through(night) { $0 = Self.lens([kind], 1) }.extent == frame)
+            // The others shine on any photo.
+            guard !kind.isLight || kind == .streaks || kind == .cross else { continue }
             // Nothing to blur, to part or to shine, up to the last pixel.
             for spot in [(0, 0), (299, 199), (150, 100), (0, 100)] {
-                let result = pixel(of: through(grey) { $0[keyPath: path] = 1 }, at: CGPoint(x: spot.0, y: spot.1))
-                #expect(isClose(result, plain, by: 0.02), "\(path) at \(spot): \(result)")
+                let result = pixel(of: through(grey) { $0 = Self.lens([kind], 1) }, at: CGPoint(x: spot.0, y: spot.1))
+                #expect(isClose(result, plain, by: 0.02), "\(kind) at \(spot): \(result)")
             }
         }
     }
@@ -387,25 +404,73 @@ struct EditTests {
             pixel(of: through(night, change), at: CGPoint(x: x, y: y))
         }
         // Blue, to the sides of a light but not above it.
-        let streak = color(180, 169) { $0.streaks = 1 }
+        let streak = color(180, 169) { $0 = Self.lens([.streaks], 1) }
         #expect(streak.z > 0.1 && streak.z > streak.x + 0.03, "\(streak)")
-        #expect(color(209, 120) { $0.streaks = 1 }.z < 0.03)
+        #expect(color(209, 120) { $0 = Self.lens([.streaks], 1) }.z < 0.03)
         // Warm, away from the light, and only where something bright lets it through.
-        let ray = color(204, 162) { ($0.rays, $0.lightX, $0.lightY) = (1, 0.75, 0.95) }
+        let ray = color(204, 162) { $0 = Self.lens([.rays], 1, x: 0.75, y: 0.95) }
         #expect(ray.x > 0.05 && ray.x > ray.z, "\(ray)")
-        #expect(color(30, 20) { $0.rays = 1 }.x < 0.03)
+        #expect(color(30, 20) { $0 = Self.lens([.rays], 1) }.x < 0.03)
         // The flare follows its light, and leaves only a faint spot on the other side.
-        #expect(color(30, 180) { ($0.flare, $0.lightX, $0.lightY) = (1, 0.1, 0.9) }.x > 0.8)
-        #expect(color(30, 180) { ($0.flare, $0.lightX, $0.lightY) = (1, 0.9, 0.1) }.x < 0.5)
+        #expect(color(30, 180) { $0 = Self.lens([.flare], 1, x: 0.1, y: 0.9) }.x > 0.8)
+        #expect(color(30, 180) { $0 = Self.lens([.flare], 1, x: 0.9, y: 0.1) }.x < 0.5)
         // Lines near the edge get softer, and the middle doesn't.
         let line = color(272, 180) { _ in }.x
-        #expect(color(272, 180) { $0.swirl = 1 }.x < line - 0.1)
-        #expect(color(272, 180) { $0.softEdges = 1 }.x < line - 0.03)
+        #expect(color(272, 180) { $0 = Self.lens([.swirl], 1) }.x < line - 0.1)
+        #expect(color(272, 180) { $0 = Self.lens([.softEdges], 1) }.x < line - 0.03)
         let middle = CIImage(color: .white).cropped(to: CGRect(x: 148, y: 98, width: 4, height: 4)).composited(over: night)
-        #expect(pixel(of: through(middle) { ($0.swirl, $0.softEdges) = (1, 1) }, at: CGPoint(x: 150, y: 100)).x > 0.95)
+        #expect(pixel(of: through(middle) { $0 = Self.lens([.swirl, .softEdges], 1) }, at: CGPoint(x: 150, y: 100)).x > 0.95)
         // Red moves out and blue moves in.
-        let (inside, outside) = (color(269, 100) { $0.fringe = 1 }, color(274, 100) { $0.fringe = 1 })
+        let (inside, outside) = (color(269, 100) { $0 = Self.lens([.fringe], 1) }, color(274, 100) { $0 = Self.lens([.fringe], 1) })
         #expect(inside.z > inside.x + 0.1 && outside.x > outside.z + 0.1, "\(inside) \(outside)")
+    }
+
+    @Test func everyLightShines() {
+        let frame = CGRect(x: 0, y: 0, width: 300, height: 200)
+        let dark = CIImage(color: .black).cropped(to: frame)
+        func brightest(_ lens: Lens) -> Float {
+            let filter = CIFilter.areaMaximum()
+            filter.inputImage = through(dark) { $0 = lens }
+            filter.extent = frame
+            return filter.outputImage.map { pixel(of: $0, at: CGPoint(x: 0, y: 0)).max() } ?? 0
+        }
+        // These three only make the photo's own lights shine.
+        for kind in LensLayer.Kind.allCases where kind.isLight && ![.rays, .streaks, .cross].contains(kind) {
+            #expect(brightest(Self.lens([kind], 1)) > 0.15, "\(kind)")
+        }
+        // From outside the photo, a glow still reaches into it.
+        #expect(brightest(Self.lens([.glow], 1, x: 1.1, y: 0.5)) > 0.15)
+    }
+
+    @Test func layersHaveTheirOwnSettings() {
+        let black = CIImage(color: .black).cropped(to: CGRect(x: 0, y: 0, width: 300, height: 200))
+        var lens = Self.lens([.glow, .glow], 1, x: 0.1, y: 0.5)
+        lens.layers[0].tint = [1, 0, 0]
+        (lens.layers[1].tint, lens.layers[1].x) = ([0, 0, 1], 0.9)
+        func color(_ x: Double) -> SIMD3<Float> { pixel(of: through(black) { $0 = lens }, at: CGPoint(x: x, y: 100)) }
+        #expect(color(30).x > 0.5 && color(30).z < 0.1, "\(color(30))")
+        #expect(color(270).z > 0.5 && color(270).x < 0.1, "\(color(270))")
+        lens.layers[1].isHidden = true
+        #expect(color(270).z < 0.05)
+        // The same photo every time, and another one after a shuffle.
+        var one = Self.lens([.bokeh], 1)
+        let first = Self.bytes(through(black) { $0 = one })
+        #expect(first == Self.bytes(through(black) { $0 = one }))
+        one.layers[0].seed += 1
+        #expect(first != Self.bytes(through(black) { $0 = one }))
+    }
+
+    private static func bytes(_ image: CIImage) -> Data? {
+        CIContext().createCGImage(image, from: image.extent)?.dataProvider?.data as Data?
+    }
+
+    @Test func lensEffectsOfEarlierVersionsBecomeLayers() throws {
+        let old = #"{"rays":0.4,"flare":0.6,"streaks":0,"swirl":0,"softEdges":0.2,"fringe":0,"lightX":0.1,"lightY":0.9}"#
+        let lens = try JSONDecoder().decode(Lens.self, from: Data(old.utf8))
+        #expect(lens.layers.map(\.kind) == [.softEdges, .rays, .flare])
+        #expect(lens.layers.map(\.strength) == [0.2, 0.4, 0.6])
+        #expect(lens.layers[1].x == 0.1 && lens.layers[2].y == 0.9)
+        #expect(try JSONDecoder().decode(Lens.self, from: JSONEncoder().encode(lens)) == lens)
     }
 
     @Test func hazeCanBeCleared() {
@@ -429,12 +494,12 @@ struct EditTests {
         #expect(edit.summary == "Look Mono, light and color, crop")
     }
 
-    @Test func movingALightThatIsOffIsNoEffect() {
+    @Test func aHiddenLayerIsNoEffect() {
         var edit = PhotoEdit()
-        edit.lens.lightX = 0.1
-        #expect(edit.summary.isEmpty)
-        edit.lens.flare = 0.5
+        edit.lens = Self.lens([.flare], 0.5)
         #expect(edit.summary == "Lens")
+        edit.lens.layers[0].isHidden = true
+        #expect(edit.summary.isEmpty)
     }
 
     @Test func editsCanBeOpenedAgain() throws {

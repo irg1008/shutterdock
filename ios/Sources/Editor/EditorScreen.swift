@@ -6,10 +6,13 @@ import UniformTypeIdentifiers
 /// Looks, light and color, and cropping for one photo of the Library.
 struct EditorScreen: View {
     let asset: PHAsset
-    let saved: () -> Void
+    /// Gets the new photo when the edit was saved as a copy.
+    let saved: (String?) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var model: EditorModel
     @State private var tool = Tool.looks
+    /// The layer of the lens that the controls change.
+    @State private var layer: UUID?
     @State private var showsOriginal = false
     @State private var asksDiscard = false
 
@@ -28,7 +31,7 @@ struct EditorScreen: View {
         }
     }
 
-    init(asset: PHAsset, looks: LookStore, log: EditLog, saved: @escaping () -> Void) {
+    init(asset: PHAsset, looks: LookStore, log: EditLog, saved: @escaping (String?) -> Void) {
         self.asset = asset
         self.saved = saved
         _model = State(initialValue: EditorModel(looks: looks, log: log))
@@ -60,16 +63,18 @@ struct EditorScreen: View {
         .onChange(of: placesLight) { model.isPlacingLight = placesLight }
     }
 
-    /// Sun rays and flare come from a light that can be moved.
-    private var placesLight: Bool { tool == .lens && model.edit.lens.hasLight }
+    private var chosenLayer: LensLayer? { model.edit.lens.layers.first { $0.id == layer } ?? model.edit.lens.layers.last }
+    private var placesLight: Bool { light != nil }
 
+    /// Where the light of the chosen layer is. Every layer has its own.
     private var light: Binding<CGPoint>? {
-        guard placesLight else { return nil }
+        guard tool == .lens, let chosen = chosenLayer, chosen.kind.hasPlace, !chosen.isHidden else { return nil }
         return Binding {
-            CGPoint(x: model.edit.lens.lightX, y: 1 - model.edit.lens.lightY)
-        } set: {
+            CGPoint(x: chosen.x, y: 1 - chosen.y)
+        } set: { place in
+            guard let index = model.edit.lens.layers.firstIndex(where: { $0.id == chosen.id }) else { return }
             var edit = model.edit
-            (edit.lens.lightX, edit.lens.lightY) = ($0.x, 1 - $0.y)
+            (edit.lens.layers[index].x, edit.lens.layers[index].y) = (place.x, 1 - place.y)
             model.edit = edit
         }
     }
@@ -109,7 +114,7 @@ struct EditorScreen: View {
     private func finish(_ work: @escaping () async -> Bool) {
         Task {
             guard await work() else { return }
-            saved()
+            saved(model.copy)
             dismiss()
         }
     }
@@ -122,7 +127,10 @@ struct EditorScreen: View {
                 if let whole = model.whole {
                     CropStage(whole: whole, crop: $model.edit.crop, covered: covered).transition(.opacity)
                 } else if let picture = model.picture {
-                    ZoomStage(picture: picture, original: model.before, covered: covered, light: light, showsOriginal: $showsOriginal)
+                    ZoomStage(
+                        picture: picture, original: model.before, covered: covered, margin: tool == .lens ? 36 : 0,
+                        light: light, showsOriginal: $showsOriginal
+                    )
                         .transition(.opacity)
                 } else {
                     ProgressView().controlSize(.large)
@@ -151,7 +159,7 @@ struct EditorScreen: View {
                 case .looks: LooksTool(model: model)
                 case .adjust: AdjustTool(model: model, settings: Setting.adjust).id(tool)
                 case .effects: AdjustTool(model: model, settings: Setting.effects).id(tool)
-                case .lens: AdjustTool(model: model, settings: Setting.lens).id(tool)
+                case .lens: LensTool(model: model, picked: $layer, chosen: chosenLayer)
                 case .crop: CropTool(model: model, crop: $model.edit.crop)
                 case .frame: FrameTool(frame: $model.edit.frame, caption: model.caption)
                 }
@@ -404,15 +412,6 @@ private struct Setting: Identifiable {
         Setting(name: "Vignette", symbol: "camera.filters", path: \.vignette),
     ]
 
-    @MainActor static let lens = [
-        Setting(name: "Sun rays", symbol: "sun.max", path: \.lens.rays, range: 0...1),
-        Setting(name: "Flare", symbol: "sun.min", path: \.lens.flare, range: 0...1),
-        Setting(name: "Streaks", symbol: "line.3.horizontal", path: \.lens.streaks, range: 0...1),
-        Setting(name: "Swirl", symbol: "tornado", path: \.lens.swirl, range: 0...1),
-        Setting(name: "Soft edges", symbol: "circle.dashed", path: \.lens.softEdges, range: 0...1),
-        Setting(name: "Color edges", symbol: "circle.grid.cross", path: \.lens.fringe, range: 0...1),
-    ]
-
     @MainActor static let adjust = [
         Setting(name: "Exposure", symbol: "plusminus.circle", path: \.color.exposure),
         Setting(name: "Contrast", symbol: "circle.lefthalf.filled", path: \.color.contrast),
@@ -578,7 +577,7 @@ private struct FrameTool: View {
 }
 
 /// A slider with its name and number. Tapping the number sets it back, and a double tap on the slider turns it off and on.
-private struct LabeledSlider: View {
+struct LabeledSlider: View {
     let model: EditorModel
     let name: String
     let path: WritableKeyPath<PhotoEdit, Double>
@@ -586,6 +585,8 @@ private struct LabeledSlider: View {
     var unit = ""
     /// Where it starts, and goes back to.
     var usual = 0.0
+    /// Whether a double tap turns it off. Otherwise that sets it back.
+    var canPause = true
 
     /// Tapping nudges a slider a little. These undo that when it was a double tap.
     @State private var touched: (value: Double, at: Date)?
@@ -602,6 +603,11 @@ private struct LabeledSlider: View {
     }
 
     private func toggle() {
+        guard canPause else {
+            model.set(path, to: usual)
+            (touched, quietUntil, toggles) = (nil, .now + 0.3, toggles + 1)
+            return
+        }
         if !isPaused, let touched, Date.now.timeIntervalSince(touched.at) < 1 { model.set(path, to: touched.value) }
         model.togglePause(path)
         touched = nil
