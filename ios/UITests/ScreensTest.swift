@@ -402,7 +402,10 @@ final class ScreensTest: XCTestCase {
         XCTAssert(app.buttons["Edit"].waitForExistence(timeout: 30))
         shot("83-iphone-photo")
         app.buttons["Photo details"].tap()
-        let found = app.staticTexts["iPhone X"].waitForExistence(timeout: 15)
+        // The camera comes after the exposure, further down than the sheet shows at first.
+        XCTAssert(app.staticTexts["Exposure"].waitForExistence(timeout: 15))
+        for _ in 0..<4 where !app.staticTexts["iPhone X"].exists { app.swipeUp() }
+        let found = app.staticTexts["iPhone X"].waitForExistence(timeout: 5)
         shot("84-iphone-details")
         for _ in 0..<4 where app.navigationBars["Details"].exists { app.swipeDown(velocity: .fast) }
         XCTAssert(app.buttons["Edit"].waitForExistence(timeout: 10))
