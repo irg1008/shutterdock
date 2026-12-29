@@ -12,6 +12,7 @@ public struct PhotoEdit: Codable, Equatable, Sendable {
     public var strength = 1.0
     public var crop = Crop()
     public var effects = Effects()
+    public var lens = Lens()
     /// From 0 to 1.
     public var sharpness = 0.0
     /// From -1, white edges, to 1, dark edges.
@@ -28,6 +29,7 @@ public struct PhotoEdit: Codable, Equatable, Sendable {
         strength = try saved.decodeIfPresent(Double.self, forKey: .strength) ?? strength
         crop = try saved.decodeIfPresent(Crop.self, forKey: .crop) ?? crop
         effects = try saved.decodeIfPresent(Effects.self, forKey: .effects) ?? effects
+        lens = try saved.decodeIfPresent(Lens.self, forKey: .lens) ?? lens
         sharpness = try saved.decodeIfPresent(Double.self, forKey: .sharpness) ?? sharpness
         vignette = try saved.decodeIfPresent(Double.self, forKey: .vignette) ?? vignette
         frame = try saved.decodeIfPresent(Frame.self, forKey: .frame) ?? frame
@@ -39,6 +41,7 @@ public struct PhotoEdit: Codable, Equatable, Sendable {
         if let look, strength > 0 { parts.append("look " + (look.split(separator: ":", maxSplits: 1).last ?? "").replacing(".cube", with: "")) }
         if color != ColorEdit() { parts.append("light and color") }
         if effects != Effects() || vignette != 0 { parts.append("effects") }
+        if lens.isOn { parts.append("lens") }
         if sharpness > 0 { parts.append("sharpness") }
         if crop != Crop() { parts.append("crop") }
         if frame.color != nil { parts.append("frame") }
@@ -65,7 +68,7 @@ public struct PhotoEdit: Codable, Equatable, Sendable {
             filter.radius = Float(max(1, max(extent.width, extent.height) / 1500))
             result = filter.outputImage?.cropped(to: extent) ?? result
         }
-        result = effects.apply(to: result)
+        result = effects.apply(to: lens.apply(to: result))
         if vignette > 0 {
             let filter = CIFilter.vignetteEffect()
             filter.inputImage = result

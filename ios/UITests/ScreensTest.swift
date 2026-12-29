@@ -16,11 +16,11 @@ final class ScreensTest: XCTestCase {
         if (testRun?.totalFailureCount ?? 0) > 0 { shot("99-failed") }
     }
 
-    /// A busy computer can miss the first one.
+    /// A busy computer can miss the first one, or take it for a tap, which opens the photo.
     private func longPress(_ item: XCUIElement, until button: XCUIElement) {
         for _ in 0..<3 where !button.exists {
             item.press(forDuration: 1.5)
-            _ = button.waitForExistence(timeout: 5)
+            if !button.waitForExistence(timeout: 5), !item.exists { app.navigationBars.buttons.firstMatch.tap() }
         }
         XCTAssert(button.exists)
     }
@@ -445,6 +445,22 @@ final class ScreensTest: XCTestCase {
         app.buttons["Vignette"].tap()
         app.sliders.firstMatch.adjust(toNormalizedSliderPosition: 0.1)
         shot("44-effects")
+        app.buttons["Lens"].tap()
+        let light = app.descendants(matching: .any)["Light"].firstMatch
+        XCTAssertFalse(light.exists)
+        app.sliders.firstMatch.adjust(toNormalizedSliderPosition: 0.9)
+        app.buttons["Flare"].tap()
+        app.sliders.firstMatch.adjust(toNormalizedSliderPosition: 0.8)
+        XCTAssert(light.waitForExistence(timeout: 10))
+        let place = light.frame
+        shot("69-lens")
+        light.press(forDuration: 0.05, thenDragTo: picture)
+        XCTAssertLessThan(light.frame.midX, place.midX - 10)
+        XCTAssertGreaterThan(light.frame.midY, place.midY + 10)
+        shot("70-light-moved")
+        app.buttons["Swirl"].tap()
+        app.sliders.firstMatch.adjust(toNormalizedSliderPosition: 0.9)
+        shot("71-swirl")
         app.buttons["Crop"].tap()
         XCTAssert(app.images["Part to keep"].waitForExistence(timeout: 90))
         app.buttons["Square"].tap()
@@ -597,6 +613,8 @@ final class ScreensTest: XCTestCase {
             if !confirm.waitForExistence(timeout: 30) { app.buttons[name].tap() }
             XCTAssert(confirm.waitForExistence(timeout: 60))
             confirm.tap()
+            // A tap on the next icon is lost while the message closes.
+            XCTAssert(confirm.waitForNonExistence(timeout: 30))
             let selected = expectation(for: NSPredicate(format: "isSelected == true"), evaluatedWith: app.buttons[name])
             wait(for: [selected], timeout: 10)
         }

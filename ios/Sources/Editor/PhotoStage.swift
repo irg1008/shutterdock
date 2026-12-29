@@ -8,6 +8,8 @@ struct ZoomStage: UIViewRepresentable {
     let original: CGImage?
     /// What the buttons and tools cover.
     let covered: EdgeInsets
+    /// Where the light of an effect is, from 0 to 1 across the photo and down. Nil without one.
+    let light: Binding<CGPoint>?
     @Binding var showsOriginal: Bool
 
     func makeUIView(context: Context) -> StageView { StageView() }
@@ -16,6 +18,8 @@ struct ZoomStage: UIViewRepresentable {
         view.covered = UIEdgeInsets(top: covered.top, left: covered.leading, bottom: covered.bottom, right: covered.trailing)
         view.held = { showsOriginal = $0 }
         view.show(picture)
+        view.lightMoved = { light?.wrappedValue = $0 }
+        view.light = showsOriginal ? nil : light?.wrappedValue
         view.showOriginal(showsOriginal ? original : nil)
     }
 
@@ -24,6 +28,11 @@ struct ZoomStage: UIViewRepresentable {
         var covered = UIEdgeInsets.zero {
             didSet { if covered != oldValue { setNeedsLayout() } }
         }
+        var lightMoved: (CGPoint) -> Void = { _ in }
+        var light: CGPoint? {
+            didSet { if light != oldValue { placeLight() } }
+        }
+        private let handle = LightHandle()
         private let photo = UIImageView()
         private let original = UIImageView()
         private var picture: CGImage?
@@ -44,6 +53,7 @@ struct ZoomStage: UIViewRepresentable {
             original.isHidden = true
             addSubview(photo)
             addSubview(original)
+            addSubview(handle)
             let tap = UITapGestureRecognizer(target: self, action: #selector(doubleTap))
             tap.numberOfTapsRequired = 2
             addGestureRecognizer(tap)
@@ -51,6 +61,11 @@ struct ZoomStage: UIViewRepresentable {
             let hold = UILongPressGestureRecognizer(target: self, action: #selector(hold))
             hold.minimumPressDuration = 0.25
             addGestureRecognizer(hold)
+            let drag = UIPanGestureRecognizer(target: self, action: #selector(dragLight))
+            handle.addGestureRecognizer(drag)
+            // A finger on the light moves only the light.
+            panGestureRecognizer.require(toFail: drag)
+            hold.require(toFail: drag)
         }
 
         @available(*, unavailable) required init?(coder: NSCoder) { fatalError("Not used") }
@@ -91,6 +106,7 @@ struct ZoomStage: UIViewRepresentable {
 
         override func layoutSubviews() {
             super.layoutSubviews()
+            defer { placeLight() }
             guard let picture, free.width > 0, free.height > 0 else { return }
             let size = CGSize(width: picture.width, height: picture.height)
             // A new color keeps the zoom, and a new shape starts over.
@@ -114,7 +130,27 @@ struct ZoomStage: UIViewRepresentable {
         }
 
         func viewForZooming(in scrollView: UIScrollView) -> UIView? { photo }
-        func scrollViewDidZoom(_ scrollView: UIScrollView) { center() }
+        func scrollViewDidZoom(_ scrollView: UIScrollView) {
+            center()
+            placeLight()
+        }
+
+        private func placeLight() {
+            handle.isHidden = light == nil
+            guard let light else { return }
+            handle.center = CGPoint(x: photo.frame.minX + photo.frame.width * light.x, y: photo.frame.minY + photo.frame.height * light.y)
+        }
+
+        @objc private func dragLight(_ drag: UIPanGestureRecognizer) {
+            guard let light, photo.frame.width > 0, photo.frame.height > 0 else { return }
+            let step = drag.translation(in: self)
+            drag.setTranslation(.zero, in: self)
+            let next = CGPoint(
+                x: min(1, max(0, light.x + step.x / photo.frame.width)), y: min(1, max(0, light.y + step.y / photo.frame.height))
+            )
+            self.light = next
+            lightMoved(next)
+        }
 
         @objc private func doubleTap(_ tap: UITapGestureRecognizer) {
             if zoomScale > 1 { return setZoomScale(1, animated: true) }
@@ -131,6 +167,28 @@ struct ZoomStage: UIViewRepresentable {
             }
         }
     }
+}
+
+/// A ring to drag, seen on dark and bright photos.
+private final class LightHandle: UIView {
+    init() {
+        super.init(frame: CGRect(x: 0, y: 0, width: 56, height: 56))
+        isHidden = true
+        isAccessibilityElement = true
+        accessibilityLabel = "Light"
+        accessibilityHint = "Drag to move where the light comes from"
+        let ring = CAShapeLayer()
+        ring.path = UIBezierPath(ovalIn: bounds.insetBy(dx: 14, dy: 14)).cgPath
+        ring.fillColor = UIColor.white.withAlphaComponent(0.15).cgColor
+        ring.strokeColor = UIColor.white.cgColor
+        ring.lineWidth = 2
+        ring.shadowOpacity = 0.6
+        ring.shadowRadius = 3
+        ring.shadowOffset = .zero
+        layer.addSublayer(ring)
+    }
+
+    @available(*, unavailable) required init?(coder: NSCoder) { fatalError("Not used") }
 }
 
 /// The whole photo behind the part that is kept, with the rest blurred. The photo follows the fingers, and the frame stays.

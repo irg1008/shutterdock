@@ -78,6 +78,11 @@ struct EditTests {
             ("sharpness", { $0.sharpness = 0.5 }), ("dark vignette", { $0.vignette = 0.9 }), ("white vignette", { $0.vignette = -0.9 }),
             ("leak", { $0.effects.leak = 0.6 }), ("haze", { $0.effects.haze = 0.6 }), ("no haze", { $0.effects.haze = -0.6 }),
             ("glow", { $0.effects.glow = 0.6 }), ("halation", { $0.effects.halation = 0.6 }), ("grain", { $0.effects.grain = 0.6 }),
+            ("rays", { $0.lens.rays = 0.6 }), ("flare", { $0.lens.flare = 0.6 }), ("streaks", { $0.lens.streaks = 0.6 }),
+            ("swirl", { $0.lens.swirl = 0.6 }), ("soft edges", { $0.lens.softEdges = 0.6 }), ("fringe", { $0.lens.fringe = 0.6 }),
+            ("every lens effect", { edit in
+                for path in Self.lensEffects { edit.lens[keyPath: path] = 0.6 }
+            }),
             ("leak, vignette, tilt", { ($0.effects.leak, $0.vignette, $0.crop.vertical) = (0.6, -0.9, 0.9) }),
         ]
         for (name, change) in changes {
@@ -295,6 +300,63 @@ struct EditTests {
         _ = average { $0.effects.haze = -1; $0.effects.glow = 1 }
     }
 
+    private static var lensEffects: [WritableKeyPath<Lens, Double>] { [\.rays, \.flare, \.streaks, \.swirl, \.softEdges, \.fringe] }
+
+    /// A light and a grey line on black.
+    private var night: CIImage {
+        let grey = CIColor(red: 0.6, green: 0.6, blue: 0.6)
+        return CIImage(color: .white).cropped(to: CGRect(x: 205, y: 165, width: 8, height: 8))
+            .composited(over: CIImage(color: grey).cropped(to: CGRect(x: 270, y: 0, width: 4, height: 200)))
+            .composited(over: CIImage(color: .black).cropped(to: CGRect(x: 0, y: 0, width: 300, height: 200)))
+    }
+
+    private func through(_ image: CIImage, _ change: (inout Lens) -> Void) -> CIImage {
+        var edit = PhotoEdit()
+        change(&edit.lens)
+        return edit.apply(to: image, cube: Cube(ColorEdit()))
+    }
+
+    @Test func lensEffectsKeepTheFrameAndThePlainParts() {
+        let frame = CGRect(x: 0, y: 0, width: 300, height: 200)
+        let grey = CIImage(color: CIColor(red: 0.4, green: 0.4, blue: 0.4)).cropped(to: frame)
+        let plain = pixel(of: grey, at: CGPoint(x: 150, y: 100))
+        for path in Self.lensEffects {
+            #expect(through(night) { $0[keyPath: path] = 1 }.extent == frame)
+            guard path != \.flare, path != \.rays else { continue }
+            // Nothing to blur, to part or to shine, up to the last pixel.
+            for spot in [(0, 0), (299, 199), (150, 100), (0, 100)] {
+                let result = pixel(of: through(grey) { $0[keyPath: path] = 1 }, at: CGPoint(x: spot.0, y: spot.1))
+                #expect(isClose(result, plain, by: 0.02), "\(path) at \(spot): \(result)")
+            }
+        }
+    }
+
+    @Test func lensEffectsDoWhatTheySay() {
+        func color(_ x: Double, _ y: Double, _ change: (inout Lens) -> Void) -> SIMD3<Float> {
+            pixel(of: through(night, change), at: CGPoint(x: x, y: y))
+        }
+        // Blue, to the sides of a light but not above it.
+        let streak = color(180, 169) { $0.streaks = 1 }
+        #expect(streak.z > 0.1 && streak.z > streak.x + 0.03, "\(streak)")
+        #expect(color(209, 120) { $0.streaks = 1 }.z < 0.03)
+        // Warm, away from the light, and only where something bright lets it through.
+        let ray = color(204, 162) { ($0.rays, $0.lightX, $0.lightY) = (1, 0.75, 0.95) }
+        #expect(ray.x > 0.05 && ray.x > ray.z, "\(ray)")
+        #expect(color(30, 20) { $0.rays = 1 }.x < 0.03)
+        // The flare follows its light.
+        #expect(color(30, 180) { ($0.flare, $0.lightX, $0.lightY) = (1, 0.1, 0.9) }.x > 0.8)
+        #expect(color(30, 180) { ($0.flare, $0.lightX, $0.lightY) = (1, 0.9, 0.1) }.x < 0.3)
+        // Lines near the edge get softer, and the middle doesn't.
+        let line = color(272, 180) { _ in }.x
+        #expect(color(272, 180) { $0.swirl = 1 }.x < line - 0.1)
+        #expect(color(272, 180) { $0.softEdges = 1 }.x < line - 0.03)
+        let middle = CIImage(color: .white).cropped(to: CGRect(x: 148, y: 98, width: 4, height: 4)).composited(over: night)
+        #expect(pixel(of: through(middle) { ($0.swirl, $0.softEdges) = (1, 1) }, at: CGPoint(x: 150, y: 100)).x > 0.95)
+        // Red moves out and blue moves in.
+        let (inside, outside) = (color(269, 100) { $0.fringe = 1 }, color(274, 100) { $0.fringe = 1 })
+        #expect(inside.z > inside.x + 0.1 && outside.x > outside.z + 0.1, "\(inside) \(outside)")
+    }
+
     @Test func hazeCanBeCleared() {
         // A dark half next to a bright one, both washed out.
         let frame = CGRect(x: 0, y: 0, width: 300, height: 200)
@@ -311,8 +373,17 @@ struct EditTests {
         let old = #"{"color":{"exposure":0.5,"contrast":0,"highlights":0,"shadows":0,"warmth":0,"tint":0,"saturation":0,"vibrance":0},"look":"app:Mono","strength":1,"crop":{"turns":1,"isFlipped":false,"angle":0,"zoom":1,"x":0,"y":0},"sharpness":0,"vignette":0}"#
         let edit = try JSONDecoder().decode(PhotoEdit.self, from: Data(old.utf8))
         #expect(edit.color.exposure == 0.5 && edit.effects == Effects())
+        #expect(edit.lens == Lens())
         #expect(edit.crop.turns == 1 && edit.crop.vertical == 0)
         #expect(edit.summary == "Look Mono, light and color, crop")
+    }
+
+    @Test func movingALightThatIsOffIsNoEffect() {
+        var edit = PhotoEdit()
+        edit.lens.lightX = 0.1
+        #expect(edit.summary.isEmpty)
+        edit.lens.flare = 0.5
+        #expect(edit.summary == "Lens")
     }
 
     @Test func editsCanBeOpenedAgain() throws {

@@ -14,13 +14,14 @@ struct EditorScreen: View {
     @State private var asksDiscard = false
 
     enum Tool: String, CaseIterable {
-        case looks = "Looks", adjust = "Adjust", effects = "Effects", crop = "Crop", frame = "Frame"
+        case looks = "Looks", adjust = "Adjust", effects = "Effects", lens = "Lens", crop = "Crop", frame = "Frame"
 
         var symbol: String {
             switch self {
             case .looks: "camera.filters"
             case .adjust: "dial.low"
             case .effects: "sparkles"
+            case .lens: "camera.aperture"
             case .crop: "crop.rotate"
             case .frame: "photo.artframe"
             }
@@ -56,6 +57,21 @@ struct EditorScreen: View {
         .sensoryFeedback(.selection, trigger: tool)
         .sensoryFeedback(.impact, trigger: model.paused)
         .onChange(of: tool) { model.isCropping = tool == .crop }
+        .onChange(of: placesLight) { model.isPlacingLight = placesLight }
+    }
+
+    /// Sun rays and flare come from a light that can be moved.
+    private var placesLight: Bool { tool == .lens && model.edit.lens.hasLight }
+
+    private var light: Binding<CGPoint>? {
+        guard placesLight else { return nil }
+        return Binding {
+            CGPoint(x: model.edit.lens.lightX, y: 1 - model.edit.lens.lightY)
+        } set: {
+            var edit = model.edit
+            (edit.lens.lightX, edit.lens.lightY) = ($0.x, 1 - $0.y)
+            model.edit = edit
+        }
     }
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
@@ -106,7 +122,8 @@ struct EditorScreen: View {
                 if let whole = model.whole {
                     CropStage(whole: whole, crop: $model.edit.crop, covered: covered).transition(.opacity)
                 } else if let picture = model.picture {
-                    ZoomStage(picture: picture, original: model.before, covered: covered, showsOriginal: $showsOriginal).transition(.opacity)
+                    ZoomStage(picture: picture, original: model.before, covered: covered, light: light, showsOriginal: $showsOriginal)
+                        .transition(.opacity)
                 } else {
                     ProgressView().controlSize(.large)
                 }
@@ -134,6 +151,7 @@ struct EditorScreen: View {
                 case .looks: LooksTool(model: model)
                 case .adjust: AdjustTool(model: model, settings: Setting.adjust).id(tool)
                 case .effects: AdjustTool(model: model, settings: Setting.effects).id(tool)
+                case .lens: AdjustTool(model: model, settings: Setting.lens).id(tool)
                 case .crop: CropTool(model: model, crop: $model.edit.crop)
                 case .frame: FrameTool(frame: $model.edit.frame, caption: model.caption)
                 }
@@ -169,7 +187,7 @@ private struct ToolBar: View {
                         Text(item.rawValue).font(.caption2.weight(.semibold))
                     }
                     .foregroundStyle(isOn ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
-                    .frame(width: 66, height: 52)
+                    .frame(width: 56, height: 52)
                     .background {
                         if isOn { Capsule().fill(.fill.secondary).matchedGeometryEffect(id: "selection", in: selection) }
                     }
@@ -384,6 +402,15 @@ private struct Setting: Identifiable {
         Setting(name: "Light leak", symbol: "sun.horizon", path: \.effects.leak, range: 0...1),
         Setting(name: "Grain", symbol: "circle.dotted", path: \.effects.grain, range: 0...1),
         Setting(name: "Vignette", symbol: "camera.filters", path: \.vignette),
+    ]
+
+    @MainActor static let lens = [
+        Setting(name: "Sun rays", symbol: "sun.max", path: \.lens.rays, range: 0...1),
+        Setting(name: "Flare", symbol: "sun.min", path: \.lens.flare, range: 0...1),
+        Setting(name: "Streaks", symbol: "line.3.horizontal", path: \.lens.streaks, range: 0...1),
+        Setting(name: "Swirl", symbol: "tornado", path: \.lens.swirl, range: 0...1),
+        Setting(name: "Soft edges", symbol: "circle.dashed", path: \.lens.softEdges, range: 0...1),
+        Setting(name: "Color edges", symbol: "circle.grid.cross", path: \.lens.fringe, range: 0...1),
     ]
 
     @MainActor static let adjust = [

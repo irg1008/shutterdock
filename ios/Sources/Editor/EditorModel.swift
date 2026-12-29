@@ -62,6 +62,11 @@ final class EditorModel {
         didSet { if isCropping != oldValue { draw() } }
     }
 
+    /// While moving the light, which can only be placed on the photo itself.
+    var isPlacingLight = false {
+        didSet { if isPlacingLight != oldValue { draw() } }
+    }
+
     private struct Shown: Equatable {
         var edit: PhotoEdit
         let isWhole: Bool
@@ -77,6 +82,9 @@ final class EditorModel {
             shown.edit.frame = Frame()
             shown.edit.vignette = 0
             shown.edit.effects.leak = 0
+            shown.edit.lens = Lens()
+        } else if isPlacingLight {
+            shown.edit.frame = Frame()
         }
         return shown
     }
