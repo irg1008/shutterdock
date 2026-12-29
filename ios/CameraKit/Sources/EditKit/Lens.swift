@@ -34,6 +34,8 @@ public struct Lens: Codable, Equatable, Sendable {
         try saved.encode(layers, forKey: .layers)
     }
 
+    private static let context = CIContext(options: [.cacheIntermediates: false])
+
     var isOn: Bool { layers.contains(where: \.isOn) }
 
     /// Sizes follow the photo's, so that the small preview looks like the finished photo.
@@ -52,10 +54,17 @@ public struct Lens: Codable, Equatable, Sendable {
             .cropped(to: size).insertingIntermediate()
         // Bent again at this size, since reading the large bent photo here would work out its blurs many times.
         let small = bends.reduce(start) { $1.bend($0, size) }.insertingIntermediate()
-        let light = lights.compactMap { $0.shine(on: small, size) }
+        var light = lights.compactMap { $0.shine(on: small, size) }
             .reduce(CIImage(color: .black).cropped(to: size)) { LensLayer.screen($1, over: $0) }
             .cropped(to: size).insertingIntermediate()
-            .clampedToExtent().transformed(by: CGAffineTransform(scaleX: 1 / scale, y: 1 / scale)).cropped(to: frame)
+        // Blurs and lights in one drawing of a large photo take Core Image up to ten seconds, and one after the other takes less than one.
+        if !bends.isEmpty, scale < 0.5, let space = CGColorSpace(name: CGColorSpace.sRGB),
+            let drawn = Self.context.createCGImage(light, from: size.integral, format: .RGBAh, colorSpace: space)
+        {
+            light = CIImage(cgImage: drawn).transformed(by: CGAffineTransform(translationX: size.integral.minX, y: size.integral.minY))
+                .cropped(to: size)
+        }
+        light = light.clampedToExtent().transformed(by: CGAffineTransform(scaleX: 1 / scale, y: 1 / scale)).cropped(to: frame)
         return LensLayer.screen(light, over: photo).cropped(to: frame)
     }
 }
