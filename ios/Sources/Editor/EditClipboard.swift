@@ -91,14 +91,6 @@ final class BatchEdit {
         guard edit.frame.caption != nil else { return nil }
         return await PhotoLibrary.caption(of: asset.localIdentifier)
     }
-
-    func revert(_ assets: [PHAsset], library: LibraryModel) {
-        let changed = assets.filter(\.hasAdjustments)
-        guard !changed.isEmpty else { return message = String(localized: "These photos are already as the camera made them.") }
-        library.change {
-            do { try await PhotoSource.revert(changed) } catch let error as PHPhotosError where error.code == .userCancelled {}
-        }
-    }
 }
 
 extension PhotoLibrary {

@@ -106,10 +106,7 @@ nonisolated struct PhotoSource: @unchecked Sendable {
         return new
     }
 
-    func revert() async throws { try await Self.revert([asset]) }
-
-    static func revert(_ assets: [PHAsset]) async throws {
-        try await PHPhotoLibrary.shared().performChanges {
-            for asset in assets { PHAssetChangeRequest(for: asset).revertAssetContentToOriginal() }
-        }
+    func revert() async throws {
+        let asset = asset
+        try await PHPhotoLibrary.shared().performChanges { PHAssetChangeRequest(for: asset).revertAssetContentToOriginal() }
     }}

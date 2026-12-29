@@ -1961,16 +1961,6 @@
         }
       }
     },
-    "Go back to the originals" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Volver a los originales"
-          }
-        }
-      }
-    },
     "Gold" : {
       "localizations" : {
         "es" : {
@@ -4397,16 +4387,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Las 20 más recientes"
-          }
-        }
-      }
-    },
-    "These photos are already as the camera made them." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Estas fotos ya están como las hizo la cámara."
           }
         }
       }

@@ -653,11 +653,6 @@ final class ScreensTest: XCTestCase {
         wait(for: [expectation(for: NSPredicate(format: "count == 3"), evaluatedWith: edited)], timeout: 180)
         Thread.sleep(forTimeInterval: 3)
         shot("93-pasted")
-        app.buttons["Select"].tap()
-        app.buttons["All"].tap()
-        app.buttons["More"].tap()
-        app.buttons["Go back to the originals"].tap()
-        wait(for: [expectation(for: NSPredicate(format: "count == 0"), evaluatedWith: edited)], timeout: 60)
     }
 
     /// In Apple's own picker.

@@ -609,11 +609,6 @@ private struct AlbumPhotos<Header: View>: View {
                     finish()
                 }
                 .disabled(clipboard.edit == nil || batch.progress != nil)
-                Button("Go back to the originals", systemImage: "arrow.counterclockwise") {
-                    batch.revert(selected, library: library)
-                    finish()
-                }
-                .disabled(batch.progress != nil)
                 Divider()
                 Button("Add post", systemImage: "link") { (versionBefore, isPosting) = (log.version, true) }
                 if selection.count == 1 { Button("Write a note", systemImage: "square.and.pencil") { (versionBefore, isWriting) = (log.version, true) } }
