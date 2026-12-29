@@ -12,6 +12,7 @@ struct WorkProgress: View {
         HStack(spacing: 14) {
             VStack(alignment: .leading, spacing: 6) {
                 Text(title).font(.subheadline.weight(.semibold)).monospacedDigit()
+                    .contentTransition(.numericText())
                 ProgressView(value: Double(done), total: Double(count))
             }
             Button(stopTitle, systemImage: "xmark", action: stop)
@@ -19,6 +20,7 @@ struct WorkProgress: View {
                 .buttonStyle(.glass)
                 .controlSize(.large)
         }
+        .animation(.snappy, value: done)
         .padding(.leading, 20)
         .padding(.trailing, 8)
         .padding(.vertical, 8)

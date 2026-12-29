@@ -1,33 +1,13 @@
 import CameraKit
 import SwiftUI
 
-let photoColumns = Array(repeating: GridItem(.flexible(), spacing: 2), count: 3)
-
-extension View {
-    /// A chosen photo looks as in Apple's photo picker, which adds photos from the iPhone.
-    func ticked(_ isSelected: Bool) -> some View {
-        overlay { if isSelected { Color.white.opacity(0.2) } }
-            .overlay(alignment: .bottomTrailing) {
-                if isSelected {
-                    Image(systemName: "checkmark")
-                        .font(.system(size: 11, weight: .medium))
-                        .foregroundStyle(.white)
-                        .frame(width: 22, height: 22)
-                        .background(Color.accentColor, in: .circle)
-                        .overlay { Circle().strokeBorder(.white, lineWidth: 1.5) }
-                        .padding(6)
-                        .transition(.scale.combined(with: .opacity))
-                }
-            }
-            .animation(.snappy(duration: 0.2), value: isSelected)
-    }
-}
-
 struct GalleryScreen: View {
     @Bindable var model: GalleryModel
     @State private var opened: Shot?
     @AppStorage("getsNew") private var getsNew = false
     @AppStorage("format") private var format = DownloadFormat.jpeg
+    @AppStorage(PhotosPerRow.key) private var perRow = PhotosPerRow.usual
+    @State private var touch = GridTouch()
     @Namespace private var zoom
 
     var body: some View {
@@ -69,6 +49,7 @@ struct GalleryScreen: View {
                             Text($0.rawValue.translated)
                         }
                     }
+                    PerRowPicker()
                 }
             }
             ToolbarSpacer(.fixed, placement: .topBarTrailing)
@@ -114,7 +95,7 @@ struct GalleryScreen: View {
 
     private var photos: some View {
         ScrollView {
-            LazyVGrid(columns: photoColumns, spacing: 2) {
+            LazyVGrid(columns: PhotosPerRow.columns(perRow), spacing: 2) {
                 ForEach(model.days) { day in
                     Section {
                         ForEach(day.shots) { shot in
@@ -122,6 +103,7 @@ struct GalleryScreen: View {
                                 ShotTile(model: model, shot: shot).matchedTransitionSource(id: shot.id, in: zoom)
                             }
                             .buttonStyle(.plain)
+                            .placed(shot.id, in: touch)
                             .contextMenu { selectButton(shot) } preview: { ShotPeek(model: model, shot: shot) }
                         }
                     } header: {
@@ -129,6 +111,9 @@ struct GalleryScreen: View {
                         GridHeader(title: day.title, isAllSelected: model.isSelecting ? isAll : nil) { model.toggle(day) }
                     }
                 }
+            }
+            .gridTouches(touch, isSelecting: model.isSelecting && !model.isBusy, selection: $model.selection) {
+                model.days.flatMap { $0.shots.map(\.id) }
             }
             if model.reachedEnd {
                 if model.days.isEmpty {
@@ -157,6 +142,7 @@ struct GalleryScreen: View {
     }
 
     private func tap(_ shot: Shot) {
+        if touch.ignoresTaps { return }
         if model.isSelecting { model.toggle(shot) } else { opened = shot }
     }
 }
@@ -200,7 +186,10 @@ private struct ShotTile: View {
             .overlay(alignment: .topLeading) {
                 if shot.raw != nil { rawBadge } else if shot.video != nil { VideoBadge(text: "Video".translated) }
             }
-            .overlay(alignment: .bottomLeading) { if model.downloaded.contains(shot.id) { savedBadge } }
+            .overlay(alignment: .bottomLeading) {
+                ZStack { if model.downloaded.contains(shot.id) { savedBadge.transition(.scale.combined(with: .opacity)) } }
+                    .animation(.bouncy, value: model.downloaded.contains(shot.id))
+            }
             .ticked(model.isSelecting && isSelected)
             .contentShape(.rect)
             .accessibilityElement()
@@ -304,6 +293,7 @@ struct DownloadBar: View {
     var offersNew = false
     @AppStorage("format") private var format = DownloadFormat.jpeg
     @Environment(\.accessibilityReduceMotion) private var reducesMotion
+    @State private var bounces = false
 
     private enum Stage { case none, downloading, looking, message, ready, offer }
 
@@ -457,6 +447,8 @@ struct DownloadBar: View {
                 }
                 Text(estimateText(files)).font(.footnote).foregroundStyle(.secondary)
             }
+            .contentTransition(.numericText())
+            .animation(.snappy, value: shots.count)
             .lineLimit(1)
             Spacer()
             Button { model.download(shots, as: format) } label: {
@@ -475,6 +467,8 @@ struct DownloadBar: View {
                     Text(transfer.isReconnecting ? "Reconnecting" : transfer.count == 1 ? "Downloading" : "Downloading \(transfer.number) of \(transfer.count)")
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(.primary)
+                        .contentTransition(.numericText())
+                        .animation(.snappy, value: transfer.number)
                     Spacer()
                     if let speed = transfer.speed { Text("\(Int64(speed).formatted(.byteCount(style: .file)))/s") }
                 }
@@ -496,6 +490,8 @@ struct DownloadBar: View {
             } icon: {
                 Image(systemName: notice.isError ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
                     .foregroundStyle(notice.isError ? .yellow : .green)
+                    .symbolEffect(.bounce, value: bounces)
+                    .onAppear { bounces.toggle() }
             }
             Spacer()
             Button("Close", systemImage: "xmark") { model.notice = nil }

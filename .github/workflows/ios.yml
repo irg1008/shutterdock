@@ -160,7 +160,7 @@ jobs:
           "testEditAndShare testLostConnection",
           "testX30DownloadAndLibrary testAppIcon testUnreachableCamera testIPhonePhotos testFreeCrop",
           "testGetAllNew testRawCameras testVideo testCurvesAndPasting testSpanish testLooks",
-          "testLensEffects testCamerasOfABrand testAddingBrands"]') }}
+          "testLensEffects testCamerasOfABrand testAddingBrands testGalleryTouches"]') }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7

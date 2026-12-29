@@ -149,19 +149,45 @@ nonisolated enum PhotoLibrary {
 
     private static let fromIPhoneKey = "fromIPhone"
 
+    /// Where photos were before they were removed.
+    struct Removed: Sendable {
+        var albums: [String: [String]] = [:]
+        var fromIPhone: Set<String> = []
+    }
+
     /// Takes photos out of the app and its albums. They stay in Photos.
-    static func forget(_ assets: [String]) async throws {
-        for album in albums() { try await remove(assets, from: album.id) }
+    static func forget(_ assets: [String]) async throws -> Removed {
+        var removed = Removed(fromIPhone: fromIPhone.intersection(assets))
+        for album in albums() {
+            let places = try await remove(assets, from: album.id).albums
+            removed.albums.merge(places) { $1 }
+        }
         UserDefaults.standard.set(Array(fromIPhone.subtracting(assets)), forKey: fromIPhoneKey)
+        return removed
+    }
+
+    static func restore(_ removed: Removed) async throws {
+        for (album, assets) in removed.albums { try await add(assets, to: album) }
+        UserDefaults.standard.set(Array(fromIPhone.union(removed.fromIPhone)), forKey: fromIPhoneKey)
+    }
+
+    /// Such as "3 photos".
+    static func count(_ assets: [String]) -> String {
+        let found = PHAsset.fetchAssets(withLocalIdentifiers: assets, options: nil)
+        return countText(found.count, videos: found.countOfAssets(with: .video))
     }
 
     /// The photos stay in Photos and in the other albums.
-    static func remove(_ assets: [String], from album: String) async throws {
+    static func remove(_ assets: [String], from album: String) async throws -> Removed {
+        let wanted = Set(assets)
+        let there = Self.assets(in: album).map(\.localIdentifier).filter(wanted.contains)
+        guard !there.isEmpty else { return Removed() }
         try await PHPhotoLibrary.shared().performChanges {
             guard let collection = collection(album) else { return }
             let photos = PHAsset.fetchAssets(withLocalIdentifiers: assets, options: nil)
             PHAssetCollectionChangeRequest(for: collection)?.removeAssets(photos)
         }
+        return Removed(albums: [album: there])
     }
 
     /// iOS asks first, and keeps them in Recently Deleted for a while. Returns false when the answer was no.
@@ -372,6 +398,38 @@ nonisolated enum PhotoLibrary {
             throw CocoaError(.fileReadUnknown)
         }
         try jpeg.write(to: file)
+    }
+
+    /// Lets another app take a photo as it looks now, without where it was taken. Nothing is made before it asks.
+    static func provide(_ asset: PHAsset, through provider: NSItemProvider) {
+        let id = asset.localIdentifier
+        let isVideo = asset.mediaType == .video
+        let original = names(of: asset).first.map { URL(filePath: $0) }
+        let name = original?.deletingPathExtension().lastPathComponent ?? appName
+        let type: UTType = isVideo ? original.flatMap { UTType(filenameExtension: $0.pathExtension) } ?? .quickTimeMovie : .jpeg
+        provider.suggestedName = name
+        provider.registerFileRepresentation(for: type, visibility: .all, openInPlace: false) { done in
+            let answer = Answer(done)
+            Task {
+                do {
+                    guard let asset = PHAsset.fetchAssets(withLocalIdentifiers: [id], options: nil).firstObject else { throw CocoaError(.fileReadNoSuchFile) }
+                    let folder = URL.temporaryDirectory.appending(path: "dragged-\(UUID())")
+                    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                    let file = folder.appending(path: name).appendingPathExtension(for: type)
+                    if isVideo { _ = try await export(asset, to: file) } else { try await writeJPEG(asset, to: file, longestSide: nil, keepsPlace: false) }
+                    answer.send(file, false, nil)
+                } catch {
+                    answer.send(nil, false, error)
+                }
+            }
+            return nil
+        }
+    }
+
+    /// iOS takes the answer on any thread, but the compiler can't know that.
+    private struct Answer: @unchecked Sendable {
+        let send: (URL?, Bool, (any Error)?) -> Void
+        init(_ send: @escaping (URL?, Bool, (any Error)?) -> Void) { self.send = send }
     }
 
     static func export(_ asset: PHAsset, to file: URL) async throws -> URL {

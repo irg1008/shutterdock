@@ -11,6 +11,16 @@
         }
       }
     },
+    "%@ added to %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadido a %2$@: %1$@"
+          }
+        }
+      }
+    },
     "%@ can't be made from its RAW file on this iPhone. Choose RAW to get the original." : {
       "localizations" : {
         "es" : {
@@ -127,6 +137,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Opciones de %@"
+          }
+        }
+      }
+    },
+    "%@ removed" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quitado: %@"
           }
         }
       }
@@ -3257,6 +3277,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Fotos de %@"
+          }
+        }
+      }
+    },
+    "Photos per row" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fotos por fila"
           }
         }
       }

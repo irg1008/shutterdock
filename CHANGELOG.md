@@ -6,6 +6,12 @@ Versions follow [semantic versioning](https://semver.org): the last number is fo
 
 ### New
 
+- Drag across photos to select many, in the Library and in a camera's gallery.
+- Pinch the photos to see more or fewer in a row.
+- Hold a photo and drag it into an album, or into another app. Chosen photos go into an album together.
+- Undo, after removing photos from an album or from ShutterDock.
+- Hold the app's icon on the Home Screen to connect to your last camera, open the Library or add photos.
+- Tap an open tab again to go back to its start.
 - Looks you try stay in the row until you close the editor, so you can compare them.
 - An open photo in the Library has a menu to add it to an album, add a post or write a note.
 - Chosen photos have the same tick as in Apple's photo picker, in the Library and in a camera's gallery.

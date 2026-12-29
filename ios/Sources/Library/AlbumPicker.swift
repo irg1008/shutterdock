@@ -68,7 +68,7 @@ struct AlbumPicker: View {
     }
 }
 
-private struct AlbumCover: View {
+struct AlbumCover: View {
     let album: String
     @State private var image: UIImage?
 

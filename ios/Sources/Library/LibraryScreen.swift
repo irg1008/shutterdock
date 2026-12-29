@@ -14,6 +14,7 @@ struct LibraryScreen: View {
     @State private var isPicking = false
     @State private var path: [AlbumInfo] = []
     @Environment(PhotoLog.self) private var log
+    private let actions = QuickActions.shared
 
     var body: some View {
         @Bindable var library = library
@@ -37,11 +38,13 @@ struct LibraryScreen: View {
                     noAccess.navigationTitle("Library")
                 }
             }
+            .onChange(of: actions.wanted, initial: true) { run() }
             .navigationDestination(for: AlbumInfo.self) { AlbumScreen(id: $0.id, title: $0.title) }
         }
         .task { await library.start() }
         // Photos added from the other tab open in the Library, not in an album.
         .onChange(of: library.opens) { if library.opens != nil { path = [] } }
+        .onChange(of: library.restarts) { if library.tab == .library { path = [] } }
         .iPhonePhotosPicker(isPresented: $isPicking)
         .modifier(AlbumDialogs(options: $options))
         .alert("New album", isPresented: $isNaming) {
@@ -59,6 +62,16 @@ struct LibraryScreen: View {
         } message: {
             Text(log.problem ?? "")
         }
+    }
+
+    /// What was picked in the menu of the app's icon.
+    private func run() {
+        switch actions.wanted {
+        case .library: library.restart()
+        case .add(.iPhone): isPicking = true
+        default: return
+        }
+        actions.wanted = nil
     }
 
     private func create() {
@@ -96,6 +109,10 @@ struct LibraryScreen: View {
                     }
                     ForEach(library.albums) { album in
                         NavigationLink(value: album) { AlbumCard(album: album) }
+                            .takesPhotos { photos in
+                                library.add(photos, to: album)
+                                withAnimation { isSelecting = false }
+                            }
                             .contentShape(.contextMenuPreview, .rect(cornerRadius: 20))
                             .contextMenu { AlbumButtons(album: album, options: $options) }
                     }
@@ -126,6 +143,7 @@ private struct AlbumCard: View {
             .padding(.bottom, 5)
             Text(album.title).font(.subheadline.weight(.semibold)).lineLimit(1)
             Text(countText(album.count, videos: album.videos)).font(.caption).foregroundStyle(.secondary)
+                .contentTransition(.numericText()).animation(.snappy, value: album.count)
         }
         .frame(width: 116, alignment: .leading)
         .accessibilityElement(children: .combine)
@@ -274,6 +292,12 @@ private struct AlbumPhotos<Header: View>: View {
     @Environment(EditLog.self) private var edits
     @Environment(EditClipboard.self) private var clipboard
     @State private var batch = BatchEdit()
+    @AppStorage(PhotosPerRow.key) private var perRow = PhotosPerRow.usual
+    @State private var touch = GridTouch()
+    /// Photos dropped on "New album", which needs a name first.
+    @State private var unnamed: [String] = []
+    @State private var isNamingAlbum = false
+    @State private var albumName = ""
     @Namespace private var zoom
 
     private struct OpenedPhoto: Identifiable, Hashable { let id: String }
@@ -308,37 +332,78 @@ private struct AlbumPhotos<Header: View>: View {
     private var assets: [PHAsset] { groups.flatMap(\.assets) }
 
     private var grid: some View {
-        ScrollView {
-            header
-            LazyVGrid(columns: photoColumns, spacing: 2) {
-                ForEach(groups) { group in
-                    Section {
-                        ForEach(group.assets, id: \.localIdentifier) { asset in
-                            Button { tap(asset.localIdentifier) } label: {
-                                tile(asset).matchedTransitionSource(id: asset.localIdentifier, in: zoom)
+        ScrollViewReader { scroll in
+            ScrollView {
+                header.id("top")
+                LazyVGrid(columns: PhotosPerRow.columns(perRow), spacing: 2) {
+                    ForEach(groups) { group in
+                        Section {
+                            ForEach(group.assets, id: \.localIdentifier) { asset in
+                                Button { tap(asset.localIdentifier) } label: {
+                                    tile(asset).matchedTransitionSource(id: asset.localIdentifier, in: zoom)
+                                }
+                                .buttonStyle(.plain)
+                                .placed(asset.localIdentifier, in: touch)
+                                .contextMenu { photoMenu(asset) } preview: { AssetPeek(asset: asset) }
+                                .onDrag { library.drag(dragged(with: asset), holding: asset) } preview: {
+                                    DragPreview(asset: asset, count: dragged(with: asset).count)
+                                }
+                                // iOS keeps the first menu it was given, so selecting needs a new one.
+                                .id("\(asset.localIdentifier) \(isSelecting)")
                             }
-                            .buttonStyle(.plain)
-                            .contextMenu { photoMenu(asset) } preview: { AssetPeek(asset: asset) }
-                            // iOS keeps the first menu it was given, so selecting needs a new one.
-                            .id("\(asset.localIdentifier) \(isSelecting)")
-                        }
-                    } header: {
-                        if grouping != .none {
-                            let ids = Set(group.assets.map(\.localIdentifier))
-                            let isAll = ids.isSubset(of: selection)
-                            GridHeader(title: group.id, isAllSelected: isSelecting ? isAll : nil) {
-                                if isAll { selection.subtract(ids) } else { selection.formUnion(ids) }
+                        } header: {
+                            if grouping != .none {
+                                let ids = Set(group.assets.map(\.localIdentifier))
+                                let isAll = ids.isSubset(of: selection)
+                                GridHeader(title: group.id, isAllSelected: isSelecting ? isAll : nil) {
+                                    if isAll { selection.subtract(ids) } else { selection.formUnion(ids) }
+                                }
                             }
                         }
                     }
                 }
+                .gridTouches(touch, isSelecting: isSelecting, selection: $selection) { assets.map(\.localIdentifier) }
+                if groups.isEmpty {
+                    ContentUnavailableView("No photos", systemImage: "photo", description: Text(
+                        shown != .all ? "Nothing here is \"\(shown.rawValue.translated.lowercased())\"." : isDownloads ? "Download some from a camera." : "In Library, tap Select to add photos to this album."
+                    ))
+                }
             }
-            if groups.isEmpty {
-                ContentUnavailableView("No photos", systemImage: "photo", description: Text(
-                    shown != .all ? "Nothing here is \"\(shown.rawValue.translated.lowercased())\"." : isDownloads ? "Download some from a camera." : "In Library, tap Select to add photos to this album."
-                ))
+            .noticesDraggedPhotos()
+            .onChange(of: library.restarts) {
+                guard library.tab == .library else { return }
+                opened = nil
+                withAnimation { scroll.scrollTo("top", anchor: .top) }
             }
         }
+    }
+
+    /// Holding a chosen photo takes the other chosen ones along.
+    private func dragged(with asset: PHAsset) -> [String] {
+        isSelecting && selection.contains(asset.localIdentifier) ? selected.map(\.localIdentifier) : [asset.localIdentifier]
+    }
+
+    @ViewBuilder private var bottomBar: some View {
+        if library.dragged?.isMoving == true {
+            AlbumShelf(current: album.id, create: { (unnamed, isNamingAlbum) = ($0, true) }, added: finish)
+        } else if let progress = batch.progress {
+            WorkProgress(
+                title: "Editing \(min(progress.done + 1, progress.count)) of \(progress.count)", stopTitle: "Stop editing",
+                done: progress.done, count: progress.count, stop: batch.cancel
+            )
+        } else if let notice = library.notice {
+            NoticeBar(notice: notice)
+        } else if let sent, !isSelecting {
+            LinkOffer(sent: sent) { linking = sent } close: { self.sent = nil }
+        }
+    }
+
+    private func createAlbum() {
+        let name = albumName.trimmingCharacters(in: .whitespaces)
+        albumName = ""
+        guard !name.isEmpty else { return }
+        library.change { [photos = unnamed] in try await PhotoLibrary.add(photos, to: PhotoLibrary.createAlbum(name)) }
+        finish()
     }
 
     private var screen: some View {
@@ -352,16 +417,9 @@ private struct AlbumPhotos<Header: View>: View {
             .toolbar {
                 if isSelecting { selectionBar } else { browsingBar }
             }
-            .safeAreaBar(edge: .bottom) {
-                if let progress = batch.progress {
-                    WorkProgress(
-                        title: "Editing \(min(progress.done + 1, progress.count)) of \(progress.count)", stopTitle: "Stop editing",
-                        done: progress.done, count: progress.count, stop: batch.cancel
-                    )
-                } else if let sent, !isSelecting {
-                    LinkOffer(sent: sent) { linking = sent } close: { self.sent = nil }
-                }
-            }
+            .safeAreaBar(edge: .bottom) { bottomBar }
+            .animation(.snappy, value: library.dragged?.isMoving)
+            .animation(.snappy, value: library.notice?.id)
             .animation(.snappy, value: sent)
             .animation(.snappy, value: batch.progress?.count)
             .alert("Edit", isPresented: Binding { batch.message != nil } set: { _ in batch.message = nil }) {
@@ -396,6 +454,11 @@ private struct AlbumPhotos<Header: View>: View {
             .fileExporter(isPresented: $isBackingUp, document: log.backup, contentType: .json, defaultFilename: "ShutterDock posts and notes") { _ in }
             .fileImporter(isPresented: $isRestoring, allowedContentTypes: [.json]) { if case .success(let file) = $0 { log.restore(from: file) } }
             .task(id: contents) { await load() }
+            .alert("New album", isPresented: $isNamingAlbum) {
+                TextField("Name", text: $albumName)
+                Button("Cancel", role: .cancel) { albumName = "" }
+                Button("Create", action: createAlbum)
+            }
     }
 
     private func load() async {
@@ -444,6 +507,7 @@ private struct AlbumPhotos<Header: View>: View {
     }
 
     private func tap(_ id: String) {
+        if touch.ignoresTaps { return }
         if !isSelecting { opened = OpenedPhoto(id: id) } else if selection.remove(id) == nil { selection.insert(id) }
     }
 
@@ -452,7 +516,7 @@ private struct AlbumPhotos<Header: View>: View {
         let isPosted = !log.posts(of: asset.localIdentifier).isEmpty
         let hasNote = log.note(for: asset.localIdentifier) != nil
         let isEdited = edits.text(for: asset) != nil
-        return AssetTile(asset: asset)
+        return AssetTile(asset: asset, side: perRow == 2 ? 600 : 400)
             .overlay(alignment: .bottomLeading) {
                 HStack(spacing: 4) {
                     if isEdited { Image(systemName: "slider.horizontal.below.square.filled.and.square") }
@@ -528,6 +592,7 @@ private struct AlbumPhotos<Header: View>: View {
         Picker("Group by", selection: Binding { grouping } set: { chosenGrouping = $0 }) {
             ForEach(Grouping.allCases.filter { camera == nil || $0 != .camera }, id: \.self) { Text($0.rawValue.translated) }
         }
+        PerRowPicker()
     }
 
     /// After a long press. While selecting, it's for a closer look, as in a camera's gallery.
@@ -575,8 +640,7 @@ private struct AlbumPhotos<Header: View>: View {
     private var removeTitle: String { isDownloads ? String(localized: "Remove from \(appName)") : String(localized: "Remove from album") }
 
     private func removeSelected() {
-        if isDownloads { return act { try await PhotoLibrary.forget($0) } }
-        act { [id = album.id] photos in try await PhotoLibrary.remove(photos, from: id) }
+        act { [library, album = isDownloads ? nil : album.id] photos in try await library.remove(photos, from: album) }
     }
 
     /// In the same places as below an open photo.
@@ -703,12 +767,14 @@ private struct AssetPeek: View {
 struct AssetTile: View {
     let asset: PHAsset
     var showsLength = true
+    /// In pixels. Large tiles need more.
+    var side = 400.0
     @State private var image: UIImage?
     /// Lets a tile that is made again show its photo right away, without a gray flash.
     private static let recent = NSCache<NSString, UIImage>()
 
     /// An edit changes the date, which gets the new picture.
-    private var key: NSString { "\(asset.localIdentifier) \(asset.modificationDate?.description ?? "")" as NSString }
+    private var key: NSString { "\(asset.localIdentifier) \(asset.modificationDate?.description ?? "") \(side)" as NSString }
 
     var body: some View {
         Color(.secondarySystemBackground)
@@ -722,7 +788,7 @@ struct AssetTile: View {
             }
             .contentShape(.rect)
             .task(id: key) {
-                for await next in PhotoLibrary.images(for: asset, size: CGSize(width: 400, height: 400), fill: true) {
+                for await next in PhotoLibrary.images(for: asset, size: CGSize(width: side, height: side), fill: true) {
                     image = next
                     Self.recent.setObject(next, forKey: key)
                 }
@@ -790,7 +856,7 @@ private struct AssetViewer: View {
                 if let current, PhotoLibrary.fromIPhone.contains(current) {
                     Menu("Remove or delete", systemImage: "trash") {
                         Button("Remove from \(appName)", systemImage: "rectangle.stack.badge.minus") {
-                            leave { try await PhotoLibrary.forget([$0]); return true }
+                            leave { [library] in try await library.remove([$0], from: nil); return true }
                         }
                         Button("Delete from iPhone", systemImage: "trash", role: .destructive, action: delete)
                     }
@@ -801,8 +867,13 @@ private struct AssetViewer: View {
         }
         .modifier(PhotoOptions(photo: current, album: album))
         .overlay(alignment: .bottom) {
-            if let sent, sent.photos.first == current { LinkOffer(sent: sent) { linking = sent } close: { self.sent = nil } }
+            if let notice = library.notice {
+                NoticeBar(notice: notice)
+            } else if let sent, sent.photos.first == current {
+                LinkOffer(sent: sent) { linking = sent } close: { self.sent = nil }
+            }
         }
+        .animation(.snappy, value: library.notice?.id)
         .animation(.snappy, value: sent)
         .sheet(isPresented: $isSharing, onDismiss: editNext) {
             if let asset {

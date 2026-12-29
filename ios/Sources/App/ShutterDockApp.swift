@@ -11,10 +11,12 @@ struct ShutterDockApp: App {
     @State private var looks = LookStore()
     @State private var edits = EditLog()
     @State private var clipboard = EditClipboard()
+    @Environment(\.scenePhase) private var phase
+    @UIApplicationDelegateAdaptor private var delegate: AppDelegate
 
     var body: some Scene {
         WindowGroup {
-            TabView(selection: $library.tab) {
+            TabView(selection: Binding { library.tab } set: { library.pick($0) }) {
                 Tab("Cameras", systemImage: "camera", value: .cameras) { CamerasScreen() }
                 Tab("Library", systemImage: "photo.on.rectangle.angled", value: .library) { LibraryScreen() }
             }
@@ -24,6 +26,14 @@ struct ShutterDockApp: App {
             .environment(edits)
             .environment(clipboard)
             .tint(.orange)
+            .onChange(of: QuickActions.shared.wanted, initial: true) { _, wanted in
+                switch wanted {
+                case .camera, .add(.files): library.tab = .cameras
+                case .library, .add(.iPhone): library.tab = .library
+                case nil: break
+                }
+            }
+            .onChange(of: phase, initial: true) { if phase != .inactive { QuickActions.shared.update() } }
         }
     }
 

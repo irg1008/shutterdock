@@ -3,6 +3,13 @@ import SwiftUI
 
 enum AppTab { case cameras, library }
 
+/// What just happened to photos, and how to take it back.
+struct LibraryNotice: Identifiable {
+    let id = UUID()
+    let text: String
+    var undo: (@Sendable () async throws -> Void)?
+}
+
 @MainActor @Observable
 final class LibraryModel {
     var tab = AppTab.cameras
@@ -15,6 +22,10 @@ final class LibraryModel {
     var problem: String?
     /// A photo that was just added, for the Library to open.
     var opens: String?
+    var dragged: DraggedPhotos?
+    var notice: LibraryNotice?
+    /// Goes up when the open tab is tapped again, which goes back to where it starts.
+    private(set) var restarts = 0
     @ObservationIgnored private var observer: ChangeObserver?
     @ObservationIgnored private var cameraSearch: Task<Void, Never>?
 
@@ -49,6 +60,42 @@ final class LibraryModel {
         opens = newest
         tab = .library
         reload()
+    }
+
+    func pick(_ tab: AppTab) {
+        if tab == self.tab { restart() } else { self.tab = tab }
+    }
+
+    func restart() { restarts += 1 }
+
+    func add(_ photos: [String], to album: AlbumInfo) {
+        Task {
+            do {
+                try await PhotoLibrary.add(photos, to: album.id)
+                notice = LibraryNotice(text: String(localized: "\(PhotoLibrary.count(photos)) added to \(album.title)"))
+            } catch {
+                problem = error.localizedDescription
+            }
+            reload()
+        }
+    }
+
+    /// Takes photos out of an album, or out of the app when it's nil. They stay in Apple Photos.
+    func remove(_ photos: [String], from album: String?) async throws {
+        let count = PhotoLibrary.count(photos)
+        let removed = if let album {
+            try await PhotoLibrary.remove(photos, from: album)
+        } else {
+            try await PhotoLibrary.forget(photos)
+        }
+        notice = LibraryNotice(text: String(localized: "\(count) removed")) { try await PhotoLibrary.restore(removed) }
+        reload()
+    }
+
+    func undo() {
+        guard let undo = notice?.undo else { return }
+        notice = nil
+        change(undo)
     }
 
     func change(_ work: @escaping @Sendable () async throws -> Void) {
