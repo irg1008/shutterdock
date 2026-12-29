@@ -25,7 +25,9 @@ struct SettingsScreen: View {
                         if pro.isOwned {
                             Label("You have Pro", systemImage: "checkmark.seal.fill")
                         } else {
-                            Button("Get Pro", systemImage: "sparkles") { wanted = ProRequest {} }
+                            Button { wanted = ProRequest {} } label: {
+                                Label { Text("Get Pro") } icon: { ProBadge() }
+                            }
                         }
                     }
                 }
