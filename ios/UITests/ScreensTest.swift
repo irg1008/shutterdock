@@ -673,7 +673,8 @@ final class ScreensTest: XCTestCase {
         Thread.sleep(forTimeInterval: 3)
         for place in places { choices.element(boundBy: place).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
         shot("82-picker-\(places.count)")
-        let done = app.buttons.matching(NSPredicate(format: "label IN {'Add', 'Done', 'Añadir', 'OK', 'Listo', 'Aceptar'}")).firstMatch
+        // By identifier, since the Cameras tab behind the picker has a button with the label "Add".
+        let done = app.buttons.matching(NSPredicate(format: "identifier == 'Add'")).firstMatch
         if !done.waitForExistence(timeout: 10) { print(app.debugDescription) }
         done.tap()
     }
