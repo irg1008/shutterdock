@@ -689,7 +689,7 @@ struct AssetTile: View {
 private struct AssetViewer: View {
     let assets: [PHAsset]
     @State private var current: String?
-    @State private var details: ShotDetails?
+    @State private var details: (photo: String, found: ShotDetails?)?
     @State private var showsInfo = false
     @State private var isSharing = false
     @State private var editing: EditedPhoto?
@@ -775,14 +775,13 @@ private struct AssetViewer: View {
         }
         .toolbarVisibility(.hidden, for: .tabBar)
         .sheet(isPresented: $showsInfo) {
-            if let asset { DetailsSheet(photo: asset.localIdentifier, file: rows(of: PhotoLibrary.latest([asset])[0]), details: details) }
+            if let asset { DetailsSheet(photo: asset.localIdentifier, file: rows(of: PhotoLibrary.latest([asset])[0]), details: details?.photo == current ? details?.found : nil) }
         }
         .task(id: current) {
-            details = nil
-            PhotoLibrary.log.notice("viewer at \(current?.prefix(8) ?? "none", privacy: .public) of \(assets.map { String($0.localIdentifier.prefix(8)) }, privacy: .public)")
             guard let current else { return }
+            // Kept even when another photo came up meanwhile, since each has its name on it.
             let found = await PhotoLibrary.details(of: current)
-            if !Task.isCancelled { details = found }
+            details = (current, found)
         }
     }
 
@@ -841,14 +840,10 @@ private struct AssetPage: View {
                     .accessibilityLabel("Play video")
                 }
             }
-            .onScrollVisibilityChange(threshold: 0.5) { isVisible in
-                PhotoLibrary.log.notice("page \(asset.localIdentifier.prefix(8), privacy: .public) visible \(isVisible)")
-            }
             .fullScreenCover(isPresented: $isPlaying) { PlayerScreen(asset: asset) }
             .task(id: library.version) {
                 let asset = PhotoLibrary.latest([asset])[0]
                 for await next in PhotoLibrary.images(for: asset, size: CGSize(width: 3000, height: 3000), fill: false) {
-                    PhotoLibrary.log.notice("page \(asset.localIdentifier.prefix(8), privacy: .public) edited \(asset.hasAdjustments) \(Int(next.size.width))")
                     image = next
                 }
             }

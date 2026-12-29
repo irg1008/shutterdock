@@ -42,8 +42,17 @@ public struct Lens: Codable, Equatable, Sendable {
         let frame = image.extent
         // What bends the photo comes first. Light then falls on it, and every light reads the photo without the others.
         let photo = layers.filter { $0.isOn && !$0.kind.isLight }.reduce(image) { $1.bend($0, frame) }
-        let result = layers.filter { $0.isOn && $0.kind.isLight }.reduce(photo) { $1.shine(on: $0, photo, frame) }
-        return result.cropped(to: frame)
+        let lights = layers.filter { $0.isOn && $0.kind.isLight }.compactMap { $0.shine(on: photo, frame) }
+        guard let first = lights.first else { return photo.cropped(to: frame) }
+        var light = lights.dropFirst().reduce(first) { LensLayer.screen($1, over: $0) }
+        let scale = min(1, 1500 / max(frame.width, frame.height))
+        if lights.count > 1, scale < 1 {
+            // Light is soft, so all of it is mixed on a small picture. Mixing it on a large photo takes many times longer.
+            let small = CGRect(x: frame.minX * scale, y: frame.minY * scale, width: frame.width * scale, height: frame.height * scale)
+            light = light.transformed(by: CGAffineTransform(scaleX: scale, y: scale)).cropped(to: small).insertingIntermediate()
+                .clampedToExtent().transformed(by: CGAffineTransform(scaleX: 1 / scale, y: 1 / scale)).cropped(to: frame)
+        }
+        return LensLayer.screen(light, over: photo).cropped(to: frame)
     }
 }
 
@@ -56,7 +65,8 @@ extension LensLayer {
         }
     }
 
-    func shine(on image: CIImage, _ photo: CIImage, _ frame: CGRect) -> CIImage {
+    /// The light alone, on black.
+    func shine(on photo: CIImage, _ frame: CGRect) -> CIImage? {
         let blur = 25 * softness
         // How strong each light is in red, green and blue.
         let (light, gain): (CIImage, SIMD3<Double>) = switch kind {
@@ -65,7 +75,7 @@ extension LensLayer {
         case .cross: (stretchedLights(of: photo, [turn + 45, turn - 45], blur), [4, 3.8, 3.4])
         default: (drawing(over: frame, blur), [1, 1, 1])
         }
-        return Self.screen(colored(light, gain), over: image)
+        return colored(light, gain)?.cropped(to: frame)
     }
 
     /// With a color of its own, only the brightness of the light counts.
@@ -237,7 +247,7 @@ extension LensLayer {
         return limit.outputImage
     }
 
-    private static func screen(_ light: CIImage?, over image: CIImage) -> CIImage {
+    fileprivate static func screen(_ light: CIImage?, over image: CIImage) -> CIImage {
         let filter = CIFilter.screenBlendMode()
         filter.inputImage = light
         filter.backgroundImage = image

@@ -103,8 +103,8 @@ struct LensDrawing {
         case .lines: lines()
         case .fog: fog()
         case .bokeh: bokeh()
-        case .snow: specks(170, 0.0016...0.009, 0.35...0.95, Self.white)
-        case .dust: specks(110, 0.0008...0.0035, 0.25...0.9, Self.warm)
+        case .snow: specks(260, 0.0022...0.011, 0.45...1, Self.white)
+        case .dust: specks(190, 0.0014...0.0065, 0.35...0.95, Self.warm)
         case .rain: rain()
         // These come from the photo itself.
         case .rays, .streaks, .cross, .swirl, .softEdges, .fringe: break
@@ -208,7 +208,7 @@ struct LensDrawing {
         let radius = 0.6 * scale
         let away = turn + 0.25 * .pi
         let middle = CGPoint(x: light.x - cos(away) * radius * 0.94 * Self.side, y: light.y - sin(away) * radius * 0.94 * Self.side)
-        for (reach, alpha) in [(0.42, 0.3), (0.3, 0.35), (0.18, 0.4)] {
+        for (reach, alpha) in [(0.46, 0.09), (0.4, 0.1), (0.34, 0.11), (0.28, 0.11), (0.22, 0.12), (0.16, 0.12), (0.1, 0.12)] {
             context.saveGState()
             context.move(to: middle)
             context.addArc(center: middle, radius: radius * 1.5 * Self.side, startAngle: away - reach, endAngle: away + reach, clockwise: false)
@@ -230,12 +230,12 @@ struct LensDrawing {
     }
 
     private mutating func fog() {
-        for _ in 0..<90 {
+        for _ in 0..<110 {
             // Thickest at its height, and thinner away from it.
             let height = light.y + (random.next(-1...1) + random.next(-1...1)) * 0.17 * Self.side * scale
             let place = CGPoint(x: random.next(-0.1...1.1) * frame.width, y: height)
             let width = random.next(0.12...0.42) * scale
-            line(place, random.next(-0.12...0.12), width, width * random.next(0.22...0.5), (0.93, 0.96, 1), random.next(0.05...0.16))
+            line(place, random.next(-0.12...0.12), width, width * random.next(0.22...0.5), (0.93, 0.96, 1), random.next(0.09...0.26))
         }
     }
 
@@ -267,8 +267,8 @@ struct LensDrawing {
             let place = CGPoint(x: random.next(-0.05...1.05) * frame.width, y: random.next(-0.05...1.05) * frame.height)
             let near = pow(random.next(0...1), 2.5)
             line(
-                place, 0.46 * .pi + turn + random.next(-0.03...0.03), (0.02 + 0.07 * near) * scale, (0.0011 + 0.002 * near) * scale,
-                (0.85, 0.92, 1), random.next(0.2...0.6)
+                place, 0.46 * .pi + turn + random.next(-0.03...0.03), (0.03 + 0.09 * near) * scale, (0.0016 + 0.0026 * near) * scale,
+                (0.85, 0.92, 1), random.next(0.4...0.95)
             )
         }
     }
@@ -309,7 +309,7 @@ struct LensDrawing {
         let start = max(0.01, 1 - width / radius)
         let colors = (0...8).map { step -> (Double, Color, Double) in
             let share = Double(step) / 8
-            return (start + (1 - start) * share, Self.hue(0.78 * (1 - share), 0.75), alpha * sin(share * .pi))
+            return (start + (1 - start) * share, Self.hue(0.78 * (1 - share), 0.75), alpha * min(1, 2.2 * sin(share * .pi)))
         }
         radial(place, radius, [(0, colors[0].1, 0)] + colors)
     }

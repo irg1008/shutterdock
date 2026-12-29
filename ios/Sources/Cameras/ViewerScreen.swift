@@ -52,6 +52,24 @@ struct PagedPhotos<Page: View>: View {
     let ids: [String]
     @Binding var current: String?
     @ViewBuilder let page: (String) -> Page
+    @State private var position = ScrollPosition()
+    @State private var place = Place(page: 0, width: 0)
+    /// False until the current photo is really the one on screen.
+    @State private var isPlaced = false
+    @State private var hasStarted = false
+
+    private struct Place: Equatable {
+        let page: Int
+        let width: Double
+    }
+
+    /// Changes when the photos do, or when something other than a swipe picks another one.
+    private struct Wanted: Equatable {
+        let ids: [String]
+        let isPlaced: Bool
+    }
+
+    private var shown: String? { ids.indices.contains(place.page) ? ids[place.page] : nil }
 
     var body: some View {
         ScrollView(.horizontal) {
@@ -60,13 +78,38 @@ struct PagedPhotos<Page: View>: View {
                     page(id).containerRelativeFrame([.horizontal, .vertical])
                 }
             }
-            .scrollTargetLayout()
         }
         .scrollTargetBehavior(.paging)
-        .scrollPosition(id: $current)
+        .scrollPosition($position)
         .scrollIndicators(.hidden)
+        .onScrollGeometryChange(for: Place.self) { scroll in
+            let width = scroll.containerSize.width
+            return Place(page: width > 0 ? Int((scroll.contentOffset.x / width).rounded()) : 0, width: width)
+        } action: { _, new in
+            place = new
+            if isPlaced, let shown { current = shown }
+        }
+        .opacity(hasStarted ? 1 : 0)
+        .onChange(of: current) { if current != shown { isPlaced = false } }
+        .onChange(of: ids) { if current != shown { isPlaced = false } }
+        .task(id: Wanted(ids: ids, isPlaced: isPlaced)) { await goToCurrent() }
         .ignoresSafeArea()
         .background(.background)
+    }
+
+    /// Asking a scroll view to start at a photo sometimes leaves it at the first one, so this checks where it is.
+    private func goToCurrent() async {
+        guard !isPlaced, let current, let index = ids.firstIndex(of: current) else { return }
+        for _ in 0..<60 {
+            if place.width > 0 {
+                if place.page == index { break }
+                position.scrollTo(x: Double(index) * place.width)
+            }
+            try? await Task.sleep(for: .milliseconds(30))
+            if Task.isCancelled { return }
+        }
+        isPlaced = true
+        hasStarted = true
     }
 }
 
