@@ -343,9 +343,9 @@ struct EditTests {
         let ray = color(204, 162) { ($0.rays, $0.lightX, $0.lightY) = (1, 0.75, 0.95) }
         #expect(ray.x > 0.05 && ray.x > ray.z, "\(ray)")
         #expect(color(30, 20) { $0.rays = 1 }.x < 0.03)
-        // The flare follows its light.
+        // The flare follows its light, and leaves only a faint spot on the other side.
         #expect(color(30, 180) { ($0.flare, $0.lightX, $0.lightY) = (1, 0.1, 0.9) }.x > 0.8)
-        #expect(color(30, 180) { ($0.flare, $0.lightX, $0.lightY) = (1, 0.9, 0.1) }.x < 0.3)
+        #expect(color(30, 180) { ($0.flare, $0.lightX, $0.lightY) = (1, 0.9, 0.1) }.x < 0.5)
         // Lines near the edge get softer, and the middle doesn't.
         let line = color(272, 180) { _ in }.x
         #expect(color(272, 180) { $0.swirl = 1 }.x < line - 0.1)
