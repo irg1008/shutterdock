@@ -8,6 +8,10 @@ struct Look: Identifiable, Hashable {
     let name: String
     /// Nil for the ones that come with the app.
     var file: URL?
+    /// Nil for the user's own.
+    var group: Group?
+
+    enum Group: String, CaseIterable { case color = "Color", blackAndWhite = "Black and white" }
 }
 
 /// The looks to choose from. Imported and saved ones are plain .cube files, so other programs can use them.
@@ -33,7 +37,9 @@ final class LookStore {
         let own = files.filter { $0.pathExtension.lowercased() == "cube" }
             .map { Look(id: "file:" + $0.lastPathComponent, name: $0.deletingPathExtension().lastPathComponent, file: $0) }
             .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
-        looks = own + Self.included.map { Look(id: "app:" + $0.name, name: $0.name) }
+        looks = own + Self.included.map {
+            Look(id: "app:" + $0.name, name: $0.name, group: ["Mono", "Noir"].contains($0.name) ? .blackAndWhite : .color)
+        }
     }
 
     func cube(_ id: String) -> Cube? {

@@ -10,6 +10,8 @@ Versions follow [semantic versioning](https://semver.org): the last number is fo
 - Whites, blacks and clarity.
 - Undo and redo every step of an edit.
 - Copy an edit and paste it onto one photo or many. Each photo keeps its own crop.
+- Looks work like Lens: hold one to make it a favorite, see them all in groups, and put your favorites in your own order. Search finds a look by name. Favorite effects can be reordered too.
+- "Save my edit as a look" and "Import a LUT" are together under My looks.
 - "Go back to the originals" for many photos at once.
 - Settings, with the app icon, access, help and privacy.
 - The app speaks Spanish when the iPhone does.

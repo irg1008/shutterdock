@@ -7,10 +7,10 @@ import xml.etree.ElementTree as ET
 SAME = re.compile(r"^[\W\d]*((%(\d+\$)?(@|lld|lf))[\W\d]*)*$|^(JPEG|RAW|ISO|MP|OK)$")
 missing = []
 checked = 0
-for file in ET.parse(sys.argv[1]).getroot().iter("{*}file"):
+for file in ET.parse(sys.argv[1]).getroot().findall(".//{*}file"):
     if "UITests" in file.get("original", ""):
         continue
-    for unit in file.iter("{*}trans-unit"):
+    for unit in file.findall(".//{*}trans-unit"):
         source = unit.findtext("{*}source") or ""
         checked += 1
         if unit.find("{*}target") is None and not SAME.match(source) and not unit.get("id").startswith("CFBundle"):

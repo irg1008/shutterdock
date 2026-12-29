@@ -551,6 +551,16 @@
         }
       }
     },
+    "All looks" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todos los filtros"
+          }
+        }
+      }
+    },
     "All photos" : {
       "localizations" : {
         "es" : {
@@ -697,6 +707,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Negro"
+          }
+        }
+      }
+    },
+    "Black and white" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blanco y negro"
           }
         }
       }
@@ -2081,6 +2101,16 @@
         }
       }
     },
+    "Hold a look to change your favorites" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mantén pulsado un filtro para cambiar tus favoritos"
+          }
+        }
+      }
+    },
     "Hold an effect in the list to keep it here" : {
       "localizations" : {
         "es" : {
@@ -2151,12 +2181,12 @@
         }
       }
     },
-    "Import a LUT (.cube)" : {
+    "Import a LUT" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Importar un LUT (.cube)"
+            "value" : "Importar un LUT"
           }
         }
       }
@@ -2577,6 +2607,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Multipunto"
+          }
+        }
+      }
+    },
+    "My looks" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mis filtros"
           }
         }
       }
@@ -3491,6 +3531,26 @@
         }
       }
     },
+    "Reorder" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ordenar"
+          }
+        }
+      }
+    },
+    "Reorder favorites" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ordenar favoritos"
+          }
+        }
+      }
+    },
     "Report a problem" : {
       "localizations" : {
         "es" : {
@@ -3561,12 +3621,22 @@
         }
       }
     },
-    "Save these colors as a look" : {
+    "Save my edit as a look" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Guardar estos colores como filtro"
+            "value" : "Guardar mi edición como filtro"
+          }
+        }
+      }
+    },
+    "Save the light and color of this photo to use them on others, or bring a .cube file from another program." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guarda la luz y el color de esta foto para usarlos en otras, o trae un archivo .cube de otro programa."
           }
         }
       }
@@ -3597,6 +3667,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Brillo de la escena"
+          }
+        }
+      }
+    },
+    "Search looks" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscar filtros"
           }
         }
       }
@@ -4747,6 +4827,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Copiaste un enlace"
+          }
+        }
+      }
+    },
+    "Your favorites" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tus favoritos"
           }
         }
       }

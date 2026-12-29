@@ -1,0 +1,237 @@
+import EditKit
+import SwiftUI
+import UniformTypeIdentifiers
+
+/// All looks behind the first button, then none, then the favorites, in the same way as the effects in Lens.
+struct LooksTool: View {
+    @Bindable var model: EditorModel
+    @State private var isPicking = false
+    @State private var isOrdering = false
+    @AppStorage("lookFavorites") private var favorites = LookFavorites()
+
+    /// The look in use shows even when it's not a favorite.
+    private var shown: [Look] {
+        let kept = favorites.looks(in: model.looks)
+        guard let id = model.edit.look, !kept.contains(where: { $0.id == id }), let look = model.looks.looks.first(where: { $0.id == id })
+        else { return kept }
+        return [look] + kept
+    }
+
+    var body: some View {
+        VStack(spacing: 10) {
+            ScrollView(.horizontal) {
+                HStack(spacing: 10) {
+                    Button { isPicking = true } label: { PhotoTile(name: "All looks", symbol: "plus").frame(width: 72) }
+                    Button { model.pick(nil) } label: {
+                        PhotoTile(name: "None", sample: model.before, isOn: model.edit.look == nil).frame(width: 72)
+                    }
+                    .accessibilityLabel("No look")
+                    ForEach(shown) { look in
+                        Button { model.pick(look.id) } label: {
+                            PhotoTile(name: look.name, sample: model.samples[look.id], isOn: model.edit.look == look.id).frame(width: 72)
+                        }
+                        .modifier(LookOptions(model: model, look: look) { isOrdering = true })
+                        .accessibilityLabel("Look \(look.name.translated)")
+                    }
+                }
+                .padding(.horizontal)
+                .buttonStyle(.plain)
+            }
+            .scrollIndicators(.hidden)
+            .sheet(isPresented: $isOrdering) {
+                FavoritesOrderSheet(items: Binding { favorites.looks(in: model.looks) } set: { favorites.ids = $0.map(\.id) }) {
+                    $0.name
+                } sample: {
+                    model.samples[$0.id]
+                }
+            }
+            if model.edit.look != nil {
+                LabeledSlider(model: model, name: "Strength", path: \.strength, range: 0...1, usual: 1)
+            } else {
+                Text("Hold a look to change your favorites").font(.footnote).foregroundStyle(.secondary).frame(height: 32)
+            }
+        }
+        .sheet(isPresented: $isPicking) { LookPicker(model: model) }
+    }
+}
+
+/// Every look, shown on the photo itself.
+private struct LookPicker: View {
+    let model: EditorModel
+    @Environment(\.dismiss) private var dismiss
+    @AppStorage("lookFavorites") private var favorites = LookFavorites()
+    @State private var isImporting = false
+    @State private var isNaming = false
+    @State private var name = ""
+    @State private var problem: String?
+    @State private var search = ""
+
+    private var found: [Look] { model.looks.looks.filter { $0.name.translated.localizedStandardContains(search) } }
+    private var canSave: Bool { model.edit.color != ColorEdit() || model.edit.look != nil }
+
+    var body: some View {
+        let kept = favorites.looks(in: model.looks)
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 22) {
+                    if search.isEmpty {
+                        if !kept.isEmpty {
+                            TileSection(title: "Favorites") { ForEach(kept) { look in tile(look, inFavorites: true) } }
+                        }
+                        ForEach(Look.Group.allCases, id: \.self) { group in
+                            TileSection(title: group.rawValue) {
+                                ForEach(model.looks.looks.filter { $0.group == group }) { look in tile(look) }
+                            }
+                        }
+                        own
+                    } else if found.isEmpty {
+                        ContentUnavailableView.search(text: search)
+                    } else {
+                        TileSection(title: "Looks") { ForEach(found) { look in tile(look) } }
+                    }
+                }
+                .padding(.vertical)
+            }
+            .searchable(text: $search, prompt: "Search looks")
+            .navigationTitle("Looks")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Close", role: .close) { dismiss() } }
+                ToolbarItem(placement: .primaryAction) {
+                    NavigationLink("Reorder") {
+                        FavoritesOrder(items: Binding { favorites.looks(in: model.looks) } set: { favorites.ids = $0.map(\.id) }) {
+                            $0.name
+                        } sample: {
+                            model.samples[$0.id]
+                        }
+                    }
+                    .disabled(kept.isEmpty)
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
+        .fileImporter(isPresented: $isImporting, allowedContentTypes: [UTType(filenameExtension: "cube") ?? .data, .data]) {
+            if case .success(let file) = $0 { open(file) }
+        }
+        .alert("Name this look", isPresented: $isNaming) {
+            TextField("Name", text: $name)
+            Button("Cancel", role: .cancel) { name = "" }
+            Button("Save", action: save)
+        } message: {
+            Text("It keeps light and color, not effects, sharpness or cropping.")
+        }
+        .alert("Looks", isPresented: Binding { problem != nil } set: { _ in problem = nil }) {
+            Button("OK") {}
+        } message: {
+            Text(problem ?? "")
+        }
+    }
+
+    /// The user's own looks, with the two ways to get one.
+    private var own: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            TileSection(title: "My looks") { ForEach(model.looks.looks.filter { $0.file != nil }) { look in tile(look) } }
+            VStack(alignment: .leading, spacing: 10) {
+                Button { isNaming = true } label: { Label("Save my edit as a look", systemImage: "plus").frame(maxWidth: .infinity) }
+                    .disabled(!canSave)
+                Button { isImporting = true } label: { Label("Import a LUT", systemImage: "square.and.arrow.down").frame(maxWidth: .infinity) }
+                Text("Save the light and color of this photo to use them on others, or bring a .cube file from another program.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+            .buttonStyle(.bordered)
+            .controlSize(.large)
+            .padding(.horizontal)
+        }
+    }
+
+    private func tile(_ look: Look, inFavorites: Bool = false) -> some View {
+        Button {
+            model.pick(look.id)
+            dismiss()
+        } label: {
+            PhotoTile(
+                name: look.name, sample: model.samples[look.id], isOn: model.edit.look == look.id, isFavorite: favorites.ids.contains(look.id))
+        }
+        .buttonStyle(.plain)
+        .modifier(LookOptions(model: model, look: look))
+        .accessibilityLabel(inFavorites ? "Favorite \(look.name.translated)" : LocalizedStringKey(look.name.translated))
+    }
+
+    private func open(_ file: URL) {
+        Task {
+            do {
+                let id = try await model.looks.importLook(from: file)
+                favorites.ids.insert(id, at: 0)
+                model.pick(id)
+                model.edit.strength = 1
+                await model.loadSamples()
+                dismiss()
+            } catch {
+                problem = error.localizedDescription
+            }
+        }
+    }
+
+    private func save() {
+        let title = name.trimmingCharacters(in: .whitespaces)
+        name = ""
+        guard !title.isEmpty else { return }
+        Task {
+            do {
+                favorites.ids.insert(try model.looks.save(await model.combinedCube(), named: title), at: 0)
+                await model.loadSamples()
+            } catch {
+                problem = error.localizedDescription
+            }
+        }
+    }
+}
+
+/// Holding a look: favorites for all of them, and a file to export or delete for the user's own.
+private struct LookOptions: ViewModifier {
+    let model: EditorModel
+    let look: Look
+    var reorder: (() -> Void)?
+    @AppStorage("lookFavorites") private var favorites = LookFavorites()
+    @State private var isDeleting = false
+
+    func body(content: Content) -> some View {
+        content
+            .contextMenu {
+                FavoriteButton(isFavorite: favorites.ids.contains(look.id), toggle: { favorites.toggle(look.id) }, reorder: reorder)
+                if let file = look.file {
+                    ShareLink("Export LUT", item: file)
+                    Button("Delete", systemImage: "trash", role: .destructive) { isDeleting = true }
+                }
+            }
+            .confirmationDialog("Delete this look?", isPresented: $isDeleting, titleVisibility: .visible) {
+                Button("Delete look", role: .destructive) {
+                    if model.edit.look == look.id { model.pick(nil) }
+                    do {
+                        try model.looks.delete(look)
+                        favorites.ids.removeAll { $0 == look.id }
+                    } catch {
+                        model.problem = error.localizedDescription
+                    }
+                }
+            } message: {
+                Text("Photos already saved with it don't change.")
+            }
+    }
+}
+
+/// Starts with the looks that come with the app, until the first change.
+private struct LookFavorites: RawRepresentable, Equatable {
+    var ids = ["Vivid", "Golden", "Cool", "Soft", "Mono", "Noir"].map { "app:" + $0 }
+
+    init() {}
+    // No file name has a slash in it.
+    init?(rawValue: String) { ids = rawValue.split(separator: "/").map(String.init) }
+    var rawValue: String { ids.joined(separator: "/") }
+
+    @MainActor func looks(in store: LookStore) -> [Look] { ids.compactMap { id in store.looks.first { $0.id == id } } }
+
+    mutating func toggle(_ id: String) {
+        if let index = ids.firstIndex(of: id) { ids.remove(at: index) } else { ids.append(id) }
+    }
+}

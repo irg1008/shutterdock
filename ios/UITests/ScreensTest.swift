@@ -436,6 +436,65 @@ final class ScreensTest: XCTestCase {
         XCTAssert(found, "The details of an iPhone photo name its camera")
     }
 
+    func testLooks() {
+        app.launch()
+        app.tabBars.buttons["Library"].tap()
+        allowPhotos()
+        XCTAssert(app.buttons["Add iPhone photos"].waitForExistence(timeout: 20))
+        addFromIPhone([0])
+        XCTAssert(app.buttons["Edit"].waitForExistence(timeout: 30))
+        app.buttons["Edit"].tap()
+        waitUntilEnabled(app.buttons["Look Golden"])
+        longPress(app.buttons["Look Vivid"], until: app.buttons["Remove from favorites"])
+        app.buttons["Remove from favorites"].tap()
+        XCTAssert(app.buttons["Look Vivid"].waitForNonExistence(timeout: 10))
+        longPress(app.buttons["Look Golden"], until: app.buttons["Reorder favorites"])
+        app.buttons["Reorder favorites"].tap()
+        XCTAssert(app.navigationBars["Your favorites"].waitForExistence(timeout: 10))
+        app.buttons["Done"].tap()
+        XCTAssert(app.navigationBars["Your favorites"].waitForNonExistence(timeout: 10))
+
+        app.buttons["All looks"].tap()
+        XCTAssert(app.buttons["Reorder"].waitForExistence(timeout: 10))
+        shot("53-looks")
+        app.buttons["Reorder"].tap()
+        XCTAssert(app.navigationBars["Your favorites"].waitForExistence(timeout: 10))
+        shot("54-look-order")
+        let handles = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Reorder '"))
+        XCTAssertEqual(handles.count, 5)
+        // Moves Golden, the first one, below Cool.
+        handles.element(boundBy: 0).press(forDuration: 1, thenDragTo: handles.element(boundBy: 2))
+        Thread.sleep(forTimeInterval: 1)
+        app.navigationBars.buttons.firstMatch.tap()
+
+        // A look that isn't a favorite still shows in the row while it's in use.
+        XCTAssert(app.buttons["Vivid"].waitForExistence(timeout: 10))
+        app.buttons["Vivid"].tap()
+        XCTAssert(app.buttons["Look Vivid"].waitForExistence(timeout: 10))
+        XCTAssert(app.buttons["Look Vivid"].isSelected)
+        shot("55-looks-row")
+        XCTAssertGreaterThan(app.buttons["Look Golden"].frame.minX, app.buttons["Look Cool"].frame.minX)
+
+        app.buttons["All looks"].tap()
+        XCTAssert(app.buttons["Reorder"].waitForExistence(timeout: 10))
+        let make = app.buttons["Save my edit as a look"]
+        for _ in 0..<4 where !make.isHittable { app.swipeUp() }
+        make.tap()
+        app.alerts.textFields.firstMatch.typeText("Mine")
+        app.alerts.buttons["Save"].tap()
+        XCTAssert(app.buttons["Mine"].waitForExistence(timeout: 20))
+        shot("56-my-looks")
+        app.searchFields.firstMatch.tap()
+        app.searchFields.firstMatch.typeText("noi")
+        XCTAssert(app.buttons["Noir"].waitForExistence(timeout: 10))
+        XCTAssert(app.buttons["Cool"].waitForNonExistence(timeout: 10))
+        shot("57-look-search")
+        app.buttons["Noir"].tap()
+        XCTAssert(app.buttons["Look Noir"].waitForExistence(timeout: 10))
+        XCTAssert(app.buttons["Look Noir"].isSelected)
+        XCTAssert(app.buttons["Look Mine"].waitForExistence(timeout: 10))
+    }
+
     /// Texts that stay English, or get cut off, only show in a picture.
     func testSpanish() {
         app.launchArguments = ["-AppleLanguages", "(es)", "-AppleLocale", "es_ES"]
@@ -586,6 +645,7 @@ final class ScreensTest: XCTestCase {
         Thread.sleep(forTimeInterval: 15)
         shot("78-lens-favorites")
         longPress(app.buttons["Favorite Flare"], until: app.buttons["Remove from favorites"])
+        XCTAssert(app.buttons["Reorder favorites"].exists)
         app.buttons["Remove from favorites"].tap()
         XCTAssert(app.buttons["Favorite Flare"].waitForNonExistence(timeout: 10))
         app.buttons["Add an effect"].tap()
