@@ -785,6 +785,11 @@ final class ScreensTest: XCTestCase {
         waitUntilEnabled(app.buttons["Look Golden"])
         app.buttons["Look Golden"].tap()
         app.buttons["Frame"].tap()
+        app.buttons["Black"].tap()
+        // The editor turns gray around a black frame, so its edge shows.
+        Thread.sleep(forTimeInterval: 2)
+        shot("52-black-frame")
+        XCTAssertEqual(brightnessAbovePhoto(), 0.2, accuracy: 0.08)
         app.buttons["White"].tap()
         app.buttons["4:5"].tap()
         let caption = app.switches["Camera and settings"]

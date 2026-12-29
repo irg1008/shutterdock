@@ -196,7 +196,9 @@ struct EditorScreen: View {
             .offset(x: -covered.leading, y: -covered.top)
         }
         .animation(.easeInOut(duration: 0.2), value: model.whole == nil)
-        .background(.black)
+        // A black frame would have no visible edge on black.
+        .background(model.edit.frame.color == .black && !model.isCropping ? Color(white: 0.2) : .black)
+        .animation(.easeInOut(duration: 0.2), value: model.edit.frame.color)
     }
 
     private var tools: some View {
