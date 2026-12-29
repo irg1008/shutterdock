@@ -417,7 +417,6 @@ private struct AlbumPhotos<Header: View>: View {
                 .padding(5)
                 .opacity(isEdited || isPosted || hasNote ? 1 : 0)
             }
-            .overlay { if isSelected { Rectangle().strokeBorder(.tint, lineWidth: 4) } }
             .overlay(alignment: .bottomTrailing) {
                 if isSelecting {
                     Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
