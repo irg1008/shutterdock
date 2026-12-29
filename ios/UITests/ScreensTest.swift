@@ -427,11 +427,11 @@ final class ScreensTest: XCTestCase {
         app.navigationBars.buttons.firstMatch.tap()
         XCTAssert(photos.matching(NSPredicate(format: "label CONTAINS ', edited'")).firstMatch.waitForExistence(timeout: 30))
         XCTAssertEqual(photos.count, 1)
-        // Several stay in the grid.
+        // Of several, the newest one opens.
         addFromIPhone([1, 2])
-        XCTAssert(app.alerts.buttons["OK"].waitForExistence(timeout: 30))
+        XCTAssert(app.buttons["Edit"].waitForExistence(timeout: 30))
         shot("85-added")
-        app.alerts.buttons["OK"].tap()
+        app.navigationBars.buttons.firstMatch.tap()
         wait(for: [expectation(for: NSPredicate(format: "count == 3"), evaluatedWith: photos)], timeout: 20)
         shot("86-iphone-library")
         let remove = app.buttons["Remove from ShutterDock"]
@@ -444,6 +444,16 @@ final class ScreensTest: XCTestCase {
         XCTAssert(app.staticTexts["D800E"].waitForExistence(timeout: 20))
         XCTAssertFalse(app.staticTexts["In your Library"].exists)
         shot("88-iphone-on-home")
+        // From here, the photo opens in the Library too, and closing it leads there.
+        app.buttons["Add"].tap()
+        let fromIPhone = app.buttons["Add photos from this iPhone"]
+        XCTAssert(fromIPhone.waitForExistence(timeout: 10))
+        addFromIPhone([3], with: fromIPhone)
+        XCTAssert(app.buttons["Edit"].waitForExistence(timeout: 30))
+        shot("89-added-from-cameras")
+        app.navigationBars.buttons.firstMatch.tap()
+        wait(for: [expectation(for: NSPredicate(format: "count == 3"), evaluatedWith: photos)], timeout: 20)
+        XCTAssert(app.tabBars.buttons["Library"].isSelected)
         XCTAssert(found, "The details of an iPhone photo name its camera")
     }
 

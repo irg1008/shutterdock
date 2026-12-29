@@ -121,28 +121,32 @@ final class FileImport {
 
     static let types: [UTType] = [.image, .rawImage, .movie]
 
-    func start(_ files: [URL], library: LibraryModel) {
+    func start(_ files: [URL], library: LibraryModel, added: @escaping ([String]) -> Void) {
         guard task == nil, !files.isEmpty else { return }
         progress = (0, files.count)
         task = Task {
-            await run(files)
+            let new = await run(files)
             progress = nil
             task = nil
             library.reload()
+            // With a message to read first, the photos wait in the Library.
+            if message == nil { added(new) }
         }
     }
 
     func cancel() { task?.cancel() }
 
-    private func run(_ files: [URL]) async {
+    /// Returns the new photos.
+    private func run(_ files: [URL]) async -> [String] {
         guard await PhotoLibrary.requestAccess() else {
             message = String(localized: "Allow \(appName) to use Photos in Settings, then import again.")
-            return
+            return []
         }
         let opened = files.filter { $0.startAccessingSecurityScopedResource() }
         defer { for file in opened { file.stopAccessingSecurityScopedResource() } }
         var known = Set(UserDefaults.standard.stringArray(forKey: Self.key) ?? [])
-        var (saved, skipped, failed) = (0, 0, 0)
+        var saved: [String] = []
+        var (skipped, failed) = (0, 0)
         for group in joinedByName(files) {
             if Task.isCancelled { break }
             let marks = group.map(Self.mark)
@@ -151,20 +155,22 @@ final class FileImport {
             } else {
                 do {
                     let camera = await PhotoLibrary.camera(of: group[0])
-                    _ = try await PhotoLibrary.save(group, from: camera ?? "Other cameras", keepsOriginals: true)
+                    let new = try await PhotoLibrary.save(group, from: camera ?? "Other cameras", keepsOriginals: true)
                     known.formUnion(marks)
                     UserDefaults.standard.set(Array(known), forKey: Self.key)
-                    saved += 1
+                    saved.append(new)
                 } catch {
                     failed += 1
                 }
             }
             progress?.done += group.count
         }
-        var parts = [String(localized: "\(saved) imported")]
+        if !saved.isEmpty, failed == 0, !Task.isCancelled, PhotoLibrary.hasFullAccess { return saved }
+        var parts = [String(localized: "\(saved.count) imported")]
         if skipped > 0 { parts.append(String(localized: "\(skipped) already here")) }
         if failed > 0 { parts.append(String(localized: "\(failed) refused by Photos")) }
         message = parts.joined(separator: ", ") + "."
+        return saved
     }
 
     /// Cameras reuse names, so the size and date count too.

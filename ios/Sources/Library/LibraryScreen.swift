@@ -12,11 +12,12 @@ struct LibraryScreen: View {
     @State private var isSelecting = false
     @State private var options = AlbumOptions()
     @State private var isPicking = false
+    @State private var path: [AlbumInfo] = []
     @Environment(PhotoLog.self) private var log
 
     var body: some View {
         @Bindable var library = library
-        NavigationStack {
+        NavigationStack(path: $path) {
             Group {
                 if library.access == .authorized {
                     if let downloads = library.downloads {
@@ -38,7 +39,9 @@ struct LibraryScreen: View {
             .navigationDestination(for: AlbumInfo.self) { AlbumScreen(id: $0.id, title: $0.title) }
         }
         .task { await library.start() }
-        .iPhonePhotosPicker(isPresented: $isPicking, opensSingle: true)
+        // Photos added from the other tab open in the Library, not in an album.
+        .onChange(of: library.opens) { if library.opens != nil { path = [] } }
+        .iPhonePhotosPicker(isPresented: $isPicking)
         .modifier(AlbumDialogs(options: $options))
         .alert("New album", isPresented: $isNaming) {
             TextField("Name", text: $newName)

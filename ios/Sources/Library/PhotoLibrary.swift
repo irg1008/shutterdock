@@ -92,7 +92,6 @@ nonisolated enum PhotoLibrary {
         return albums
     }
 
-    /// Newest first.
     /// The same photos as they are now. An edit gives a photo a new version, which an old reference doesn't know.
     static func latest(_ assets: [PHAsset]) -> [PHAsset] {
         let found = PHAsset.fetchAssets(withLocalIdentifiers: assets.map(\.localIdentifier), options: nil)
@@ -101,6 +100,13 @@ nonisolated enum PhotoLibrary {
         return assets.map { byID[$0.localIdentifier] ?? $0 }
     }
 
+    static func newest(of ids: [String]) -> String? {
+        let options = PHFetchOptions()
+        options.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: false)]
+        return PHAsset.fetchAssets(withLocalIdentifiers: ids, options: options).firstObject?.localIdentifier
+    }
+
+    /// Newest first.
     static func assets(in album: String) -> [PHAsset] {
         guard let collection = collection(album) else { return [] }
         let options = PHFetchOptions()

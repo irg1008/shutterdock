@@ -82,10 +82,10 @@ struct CamerasScreen: View {
             } content: {
                 AddScreen(added: brands, add: add) { next = $0 }
             }
-            .iPhonePhotosPicker(isPresented: $isPicking, opensSingle: false)
+            .iPhonePhotosPicker(isPresented: $isPicking)
             .fileImporter(isPresented: $isPickingFiles, allowedContentTypes: FileImport.types, allowsMultipleSelection: true) {
                 switch $0 {
-                case .success(let picked): files.start(picked, library: library)
+                case .success(let picked): files.start(picked, library: library, added: showImported)
                 case .failure(let error): files.message = error.localizedDescription
                 }
             }
@@ -106,6 +106,12 @@ struct CamerasScreen: View {
             library.reload()
         }
         .task { library.reload() }
+    }
+
+    /// A long import can end while something else is open, which stays.
+    private func showImported(_ photos: [String]) {
+        guard library.tab == .cameras, path.isEmpty, opened == nil, !showsSettings, !isAdding, !isPicking, !isPickingFiles else { return }
+        library.show(photos)
     }
 
     private func open(_ source: ImportSource) {

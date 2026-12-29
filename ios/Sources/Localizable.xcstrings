@@ -11,16 +11,6 @@
         }
       }
     },
-    "%@ added to your Library, sorted by the date taken." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ en tu biblioteca, por fecha de captura."
-          }
-        }
-      }
-    },
     "%@ can't be made from its RAW file on this iPhone. Choose RAW to get the original." : {
       "localizations" : {
         "es" : {

@@ -14,9 +14,9 @@ struct ShutterDockApp: App {
 
     var body: some Scene {
         WindowGroup {
-            TabView {
-                Tab("Cameras", systemImage: "camera") { CamerasScreen() }
-                Tab("Library", systemImage: "photo.on.rectangle.angled") { LibraryScreen() }
+            TabView(selection: $library.tab) {
+                Tab("Cameras", systemImage: "camera", value: .cameras) { CamerasScreen() }
+                Tab("Library", systemImage: "photo.on.rectangle.angled", value: .library) { LibraryScreen() }
             }
             .environment(library)
             .environment(log)

@@ -14,6 +14,7 @@ Versions follow [semantic versioning](https://semver.org): the last number is fo
 - Looks work like Lens: hold one to make it a favorite, see them all in groups, and put your favorites in your own order. Search finds a look by name. Favorite effects can be reordered too.
 - "Save my edit as a look" and "Import a LUT" are together under My looks.
 - The Add screen shows the camera series of each brand, with a tick on the ones that were tested.
+- Photos added from the Cameras tab open right away, and so does the newest of several.
 - Settings, with the app icon, access, help and privacy.
 - The app speaks Spanish when the iPhone does.
 

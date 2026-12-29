@@ -1,8 +1,11 @@
 import Photos
 import SwiftUI
 
+enum AppTab { case cameras, library }
+
 @MainActor @Observable
 final class LibraryModel {
+    var tab = AppTab.cameras
     private(set) var albums: [AlbumInfo] = []
     private(set) var downloads: AlbumInfo?
     private(set) var cameras: [OwnedCamera] = []
@@ -38,6 +41,14 @@ final class LibraryModel {
             if let downloads { found = await PhotoLibrary.ownedCameras(in: downloads.id) }
             if !Task.isCancelled { cameras = found }
         }
+    }
+
+    /// Opens the newest of the photos that were just added. Swiping leads to the others.
+    func show(_ added: [String]) {
+        guard let newest = PhotoLibrary.newest(of: added) else { return }
+        opens = newest
+        tab = .library
+        reload()
     }
 
     func change(_ work: @escaping @Sendable () async throws -> Void) {
