@@ -1,8 +1,11 @@
 <div align="center">
 
-<img src="docs/images/icon.png" width="128" alt="Sunpier's logo: a boat at sunset">
-
-# Sunpier
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/logo-dark.png">
+    <img src="docs/images/logo-light.png" width="420" alt="Sunpier">
+  </picture>
+</h1>
 
 ### Tired of having 7 apps to transfer, edit and post your photos?
 
