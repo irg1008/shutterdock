@@ -246,7 +246,7 @@ private struct AlbumPhotos<Header: View>: View {
     var options: Binding<AlbumOptions>?
     @Binding var isSelecting: Bool
     @ViewBuilder let header: Header
-    @AppStorage("grouping") private var grouping = Grouping.day
+    @AppStorage("grouping") private var chosenGrouping = Grouping.day
     @State private var groups: [PhotoGroup] = []
     @State private var selection: Set<String> = []
     @State private var opened: OpenedPhoto?
@@ -279,6 +279,9 @@ private struct AlbumPhotos<Header: View>: View {
         let id: String
         var assets: [PHAsset]
     }
+
+    /// The photos of one camera go by day instead, or its name would show twice.
+    private var grouping: Grouping { camera != nil && chosenGrouping == .camera ? .day : chosenGrouping }
 
     private struct Contents: Equatable {
         let version: Int
@@ -487,8 +490,8 @@ private struct AlbumPhotos<Header: View>: View {
         Picker("Show", selection: $shown) {
             ForEach(Shown.allCases, id: \.self) { Label($0.rawValue, systemImage: $0.symbol) }
         }
-        Picker("Group by", selection: $grouping) {
-            ForEach(Grouping.allCases, id: \.self) { Text($0.rawValue) }
+        Picker("Group by", selection: Binding { grouping } set: { chosenGrouping = $0 }) {
+            ForEach(Grouping.allCases.filter { camera == nil || $0 != .camera }, id: \.self) { Text($0.rawValue) }
         }
     }
 

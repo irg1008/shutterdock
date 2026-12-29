@@ -9,6 +9,10 @@ Versions follow [semantic versioning](https://semver.org): the last number is fo
 - Add photos from this iPhone, and edit, share and note them like the others. They aren't copied, and they show under the camera that took them.
 - "Remove from ShutterDock" takes a photo out of the app and leaves it in Apple Photos.
 
+### Fixed
+
+- The photos of one camera no longer show its name twice.
+
 ## 0.3.0
 
 The first numbered release.
