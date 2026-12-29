@@ -128,19 +128,27 @@ struct DetailsSheet: View {
     var body: some View {
         NavigationStack {
             List {
-                if let photo { RecordSections(photo: photo) }
                 Section { ForEach(file, id: \.name) { LabeledContent($0.name, value: $0.value) } }
-                ForEach(details?.sections ?? []) { section in
-                    Section(section.title) {
-                        ForEach(section.rows) { LabeledContent($0.name, value: $0.value) }
-                    }
-                }
+                // How it was taken comes first, and shows without scrolling.
+                groups(sections.prefix(1))
+                if let photo { RecordSections(photo: photo) }
+                groups(sections.dropFirst())
             }
             .textSelection(.enabled)
             .navigationTitle("Details")
             .navigationBarTitleDisplayMode(.inline)
         }
         .presentationDetents([.medium, .large])
+    }
+
+    private var sections: [ShotDetails.Section] { details?.sections ?? [] }
+
+    private func groups(_ sections: ArraySlice<ShotDetails.Section>) -> some View {
+        ForEach(sections) { section in
+            Section(section.title) {
+                ForEach(section.rows) { LabeledContent($0.name, value: $0.value) }
+            }
+        }
     }
 }
 

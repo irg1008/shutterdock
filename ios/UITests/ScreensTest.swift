@@ -483,7 +483,8 @@ final class ScreensTest: XCTestCase {
 
         // A post with its link, and a note.
         app.buttons["Photo details"].tap()
-        XCTAssert(app.buttons["Add post"].waitForExistence(timeout: 10))
+        XCTAssert(app.navigationBars["Details"].waitForExistence(timeout: 10))
+        for _ in 0..<4 where !app.buttons["Write a note"].isHittable { app.swipeUp() }
         app.buttons["Add post"].tap()
         XCTAssert(app.buttons["Instagram"].waitForExistence(timeout: 10))
         shot("53-add-post")
