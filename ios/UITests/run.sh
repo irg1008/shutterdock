@@ -1,0 +1,49 @@
+#!/bin/bash
+# Runs screen tests one after another, each on a fresh copy of one prepared simulator, so none sees another's photos.
+# Needs the app built for testing in ScreensTest.xctestproducts. Run it from the ios folder: UITests/run.sh testVideo ...
+python3 -m venv /tmp/venv && /tmp/venv/bin/pip install -q pillow
+clean=$(xcrun simctl create clean "iPhone 13 mini")
+# A new simulator prepares Photos on first use, which can hold up its permission box for minutes.
+xcrun simctl bootstatus "$clean" -b > /dev/null
+xcrun simctl launch "$clean" com.apple.mobileslideshow
+sleep 10
+xcrun simctl shutdown "$clean"
+
+failed=()
+for test in "$@"; do
+  echo "::group::$test"
+  start=$SECONDS
+  : > /tmp/fakes.log
+  /tmp/venv/bin/python Tests/fake_cameras.py > /tmp/fakes.log 2>&1 &
+  fakes=$!
+  for _ in $(seq 60); do grep -q ready /tmp/fakes.log && break; sleep 1; done
+  device=$(xcrun simctl clone "$clean" "$test")
+  xcrun simctl bootstatus "$device" -b > /dev/null
+  xcodebuild test-without-building -quiet -testProductsPath ScreensTest.xctestproducts \
+    -destination "id=$device" -resultBundlePath "$test.xcresult" \
+    -only-testing:"ShutterDockUITests/ScreensTest/$test" || failed+=("$test")
+  xcrun xcresulttool export attachments --path "$test.xcresult" --output-path "screenshots/$test"
+  kill "$fakes"; wait "$fakes" 2> /dev/null
+  xcrun simctl delete "$device"
+  cat /tmp/fakes.log
+  echo "::endgroup::"
+  echo "$test took $((SECONDS - start)) s"
+done
+
+for test in "${failed[@]}"; do
+  echo "error: $test failed"
+  xcrun xcresulttool get test-results summary --path "$test.xcresult" | grep failureText | sed 's/^/error: /'
+done
+[ ${#failed[@]} -eq 0 ] && exit 0
+for report in ~/Library/Logs/DiagnosticReports/ShutterDock-*.ips; do
+  [ -e "$report" ] || break
+  python3 - "$report" <<'END'
+import json, sys
+report = json.loads(open(sys.argv[1]).read().split("\n", 1)[1])
+print("CRASH", report.get("exception"), report.get("asi"))
+thread = next(t for t in report["threads"] if t.get("triggered"))
+for frame in thread["frames"][:25]:
+    print("  CRASH", frame.get("symbol"), frame.get("sourceFile"), frame.get("sourceLine"))
+END
+done
+exit 1

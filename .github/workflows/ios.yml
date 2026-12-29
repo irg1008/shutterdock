@@ -3,11 +3,18 @@ name: iPhone app
 on:
   push:
     paths: ["ios/**", "camera-tests/**", ".github/workflows/ios.yml"]
+  pull_request:
+    branches: [main]
+    paths: ["ios/**", "camera-tests/**", ".github/workflows/ios.yml"]
+  # Runs the screen tests on any branch: gh workflow run ios.yml --ref <branch> [-f tests="testVideo testAppIcon"]
   workflow_dispatch:
+    inputs:
+      tests:
+        description: Screen tests to run, separated by spaces. Empty runs all of them.
 
-# A newer push replaces the tests still running for an older one.
+# A newer push replaces an older one, but leaves the screen tests that were started by hand alone.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
 
 permissions:
@@ -18,7 +25,9 @@ defaults:
     working-directory: ios
 
 jobs:
+  # The install file and the quick tests: about 3 minutes, on every push.
   build:
+    if: github.event_name != 'workflow_dispatch'
     runs-on: macos-26
     timeout-minutes: 20
     steps:
@@ -47,12 +56,12 @@ jobs:
           if-no-files-found: error
 
   camera-tests:
+    if: github.event_name != 'workflow_dispatch'
     runs-on: macos-26
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
-      - &fakes
-        name: Start the simulated cameras
+      - name: Start the simulated cameras
         run: |
           python3 -m venv /tmp/venv && /tmp/venv/bin/pip install -q pillow
           nohup /tmp/venv/bin/python Tests/fake_cameras.py > /tmp/fakes.log 2>&1 &
@@ -69,55 +78,57 @@ jobs:
       - if: failure()
         run: cat /tmp/fakes.log
 
-  screens:
-    # The install file comes first, and a build error stops the slow tests early.
-    needs: build
+  # The screen tests are slow, so they only run for main and when started by hand. They share one build.
+  screens-build:
+    if: github.event_name != 'push' || github.ref == 'refs/heads/main'
     runs-on: macos-26
-    env:
-      SLOW_COMPUTER: 1
-    strategy:
-      fail-fast: false
-      matrix:
-        test: [testX30DownloadAndLibrary, testVideo, testGetAllNew, testRawCameras, testCamerasOfABrand, testLostConnection, testAddingBrands, testEditAndShare, testLensEffects, testUnreachableCamera, testAppIcon]
-    timeout-minutes: 30
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
-      - *fakes
-      - name: Walk through the app on an iPhone 13 mini
+      - name: Build the app for testing
         run: |
           command -v xcodegen || brew install xcodegen
           xcodegen generate
-          device=$(xcrun simctl create mini "iPhone 13 mini")
-          # A new simulator prepares Photos on first use, which can hold up its permission box for minutes.
-          xcrun simctl bootstatus "$device" -b > /dev/null
-          xcrun simctl launch "$device" com.apple.mobileslideshow
-          sleep 10
-          xcrun simctl terminate "$device" com.apple.mobileslideshow
-          xcodebuild test -quiet -project ShutterDock.xcodeproj -scheme ShutterDock \
-            -destination "id=$device" -derivedDataPath build -resultBundlePath result.xcresult \
-            -only-testing:ShutterDockUITests/ScreensTest/${{ matrix.test }}
-      - name: Collect the screenshots
-        if: always()
+          xcodebuild build-for-testing -quiet -project ShutterDock.xcodeproj -scheme ShutterDock \
+            -destination "generic/platform=iOS Simulator" -derivedDataPath build ARCHS=arm64 \
+            -testProductsPath ScreensTest.xctestproducts
+          tar -czf screens.tgz ScreensTest.xctestproducts
+      - uses: actions/upload-artifact@v7
+        with:
+          name: screens-build
+          path: ios/screens.tgz
+          retention-days: 3
+          if-no-files-found: error
+
+  screens:
+    needs: screens-build
+    runs-on: macos-26
+    env:
+      SLOW_COMPUTER: 1
+      TESTS: ${{ matrix.tests }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # Four groups that take about as long. GitHub runs five Macs at once, so one stays free for a new install file.
+        tests: >-
+          ${{ fromJSON(inputs.tests && format('["{0}"]', inputs.tests) || '[
+          "testEditAndShare testLostConnection",
+          "testX30DownloadAndLibrary testAppIcon testUnreachableCamera",
+          "testGetAllNew testRawCameras testVideo",
+          "testLensEffects testCamerasOfABrand testAddingBrands"]') }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: screens-build
+          path: ios
+      - name: Walk through the app on an iPhone 13 mini
         run: |
-          xcrun xcresulttool export attachments --path result.xcresult --output-path screenshots
-          cat /tmp/fakes.log
-      - name: Show why it failed
-        if: failure()
-        run: |
-          xcrun xcresulttool get test-results summary --path result.xcresult | grep failureText | sed 's/^/error: /'
-          for report in ~/Library/Logs/DiagnosticReports/ShutterDock-*.ips; do
-            [ -e "$report" ] || exit 0
-            python3 - "$report" <<'END'
-          import json, sys
-          report = json.loads(open(sys.argv[1]).read().split("\n", 1)[1])
-          print("CRASH", report.get("exception"), report.get("asi"))
-          thread = next(t for t in report["threads"] if t.get("triggered"))
-          for frame in thread["frames"][:25]:
-              print("  CRASH", frame.get("symbol"), frame.get("sourceFile"), frame.get("sourceLine"))
-          END
-          done
+          tar -xzf screens.tgz
+          bash UITests/run.sh $TESTS
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: screenshots-${{ matrix.test }}
+          name: screenshots-${{ strategy.job-index }}
           path: ios/screenshots
