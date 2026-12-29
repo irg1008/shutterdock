@@ -844,8 +844,12 @@ final class ScreensTest: XCTestCase {
         shot("100-edit-many")
         // A swipe leads to the next photo, which has the edit too.
         let picture = app.images["Edited photo"]
-        picture.swipeLeft()
-        wait(for: [expectation(for: NSPredicate(format: "isSelected == true"), evaluatedWith: second)], timeout: 30)
+        // A simulator that is still busy drawing can miss a swipe altogether.
+        for _ in 0..<3 where !second.isSelected {
+            picture.swipeLeft()
+            _ = second.wait(for: \.isSelected, toEqual: true, timeout: 10)
+        }
+        XCTAssert(second.isSelected)
         waitUntilEnabled(app.buttons["Save"])
         wait(for: [expectation(for: hasAuto, evaluatedWith: app.buttons["Auto"])], timeout: 10)
         Thread.sleep(forTimeInterval: 3)
@@ -888,7 +892,10 @@ final class ScreensTest: XCTestCase {
         XCTAssertFalse(app.buttons["Save"].isEnabled)
         app.buttons["Effects"].tap()
         XCTAssertEqual(haze.normalizedSliderPosition, without, accuracy: 0.02)
-        picture.swipeLeft()
+        for _ in 0..<3 where !second.isSelected {
+            picture.swipeLeft()
+            _ = second.wait(for: \.isSelected, toEqual: true, timeout: 10)
+        }
         wait(for: [expectation(for: hasHaze, evaluatedWith: nil)], timeout: 30)
         shot("106-own-edits")
         // The Library behind has one too.
@@ -1111,7 +1118,9 @@ final class ScreensTest: XCTestCase {
         let tile = app.buttons["Add \(name)"]
         XCTAssert(app.navigationBars["Add an effect"].waitForExistence(timeout: 10))
         // Tiles further down only exist once they are near the screen.
-        for _ in 0..<6 where !tile.exists || !tile.isHittable { app.swipeUp() }
+        // Behind the search field, a tap would open the search.
+        let search = app.searchFields.firstMatch
+        for _ in 0..<6 where !tile.exists || !tile.isHittable || search.exists && tile.frame.midY > search.frame.minY { app.swipeUp() }
         tile.tap()
         XCTAssert(app.buttons["\(name) layer"].waitForExistence(timeout: 10))
     }
