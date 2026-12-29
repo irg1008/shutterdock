@@ -2,7 +2,7 @@
 
 ✅ Works on the real camera · 🧪 Not confirmed yet · ➖ Not offered by the camera · 🔜 Coming
 
-**Not on the list?** It may still work. [Try it and tell us](https://github.com/irg1008/shutterdock/issues/new?template=camera.yml), it takes two minutes. Until then, any camera works from its SD card.
+**Not on the list?** It may still work. [Try it and tell us](https://github.com/irg1008/shutterdock/issues/new?template=camera.yml), it takes about 10 minutes. Until then, any camera works from its SD card.
 
 ## Confirmed cameras
 
@@ -34,8 +34,14 @@ A ✅ here means that at least one model of the series is confirmed above.
 
 ## How a camera gets on the list
 
-1. Someone tries it with ShutterDock and fills in the [camera report](https://github.com/irg1008/shutterdock/issues/new?template=camera.yml).
+1. Someone does the seven steps in the [camera report](https://github.com/irg1008/shutterdock/issues/new?template=camera.yml) with the real camera. They are the same for every model.
 2. We add it here, with their GitHub name and the date.
 3. If something doesn't work, the report stays open until it does.
+
+Each ✅ means the same for every camera reported this way:
+
+- **Connects:** it connects again after disconnecting, and the newest photos show with the right dates.
+- **JPEG, RAW and Video:** a file downloads at full size and opens.
+- **Speed:** the size of one file divided by the seconds it took.
 
 For the technical side, see [how each camera works](docs/cameras.md).
