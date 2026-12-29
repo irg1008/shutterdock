@@ -769,12 +769,9 @@ private struct AssetViewer: View {
                 library.reload()
             }
         }
-        // A copy just saved shows once it's in the list.
-        .onChange(of: assets.map(\.localIdentifier)) { _, ids in
-            guard let waiting, ids.contains(waiting) else { return }
-            current = waiting
-            self.waiting = nil
-        }
+        // A copy just saved shows once it's in the list. It can get there before or after the editor is done with it.
+        .onChange(of: assets.map(\.localIdentifier)) { showWaiting() }
+        .onChange(of: waiting) { showWaiting() }
         .toolbarVisibility(.hidden, for: .tabBar)
         .sheet(isPresented: $showsInfo) {
             if let asset { DetailsSheet(photo: asset.localIdentifier, file: rows(of: PhotoLibrary.latest([asset])[0]), details: found) }
@@ -785,6 +782,12 @@ private struct AssetViewer: View {
             let found = await PhotoLibrary.details(of: current)
             details = (current, found)
         }
+    }
+
+    private func showWaiting() {
+        guard let waiting, assets.contains(where: { $0.localIdentifier == waiting }) else { return }
+        current = waiting
+        self.waiting = nil
     }
 
     private func delete() { leave { try await PhotoLibrary.deletePhotos([$0]) } }

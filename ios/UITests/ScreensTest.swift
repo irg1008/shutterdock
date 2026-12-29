@@ -507,7 +507,8 @@ final class ScreensTest: XCTestCase {
         // The simulator takes seconds to draw these.
         Thread.sleep(forTimeInterval: 8)
         shot("69-lens")
-        light.press(forDuration: 0.05, thenDragTo: picture)
+        // A simulator that is still busy drawing can miss a drag altogether.
+        for _ in 0..<3 where abs(light.frame.midX - place.midX) < 1 { light.press(forDuration: 0.05, thenDragTo: picture) }
         XCTAssertLessThan(light.frame.midX, place.midX - 10)
         XCTAssertGreaterThan(light.frame.midY, place.midY + 10)
         Thread.sleep(forTimeInterval: 8)
