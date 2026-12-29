@@ -4,7 +4,9 @@
 
 # ShutterDock
 
-**Get photos off your camera over wifi, then sort, edit and share them.<br>One iPhone app for every brand.**
+### Tired of having 7 apps to transfer, edit and post your photos?
+
+**One place for transfer, editing and tracking your posts.**
 
 [Install](#install) · [Cameras](#cameras) · [What's new](CHANGELOG.md)
 
@@ -12,32 +14,47 @@
 
 </div>
 
-Every camera brand has its own app, and most do one thing. ShutterDock talks to the camera directly, with no account, no ads and no cloud.
-
 ## What it does
 
-- **Download** full-size JPEG, RAW and video. "Get all new" fetches everything since the last time.
-- **JPEG from RAW.** If the camera only shot RAW, you still get a JPEG with its date and settings.
-- **Edit** light, color, crop and tilt. Add looks, grain, haze, light leaks, or lens effects such as sun rays and flare from a light you drag. The original is always kept.
-- **LUTs.** Import `.cube` files, save your own colors as one, and export them for other programs.
-- **Share** in the size you choose, with a white or black frame and the camera settings if you like. The place it was taken stays out unless you add it.
-- **Keep track.** Link each photo to its posts, write a note on it, and see every detail of how it was taken.
-- **Import** from an SD card or Files, for any other camera.
+- 📥 **Transfer** full-size JPEG, RAW and video
+- ⚡ **Get all new** photos with one tap
+- 🎞️ **JPEG from RAW**, even if you only shot RAW
+- 🎨 **Edit** light, color and crop. The original stays safe
+- ☀️ **Lens effects** with a light you drag
+- 🧪 **LUTs**: import, make and export your own
+- 🖼️ **Frames** with your camera and settings
+- 📲 **Track your posts** on Instagram, TikTok and more
+- 📝 **Notes** on any photo
+- 💾 **Import** from an SD card, for any other camera
 
-Photos go to Apple Photos, so they stay yours if you delete the app. ShutterDock only reads from the camera and never changes what is on it.
+🔒 No account. No ads. No cloud. Your photos stay in Apple Photos.
+
+## Apps you can stop juggling
+
+| For | Instead of | Now |
+| --- | --- | --- |
+| 📷 Fujifilm transfers | Camera Remote | ⛵ ShutterDock |
+| 📷 Nikon transfers | Wireless Mobile Utility | ⛵ ShutterDock |
+| 📷 Panasonic transfers | Image App | ⛵ ShutterDock |
+| 🎨 Editing | A photo editor | ⛵ ShutterDock |
+| 🧪 Looks | A LUT app | ⛵ ShutterDock |
+| 🖼️ Borders | A frame app | ⛵ ShutterDock |
+| 📲 Posts | A spreadsheet | ⛵ ShutterDock |
+
+Still need to shoot from your phone? Keep the camera's own app for that. ShutterDock doesn't do remote control.
 
 ## Cameras
 
 | Brand | Wifi | Bluetooth |
 | --- | --- | --- |
-| Fujifilm | X30 | Soon |
-| Nikon | D5300, 1 V3 | Soon |
-| Panasonic | GX8 | Soon |
+| Fujifilm | ✅ X30 | Soon |
+| Nikon | ✅ D5300, 1 V3 | Soon |
+| Panasonic | ✅ GX8 | Soon |
 | Canon, Sony, OM System, Leica, GoPro, DJI | Soon | Soon |
 
-The four models above were tested with the real camera. New features are tested on simulated cameras first. Other models of the same brands may work too: if you try one, please [open an issue](https://github.com/irg1008/shutterdock/issues) and say what happened.
+Transfers were tested on these four real cameras. Other models of the same brands may work too. Tried one? [Tell us](https://github.com/irg1008/shutterdock/issues).
 
-[How each camera works](docs/cameras.md) has the measured speeds, the protocols and their quirks.
+Curious? See [how each camera works](docs/cameras.md).
 
 ## Install
 
