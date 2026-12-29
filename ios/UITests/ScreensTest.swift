@@ -434,7 +434,9 @@ final class ScreensTest: XCTestCase {
         app.buttons["Add iPhone photos"].tap()
         let choices = app.images.matching(NSPredicate(format: "label BEGINSWITH 'Photo,'"))
         if !choices.firstMatch.waitForExistence(timeout: 60) { print(app.debugDescription) }
-        for place in places { choices.element(boundBy: place).tap() }
+        // Apple's picker slides in, and a photo that still moves can't be tapped by its name.
+        Thread.sleep(forTimeInterval: 3)
+        for place in places { choices.element(boundBy: place).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
         shot("82-picker-\(places.count)")
         let done = app.buttons.matching(NSPredicate(format: "label IN {'Add', 'Done'}")).firstMatch
         if !done.waitForExistence(timeout: 10) { print(app.debugDescription) }

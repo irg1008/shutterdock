@@ -21,7 +21,12 @@ for test in "$@"; do
   xcrun simctl bootstatus "$device" -b > /dev/null
   xcodebuild test-without-building -quiet -testProductsPath ScreensTest.xctestproducts \
     -destination "id=$device" -resultBundlePath "$test.xcresult" \
-    -only-testing:"ShutterDockUITests/ScreensTest/$test" || failed+=("$test")
+    -only-testing:"ShutterDockUITests/ScreensTest/$test" || {
+    failed+=("$test")
+    # What the app said, and what Photos complained about inside it.
+    xcrun simctl spawn "$device" log show --last 6m --info --style compact --predicate \
+      'subsystem == "io.github.irg1008.wificam" OR (process == "ShutterDock" AND subsystem CONTAINS "photo" AND messageType == error)' | tail -80 | sed 's/^/LOG /'
+  }
   xcrun xcresulttool export attachments --path "$test.xcresult" --output-path "screenshots/$test"
   kill "$fakes"; wait "$fakes" 2> /dev/null
   xcrun simctl delete "$device"

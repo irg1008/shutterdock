@@ -2,11 +2,13 @@ import CameraKit
 import CoreImage
 import EditKit
 import Photos
+import os
 
 /// A photo opened for editing. Photos keeps the original, so every edit can be undone later.
 nonisolated struct PhotoSource: @unchecked Sendable {
     private static let format = "io.github.irg1008.wificam.edit"
     private static let version = "1"
+    private static let log = Logger(subsystem: "io.github.irg1008.wificam", category: "editor")
 
     let asset: PHAsset
     private let input: PHContentEditingInput
@@ -71,15 +73,19 @@ nonisolated struct PhotoSource: @unchecked Sendable {
         try FileManager.default.copyItem(at: file, to: copy)
         let picture = folder.appending(path: "picture.jpg")
         if edit != PhotoEdit() { try PhotoFile.write(edit.apply(to: original, cube: cube), like: original, to: picture, with: context) }
+        Self.log.notice("copy: drawn")
         let id = asset.localIdentifier
         let camera = await PhotoLibrary.cameras(of: [id])[id] ?? "Other cameras"
         let new = try await PhotoLibrary.save([copy], from: camera, taken: asset.creationDate)
+        Self.log.notice("copy: added")
         guard edit != PhotoEdit() else { return new }
         // In a second step. A photo added together with its edit shows the edit in the grid, but not when it's opened.
         guard let added = PHAsset.fetchAssets(withLocalIdentifiers: [new], options: nil).firstObject,
             let source = await Self.open(added)
         else { throw CocoaError(.fileReadUnknown) }
+        Self.log.notice("copy: opened")
         try await source.save(edit) { try FileManager.default.copyItem(at: picture, to: $0) }
+        Self.log.notice("copy: edited")
         return new
     }
 
