@@ -735,6 +735,11 @@ private struct AlbumPhotos<Header: View>: View {
         }
     }
 
+    /// Changing several photos at once is part of Pro.
+    private func changing(_ photos: [PHAsset], _ change: @escaping @MainActor () -> Void) {
+        if photos.count > 1, pro.isLocked { wanted = ProRequest(then: change) } else { change() }
+    }
+
     private func paste(_ edit: PhotoEdit, onto photos: [PHAsset]) {
         batch.paste(edit, onto: photos, looks: looks, log: edits, library: library)
     }
@@ -766,13 +771,7 @@ private struct AlbumPhotos<Header: View>: View {
         ToolbarSpacer(.flexible, placement: .bottomBar)
         ToolbarItemGroup(placement: .bottomBar) {
             let photos = selected.filter { $0.mediaType == .image }
-            Button("Edit", systemImage: "slider.horizontal.3") {
-                if photos.count > 1, pro.isLocked {
-                    wanted = ProRequest { editing = EditedPhotos(assets: photos) }
-                } else {
-                    editing = EditedPhotos(assets: photos)
-                }
-            }
+            Button("Edit", systemImage: "slider.horizontal.3") { changing(photos) { editing = EditedPhotos(assets: photos) } }
                 .disabled(photos.isEmpty || photos.count > 1 && !ProStore.isIncluded || batch.progress != nil)
             Button("Add to album", systemImage: "rectangle.stack.badge.plus") { isAdding = true }.disabled(selection.isEmpty)
             Menu("More", systemImage: "ellipsis") {
@@ -783,10 +782,10 @@ private struct AlbumPhotos<Header: View>: View {
                     }
                 }
                 Button("Paste edit", systemImage: "doc.on.clipboard") {
-                    if let edit = clipboard.edit { paste(edit, onto: selected) }
+                    if let edit = clipboard.edit { changing(photos) { paste(edit, onto: photos) } }
                     finish()
                 }
-                .disabled(clipboard.edit == nil || batch.progress != nil)
+                .disabled(clipboard.edit == nil || photos.isEmpty || photos.count > 1 && !ProStore.isIncluded || batch.progress != nil)
                 Divider()
                 Button("Add post", systemImage: "link") { (versionBefore, isPosting) = (log.version, true) }
                 if selection.count == 1 { Button("Write a note", systemImage: "square.and.pencil") { (versionBefore, isWriting) = (log.version, true) } }

@@ -24,7 +24,7 @@ ShutterDock is the app I wanted instead. It talks to the camera directly over it
 
 - <img src="docs/images/icons/transfer.svg" width="20" align="absmiddle" alt=""> **Transfer** full-size JPEG, RAW and video, or get all new photos with one tap.
 - <img src="docs/images/icons/edit.svg" width="20" align="absmiddle" alt=""> **Edit** light, color, curves and crop, step by step. The original stays safe.
-- <img src="docs/images/icons/copy.svg" width="20" align="absmiddle" alt=""> **Copy an edit** and paste it onto as many photos as you like.
+- <img src="docs/images/icons/copy.svg" width="20" align="absmiddle" alt=""> **Copy an edit** and paste it onto another photo. Changing many photos at once comes with Pro, in the App Store version.
 - <img src="docs/images/icons/light.svg" width="20" align="absmiddle" alt=""> **Add light** with 21 lens effects in layers: sun rays, flares, window light, fog and more.
 - <img src="docs/images/icons/looks.svg" width="20" align="absmiddle" alt=""> **Use LUTs**: import them, make your own and export them.
 - <img src="docs/images/icons/frame.svg" width="20" align="absmiddle" alt=""> **Frame** a photo with its camera and settings.
