@@ -18,14 +18,13 @@
 
 - 📥 **Transfer** full-size JPEG, RAW and video
 - ⚡ **Get all new** photos with one tap
-- 🎞️ **JPEG from RAW**, even if you only shot RAW
 - 🎨 **Edit** light, color and crop. The original stays safe
-- ☀️ **Lens effects** with a light you drag
+- ☀️ **Lens effects** in the style of Lens Distortions
 - 🧪 **LUTs**: import, make and export your own
 - 🖼️ **Frames** with your camera and settings
 - 📲 **Track your posts** on Instagram, TikTok and more
 - 📝 **Notes** on any photo
-- 💾 **Import** from an SD card, for any other camera
+- 💾 **Import** from an SD card or Files, for any other camera
 
 🔒 No account. No ads. No cloud. Your photos stay in Apple Photos.
 
