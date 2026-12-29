@@ -34,6 +34,19 @@ final class ScreensTest: XCTestCase {
         add(picture)
     }
 
+    /// Just below the editor's top buttons, where it's black until a wide photo with a bright sky is zoomed in.
+    /// The photo's frame can't tell, since it's the same at any zoom.
+    private func brightnessAbovePhoto() -> Double {
+        let y = app.buttons["Cancel"].firstMatch.frame.maxY + 30
+        let screen = app.screenshot().image
+        let scale = CGFloat(screen.cgImage!.width) / app.frame.width
+        let spot = screen.cgImage!.cropping(to: CGRect(x: app.frame.midX * scale, y: y * scale, width: 4, height: 4))!
+        var pixel: UInt8 = 0
+        let context = CGContext(data: &pixel, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 1, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: 0)!
+        context.draw(spot, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+        return Double(pixel) / 255
+    }
+
     private func photo(_ name: String) -> XCUIElement {
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
     }
@@ -130,6 +143,11 @@ final class ScreensTest: XCTestCase {
         app.buttons["Select photo"].tap()
         XCTAssert(app.navigationBars["2 selected"].waitForExistence(timeout: 10))
         shot("07-library-selecting")
+        longPress(photos.element(boundBy: 1), until: app.buttons["Deselect photo"])
+        app.buttons["Deselect photo"].tap()
+        XCTAssert(app.navigationBars["1 selected"].waitForExistence(timeout: 10))
+        photos.element(boundBy: 1).tap()
+        XCTAssert(app.navigationBars["2 selected"].waitForExistence(timeout: 10))
         app.buttons["Add to album"].tap()
         XCTAssert(app.navigationBars["Add to album"].waitForExistence(timeout: 10))
         shot("50-album-picker")
@@ -386,11 +404,10 @@ final class ScreensTest: XCTestCase {
         app.sliders.firstMatch.adjust(toNormalizedSliderPosition: 0.7)
         shot("37-adjust")
         let picture = app.descendants(matching: .any)["Edited photo"].firstMatch
-        let height = picture.frame.height
+        XCTAssertLessThan(brightnessAbovePhoto(), 0.2)
         picture.pinch(withScale: 2.5, velocity: 2)
         shot("57-zoomed")
-        // Only the part on the screen counts, and the photo already fills the width.
-        XCTAssertGreaterThan(picture.frame.height, height * 1.3)
+        XCTAssertGreaterThan(brightnessAbovePhoto(), 0.5)
         picture.doubleTap()
         app.buttons["Effects"].tap()
         app.sliders.firstMatch.adjust(toNormalizedSliderPosition: 0.9)

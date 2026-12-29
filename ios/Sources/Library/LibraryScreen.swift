@@ -293,6 +293,8 @@ private struct AlbumPhotos<Header: View>: View {
                             }
                             .buttonStyle(.plain)
                             .contextMenu { photoMenu(asset) } preview: { AssetPeek(asset: asset) }
+                            // iOS keeps the first menu it was given, so selecting needs a new one.
+                            .id("\(asset.localIdentifier) \(isSelecting)")
                         }
                     } header: {
                         if grouping != .none {
@@ -471,9 +473,7 @@ private struct AlbumPhotos<Header: View>: View {
     @ViewBuilder private func photoMenu(_ asset: PHAsset) -> some View {
         let id = asset.localIdentifier
         if isSelecting {
-            let isSelected = selection.contains(id)
-            let noun = asset.mediaType == .video ? "video" : "photo"
-            Button(isSelected ? "Deselect \(noun)" : "Select \(noun)", systemImage: isSelected ? "circle" : "checkmark.circle") { tap(id) }
+            SelectButton(id: id, noun: asset.mediaType == .video ? "video" : "photo", selection: $selection)
         } else {
             Button("Share", systemImage: "square.and.arrow.up") { sharing = SharedPhotos(assets: [asset]) }
             if asset.mediaType == .image {
@@ -583,6 +583,20 @@ private struct AlbumPhotos<Header: View>: View {
 }
 
 /// The photo as it pops up after a long press.
+/// Reads the selection itself, so an open menu never shows an old one.
+private struct SelectButton: View {
+    let id: String
+    let noun: String
+    @Binding var selection: Set<String>
+
+    var body: some View {
+        let isSelected = selection.contains(id)
+        Button(isSelected ? "Deselect \(noun)" : "Select \(noun)", systemImage: isSelected ? "circle" : "checkmark.circle") {
+            if selection.remove(id) == nil { selection.insert(id) }
+        }
+    }
+}
+
 private struct AssetPeek: View {
     let asset: PHAsset
     @State private var image: UIImage?
@@ -605,11 +619,16 @@ struct AssetTile: View {
     let asset: PHAsset
     var showsLength = true
     @State private var image: UIImage?
+    /// Lets a tile that is made again show its photo right away, without a gray flash.
+    private static let recent = NSCache<NSString, UIImage>()
+
+    /// An edit changes the date, which gets the new picture.
+    private var key: NSString { "\(asset.localIdentifier) \(asset.modificationDate?.description ?? "")" as NSString }
 
     var body: some View {
         Color(.secondarySystemBackground)
             .aspectRatio(1, contentMode: .fit)
-            .overlay { if let image { Image(uiImage: image).resizable().scaledToFill() } }
+            .overlay { if let image = image ?? Self.recent.object(forKey: key) { Image(uiImage: image).resizable().scaledToFill() } }
             .clipped()
             .overlay(alignment: .topLeading) {
                 if asset.mediaType == .video, showsLength {
@@ -617,10 +636,10 @@ struct AssetTile: View {
                 }
             }
             .contentShape(.rect)
-            // An edit changes the date, which gets the new picture.
-            .task(id: [asset.localIdentifier, asset.modificationDate?.description]) {
+            .task(id: key) {
                 for await next in PhotoLibrary.images(for: asset, size: CGSize(width: 400, height: 400), fill: true) {
                     image = next
+                    Self.recent.setObject(next, forKey: key)
                 }
             }
     }
