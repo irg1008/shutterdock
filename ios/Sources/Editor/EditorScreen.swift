@@ -602,8 +602,9 @@ struct LabeledSlider: View {
             } onEditingChanged: { isTouched in
                 self.isTouched = isTouched
                 guard isTouched else {
-                    // The knob stops under the finger, so a new slider puts it on the usual value. Not after a tap, which can be the first of two.
-                    if isUsual, let touched, Date.now.timeIntervalSince(touched.at) > 0.3 { toggles += 1 }
+                    // The knob stops under the finger, so a new slider puts it on the usual value.
+                    // Not after a tap, or while turned off, since a new slider forgets the first of two taps.
+                    if isUsual, !isPaused, let touched, Date.now.timeIntervalSince(touched.at) > 0.3 { toggles += 1 }
                     return
                 }
                 // The first of two taps has the value from before both.
