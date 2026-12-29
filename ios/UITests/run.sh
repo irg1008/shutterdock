@@ -32,6 +32,7 @@ for test in "$@"; do
       'subsystem == "io.github.irg1008.wificam" OR (process == "ShutterDock" AND subsystem CONTAINS "photo" AND messageType == error)' | tail -80 | sed 's/^/LOG /'
   }
   xcrun xcresulttool export attachments --path "$test.xcresult" --output-path "screenshots/$test"
+  [ "$test" = testLaunchTime ] && xcrun xcresulttool get test-results metrics --path "$test.xcresult"
   kill "$fakes" "$watcher"; wait "$fakes" "$watcher" 2> /dev/null
   xcrun simctl delete "$device"
   cat /tmp/fakes.log

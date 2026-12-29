@@ -551,6 +551,30 @@ final class ScreensTest: XCTestCase {
         XCTAssert(app.buttons["\(name) layer"].waitForExistence(timeout: 10))
     }
 
+    /// Measures, and isn't part of the usual run: from the tap to the first picture on screen, next to one of Apple's apps.
+    func testLaunchTime() {
+        app.launchArguments = []
+        let options = XCTMeasureOptions()
+        options.iterationCount = 8
+        measure(metrics: [XCTApplicationLaunchMetric()], options: options) { app.launch() }
+        func seconds(_ app: XCUIApplication, until item: XCUIElement) -> String {
+            let times = (0..<6).map { _ -> Double in
+                app.terminate()
+                let start = Date.now
+                app.launch()
+                XCTAssert(item.waitForExistence(timeout: 60))
+                return Date.now.timeIntervalSince(start)
+            }
+            return times.map { $0.formatted(.number.precision(.fractionLength(2))) }.joined(separator: " ")
+        }
+        let contacts = XCUIApplication(bundleIdentifier: "com.apple.MobileAddressBook")
+        let text = "ShutterDock \(seconds(app, until: app.tabBars.buttons["Library"]))\nContacts \(seconds(contacts, until: contacts.navigationBars.firstMatch))"
+        let note = XCTAttachment(string: text)
+        note.name = "launch"
+        note.lifetime = .keepAlways
+        add(note)
+    }
+
     func testEditAndShare() {
         openDownloadedPhoto()
 
