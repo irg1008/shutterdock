@@ -701,6 +701,103 @@ final class ScreensTest: XCTestCase {
         shot("93-pasted")
     }
 
+    /// One edit for several photos, with Auto, and the filters that find them again.
+    func testEditingMany() {
+        app.launchArguments = []
+        app.launch()
+        app.tabBars.buttons["Library"].tap()
+        allowPhotos()
+        XCTAssert(app.buttons["Add iPhone photos"].waitForExistence(timeout: 20))
+        addFromIPhone([0, 1, 2])
+        XCTAssert(app.buttons["Edit"].waitForExistence(timeout: 30))
+        app.navigationBars.buttons.firstMatch.tap()
+        wait(for: [expectation(for: NSPredicate(format: "count == 3"), evaluatedWith: photos)], timeout: 20)
+        app.buttons["Select"].tap()
+        XCTAssertFalse(app.buttons["Edit"].isEnabled)
+        photos.element(boundBy: 0).tap()
+        photos.element(boundBy: 1).tap()
+        app.buttons["Edit"].tap()
+        waitUntilEnabled(app.buttons["Look Golden"])
+        let (first, second) = (app.buttons["Photo 1 of 2"], app.buttons["Photo 2 of 2"])
+        XCTAssert(first.isSelected)
+        XCTAssertFalse(app.buttons["Save"].isEnabled)
+        app.buttons["Look Golden"].tap()
+        app.buttons["Adjust"].tap()
+        app.buttons["Auto"].tap()
+        wait(for: [expectation(for: NSPredicate(format: "isSelected == true"), evaluatedWith: app.buttons["Auto"])], timeout: 30)
+        Thread.sleep(forTimeInterval: 3)
+        shot("100-edit-many")
+        // A swipe leads to the next photo, which has the edit too.
+        let picture = app.images["Edited photo"]
+        picture.swipeLeft()
+        wait(for: [expectation(for: NSPredicate(format: "isSelected == true"), evaluatedWith: second)], timeout: 30)
+        waitUntilEnabled(app.buttons["Save"])
+        XCTAssert(app.buttons["Auto"].isSelected)
+        Thread.sleep(forTimeInterval: 3)
+        shot("101-second-photo")
+        app.buttons["Undo"].tap()
+        wait(for: [expectation(for: NSPredicate(format: "isSelected == false"), evaluatedWith: app.buttons["Auto"])], timeout: 10)
+        app.buttons["Redo"].tap()
+        first.tap()
+        wait(for: [expectation(for: NSPredicate(format: "isSelected == true"), evaluatedWith: first)], timeout: 30)
+        waitUntilEnabled(app.buttons["Save"])
+        app.buttons["Save"].tap()
+
+        let edited = photos.matching(NSPredicate(format: "label CONTAINS ', edited'"))
+        wait(for: [expectation(for: NSPredicate(format: "count == 2"), evaluatedWith: edited)], timeout: 180)
+        Thread.sleep(forTimeInterval: 3)
+        shot("102-edited-many")
+
+        app.buttons["Filter and group"].tap()
+        shot("103-filters")
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Look'")).firstMatch.tap()
+        app.buttons["Golden"].tap()
+        wait(for: [expectation(for: NSPredicate(format: "count == 2"), evaluatedWith: photos)], timeout: 20)
+        shot("104-filter-by-look")
+        app.buttons["Filter and group"].tap()
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Type'")).firstMatch.tap()
+        app.buttons["Videos"].tap()
+        XCTAssert(app.staticTexts["No photos"].waitForExistence(timeout: 15))
+        app.buttons["Remove filter: Videos"].tap()
+        wait(for: [expectation(for: NSPredicate(format: "count == 2"), evaluatedWith: photos)], timeout: 20)
+        app.buttons["Remove filter: Golden"].tap()
+        wait(for: [expectation(for: NSPredicate(format: "count == 3"), evaluatedWith: photos)], timeout: 20)
+    }
+
+    /// From the Share menu of Apple Photos. The photo opens here, without a second copy of it.
+    func testSharedFromPhotos() {
+        app.launchArguments = []
+        app.launch()
+        app.tabBars.buttons["Library"].tap()
+        allowPhotos()
+        XCTAssert(app.buttons["Add iPhone photos"].waitForExistence(timeout: 20))
+        app.tabBars.buttons["Cameras"].tap()
+
+        let apple = XCUIApplication(bundleIdentifier: "com.apple.mobileslideshow")
+        apple.launch()
+        let next = apple.buttons["Continue"]
+        if next.waitForExistence(timeout: 15) { next.tap() }
+        let theirs = apple.images.matching(NSPredicate(format: "label BEGINSWITH 'Photo'"))
+        if !theirs.firstMatch.waitForExistence(timeout: 60) { print(apple.debugDescription) }
+        shot("110-apple-photos")
+        theirs.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        let share = apple.buttons["Share"].firstMatch
+        if !share.waitForExistence(timeout: 20) { print(apple.debugDescription) }
+        share.tap()
+        Thread.sleep(forTimeInterval: 8)
+        shot("111-share-menu")
+        let ours = apple.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'ShutterDock'")).firstMatch
+        if !ours.waitForExistence(timeout: 20) { print(apple.debugDescription) }
+        XCTAssert(ours.exists, "Photos doesn't list ShutterDock")
+        ours.tap()
+        XCTAssert(app.wait(for: .runningForeground, timeout: 60))
+        XCTAssert(app.buttons["Edit"].waitForExistence(timeout: 60))
+        shot("112-shared-photo")
+        // Only photos that were on the iPhone before can be removed without deleting them.
+        app.buttons["Remove or delete"].tap()
+        XCTAssert(app.buttons["Remove from ShutterDock"].waitForExistence(timeout: 10))
+    }
+
     /// In Apple's own picker.
     private func addFromIPhone(_ places: [Int], with button: XCUIElement? = nil) {
         (button ?? app.buttons["Add iPhone photos"]).tap()

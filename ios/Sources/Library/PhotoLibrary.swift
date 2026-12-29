@@ -144,6 +144,43 @@ nonisolated enum PhotoLibrary {
         UserDefaults.standard.set(Array(fromIPhone.union(assets)), forKey: fromIPhoneKey)
     }
 
+    /// A photo that is in Photos, for the Library. Nothing changes when it's there already.
+    static func include(_ asset: String) async throws {
+        let album = try await downloadsAlbum()
+        if !assets(in: album).contains(where: { $0.localIdentifier == asset }) { try await addFromIPhone([asset]) }
+    }
+
+    /// The photo in Photos that a file is a copy of: taken in the same second, with the same name.
+    static func original(of file: URL) async -> String? {
+        guard let source = CGImageSourceCreateWithURL(file as CFURL, nil),
+            let details = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+            let exif = details[kCGImagePropertyExifDictionary] as? [CFString: Any],
+            let text = exif[kCGImagePropertyExifDateTimeOriginal] as? String
+        else { return nil }
+        let format = DateFormatter()
+        format.locale = Locale(identifier: "en_US_POSIX")
+        format.timeZone = .gmt
+        format.dateFormat = "yyyy:MM:dd HH:mm:ss"
+        guard let taken = format.date(from: text) else { return nil }
+        // Files rarely say in which time zone that was. Zones differ by quarters of an hour.
+        let options = PHFetchOptions()
+        options.predicate = NSPredicate(
+            format: "creationDate >= %@ AND creationDate <= %@", taken.addingTimeInterval(-50401) as NSDate, taken.addingTimeInterval(50401) as NSDate
+        )
+        let name = file.deletingPathExtension().lastPathComponent.lowercased()
+        var found: String?
+        PHAsset.fetchAssets(with: .image, options: options).enumerateObjects { asset, _, stop in
+            guard let date = asset.creationDate else { return }
+            let rest = abs(date.timeIntervalSince(taken)).truncatingRemainder(dividingBy: 900)
+            guard min(rest, 900 - rest) < 1.5,
+                names(of: asset).contains(where: { ($0 as NSString).deletingPathExtension.lowercased() == name })
+            else { return }
+            found = asset.localIdentifier
+            stop.pointee = true
+        }
+        return found
+    }
+
     /// The app didn't download these, so deleting them would delete the only copy.
     static var fromIPhone: Set<String> { Set(UserDefaults.standard.stringArray(forKey: fromIPhoneKey) ?? []) }
 
@@ -268,6 +305,36 @@ nonisolated enum PhotoLibrary {
         }
         remember(found)
         return known.merging(found) { $1 }
+    }
+
+    private static let lensesKey = "lenses"
+
+    /// The lens of each photo, for those whose file names one. Every file is read only once.
+    static func lenses(of assets: [String]) async -> [String: String] {
+        var known = UserDefaults.standard.dictionary(forKey: lensesKey) as? [String: String] ?? [:]
+        var isNew = false
+        for asset in assets where known[asset] == nil {
+            if Task.isCancelled { break }
+            let file = await beginning(of: asset)
+            // Empty when iCloud can't be reached, so it's tried again later.
+            if file?.isEmpty == true { continue }
+            known[asset] = file.flatMap { ShotDetails($0) }?.lens?.trimmingCharacters(in: .whitespaces) ?? ""
+            isNew = true
+        }
+        if isNew { UserDefaults.standard.set(known, forKey: lensesKey) }
+        let wanted = Set(assets)
+        return known.filter { wanted.contains($0.key) && !$0.value.isEmpty }
+    }
+
+    /// Those that have a RAW, alone or next to a JPEG.
+    static func raws(in assets: [String]) async -> Set<String> {
+        var raws: Set<String> = []
+        PHAsset.fetchAssets(withLocalIdentifiers: assets, options: nil).enumerateObjects { asset, _, stop in
+            if Task.isCancelled { stop.pointee = true }
+            let files = asset.mediaType == .image ? PHAssetResource.assetResources(for: asset) : []
+            if files.contains(where: { UTType($0.uniformTypeIdentifier)?.conforms(to: .rawImage) == true }) { raws.insert(asset.localIdentifier) }
+        }
+        return raws
     }
 
     /// The camera of the newest photo comes first.

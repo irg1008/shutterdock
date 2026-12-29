@@ -16,6 +16,8 @@ final class LibraryModel {
     private(set) var albums: [AlbumInfo] = []
     private(set) var downloads: AlbumInfo?
     private(set) var cameras: [OwnedCamera] = []
+    /// The names of all lenses, to filter by.
+    private(set) var lenses: [String] = []
     private(set) var access = PHPhotoLibrary.authorizationStatus(for: .readWrite)
     /// Goes up when Photos changes, so that screens read their photos again.
     private(set) var version = 0
@@ -50,7 +52,11 @@ final class LibraryModel {
         cameraSearch = Task { [downloads] in
             var found: [OwnedCamera] = []
             if let downloads { found = await PhotoLibrary.ownedCameras(in: downloads.id) }
-            if !Task.isCancelled { cameras = found }
+            guard !Task.isCancelled else { return }
+            cameras = found
+            guard let downloads else { return lenses = [] }
+            let known = await PhotoLibrary.lenses(of: PhotoLibrary.assets(in: downloads.id).map(\.localIdentifier))
+            if !Task.isCancelled { lenses = Set(known.values).sorted { $0.localizedStandardCompare($1) == .orderedAscending } }
         }
     }
 

@@ -6,6 +6,10 @@ Versions follow [semantic versioning](https://semver.org): the last number is fo
 
 ### New
 
+- Edit many photos at once: select them, tap Edit, and swipe to see how the edit looks on each. Every photo keeps its own crop.
+- Auto, in Adjust, balances light and color with one tap. You can still change everything after it. With many photos, each gets its own balance.
+- Filter the Library by camera, lens, look, RAW or video, and combine filters.
+- Open a photo from the Share menu of Files, or of Apple Photos, without making a second copy.
 - Drag across photos to select many, in the Library and in a camera's gallery.
 - Pinch the photos to see more or fewer in a row.
 - Hold a photo and drag it into an album, or into another app. Chosen photos go into an album together.

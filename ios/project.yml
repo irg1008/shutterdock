@@ -38,6 +38,13 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleLocalizations: [en, es]
         UILaunchScreen: {}
+        # Puts the app in the Share menu of Photos and Files.
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: Photo or video
+            CFBundleTypeRole: Editor
+            LSHandlerRank: Alternate
+            LSItemContentTypes: [public.image, public.camera-raw-image, public.movie]
+        LSSupportsOpeningDocumentsInPlace: true
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         NSLocalNetworkUsageDescription: ShutterDock talks to your camera over the camera's own wifi.
         BGTaskSchedulerPermittedIdentifiers: [$(PRODUCT_BUNDLE_IDENTIFIER).download]

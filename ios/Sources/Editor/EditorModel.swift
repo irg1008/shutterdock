@@ -37,9 +37,11 @@ final class EditorModel {
         }
     }
 
+    private struct Step { let place: Int; let edit: PhotoEdit }
+
     /// Earlier edits, to step back to, and the ones stepped back from.
-    private var past: [PhotoEdit] = []
-    private var future: [PhotoEdit] = []
+    private var past: [Step] = []
+    private var future: [Step] = []
     /// Where the change that is still going on started. All of a slider's movement is one step.
     private var stepStart: PhotoEdit?
     private var stepEnd: Task<Void, Never>?
@@ -61,30 +63,182 @@ final class EditorModel {
 
     private func finishStep() {
         stepEnd?.cancel()
-        if let stepStart, stepStart != edit { past.append(stepStart) }
+        if let stepStart, stepStart != edit { past.append(Step(place: drawnFor, edit: stepStart)) }
         stepStart = nil
     }
 
     func undo() {
         finishStep()
-        if let earlier = past.popLast() {
-            future.append(edit)
-            step(to: earlier)
-        }
+        step(from: &past, to: &future)
     }
 
     func redo() {
-        if let later = future.popLast() {
-            past.append(edit)
-            step(to: later)
+        step(from: &future, to: &past)
+    }
+
+    private func step(from steps: inout [Step], to others: inout [Step]) {
+        while let step = steps.popLast() {
+            // How another photo was cropped stays with that photo.
+            let new = step.place == drawnFor ? step.edit : step.edit.pasted(onto: edit, caption: caption)
+            guard new != edit else { continue }
+            others.append(Step(place: drawnFor, edit: edit))
+            replace(with: new)
+            return
         }
     }
 
-    private func step(to other: PhotoEdit) {
+    /// Without counting as a step of its own.
+    private func replace(with other: PhotoEdit) {
         isStepping = true
         paused = [:]
         edit = other
         isStepping = false
+    }
+
+    // MARK: - Many photos
+
+    /// All of them get the edit, except for the crop, which each has for itself.
+    let assets: [PHAsset]
+    /// The one on screen.
+    private(set) var place = 0
+    /// While the next photo opens.
+    private(set) var isSwitching = false
+    var isMany: Bool { assets.count > 1 }
+
+    private struct Loaded {
+        let source: PhotoSource
+        let small: CIImage
+        let before: CGImage?
+        let caption: Frame.Caption?
+    }
+
+    private struct Unopened: Error { let text: String }
+
+    /// The last few, since each takes some 15 MB.
+    private var loaded: [(place: Int, photo: Loaded)] = []
+    private var crops: [Int: Crop] = [:]
+    private var cropsBefore: [Int: Crop] = [:]
+    private var switching: Task<Void, Never>?
+
+    /// What to change once the editor closes.
+    struct Many {
+        let edit: PhotoEdit
+        /// False when only crops changed. Then every photo keeps the rest of its own edit.
+        let isForAll: Bool
+        /// Auto gives every photo its own light and color.
+        var isAuto = false
+        let crops: [String: Crop]
+    }
+
+    var many: Many {
+        var all = crops
+        if !isSwitching { all[place] = edit.crop }
+        let changed = all.filter { $0.value != cropsBefore[$0.key] }
+        let common = shared(edit)
+        return Many(
+            edit: edit, isForAll: common != PhotoEdit() || common != shared(opened), isAuto: isAuto,
+            crops: Dictionary(uniqueKeysWithValues: changed.map { (assets[$0.key].localIdentifier, $0.value) })
+        )
+    }
+
+    /// Without what belongs to one photo.
+    private func shared(_ edit: PhotoEdit) -> PhotoEdit { edit.pasted(onto: PhotoEdit(), caption: Frame.Caption(title: "", line: "")) }
+
+    func show(_ next: Int) {
+        guard phase == .ready, assets.indices.contains(next), next != place else { return }
+        finishStep()
+        if !isSwitching { crops[place] = edit.crop }
+        place = next
+        isSwitching = true
+        switching?.cancel()
+        switching = Task {
+            let result = await load(next)
+            guard !Task.isCancelled else { return }
+            defer { if !Task.isCancelled { isSwitching = false } }
+            switch result {
+            case .success(let photo):
+                let color = isAuto ? await balanced(edit.color, photo.small) : nil
+                guard !Task.isCancelled else { return }
+                use(photo, color)
+            case .failure(let failure):
+                problem = failure.text
+                // Its crop must not end up on the photo that couldn't be opened.
+                place = drawnFor
+            }
+        }
+    }
+
+    private func use(_ photo: Loaded, _ balanced: ColorEdit?) {
+        // With the photo it was made on.
+        finishStep()
+        (source, small, before, caption) = (photo.source, photo.small, photo.before, photo.caption)
+        let own = photo.source.edit?.crop ?? Crop()
+        if cropsBefore[place] == nil { cropsBefore[place] = own }
+        var other = PhotoEdit()
+        other.crop = crops[place] ?? own
+        drawnFor = place
+        isStepping = true
+        var next = edit.pasted(onto: other, caption: caption)
+        if let balanced {
+            next.color = balanced
+            auto?.after = balanced
+        }
+        edit = next
+        isStepping = false
+        draw()
+    }
+
+    private func load(_ place: Int) async -> Result<Loaded, Unopened> {
+        if let known = loaded.first(where: { $0.place == place }) { return .success(known.photo) }
+        let asset = assets[place]
+        guard let source = await PhotoSource.open(asset) else {
+            return .failure(Unopened(text: String(localized: "Photos couldn't open this photo.")))
+        }
+        let context = self.context
+        // Keeps the finished pixels, so that sliders don't read the file again.
+        let small = await Task.detached { () -> CIImage? in
+            guard let image = source.image(longestSide: 2200),
+                let pixels = context.createCGImage(image, from: image.extent)
+            else { return nil }
+            return CIImage(cgImage: pixels)
+        }.value
+        guard let small else {
+            return .failure(Unopened(text: String(localized: "This iPhone can't open this photo's file.")))
+        }
+        let before = await Self.render(PhotoEdit(), small, Grade(PhotoEdit(), look: nil), context)
+        // Only many photos wait for it, since it reads the file a second time.
+        let caption = isMany ? await PhotoLibrary.caption(of: asset.localIdentifier) : nil
+        let photo = Loaded(source: source, small: small, before: before, caption: caption)
+        if isMany { loaded = loaded.suffix(3) + [(place, photo)] }
+        return .success(photo)
+    }
+
+    // MARK: - Auto
+
+    private var auto: (before: ColorEdit, after: ColorEdit)?
+    var isAuto: Bool { auto?.after == edit.color }
+
+    private func balanced(_ color: ColorEdit, _ photo: CIImage) async -> ColorEdit {
+        let context = self.context
+        return await Task.detached(priority: .userInitiated) { color.balanced(for: photo, with: context) }.value
+    }
+
+    /// Balances light and color, or takes that back.
+    func toggleAuto() {
+        if let auto, isAuto {
+            paused = [:]
+            edit.color = auto.before
+            return
+        }
+        guard let small else { return }
+        Task {
+            let (before, now) = (edit.color, place)
+            let after = await balanced(before, small)
+            guard now == place, edit.color == before else { return }
+            paused = [:]
+            auto = (before, after)
+            edit.color = after
+        }
     }
 
     func paste(_ copied: PhotoEdit) {
@@ -143,11 +297,12 @@ final class EditorModel {
     private struct Shown: Equatable {
         var edit: PhotoEdit
         let isWhole: Bool
+        let place: Int
     }
 
     /// While cropping, moving the photo needs no new drawing, only turning, flipping and tilting it do.
     private var shown: Shown {
-        var shown = Shown(edit: edit, isWhole: isCropping)
+        var shown = Shown(edit: edit, isWhole: isCropping, place: drawnFor)
         if isCropping {
             (shown.edit.crop.aspect, shown.edit.crop.angle, shown.edit.crop.zoom) = (nil, 0, 1)
             (shown.edit.crop.x, shown.edit.crop.y) = (0, 0)
@@ -165,11 +320,14 @@ final class EditorModel {
     private var opened = PhotoEdit()
     private var source: PhotoSource?
     private var small: CIImage?
+    /// The photo that `small` belongs to.
+    private var drawnFor = 0
     private var drawing: Task<Void, Never>?
     private var grade: (color: ColorEdit, look: String?, strength: Double, value: Grade)?
     private let context = CIContext()
 
-    init(looks: LookStore, log: EditLog) {
+    init(assets: [PHAsset], looks: LookStore, log: EditLog) {
+        self.assets = assets
         self.looks = looks
         self.log = log
     }
@@ -180,39 +338,34 @@ final class EditorModel {
         return edit.crop.turns % 2 == 0 ? size : CGSize(width: size.height, height: size.width)
     }
 
-    var hasChanges: Bool { edit != opened }
+    var hasChanges: Bool {
+        guard isMany else { return edit != opened }
+        let changes = many
+        return changes.isForAll || !changes.crops.isEmpty
+    }
 
-    func open(_ asset: PHAsset) async {
+    func open() async {
         guard source == nil else { return }
-        guard let source = await PhotoSource.open(asset) else {
-            phase = .failed(String(localized: "Photos couldn't open this photo."))
+        let photo: Loaded
+        switch await load(0) {
+        case .success(let first): photo = first
+        case .failure(let failure):
+            phase = .failed(failure.text)
             return
         }
-        let context = self.context
-        // Keeps the finished pixels, so that sliders don't read the file again.
-        let small = await Task.detached { () -> CIImage? in
-            guard let image = source.image(longestSide: 2200),
-                let pixels = context.createCGImage(image, from: image.extent)
-            else { return nil }
-            return CIImage(cgImage: pixels)
-        }.value
-        guard let small else {
-            phase = .failed(String(localized: "This iPhone can't open this photo's file."))
-            return
-        }
-        self.source = source
-        self.small = small
+        let source = photo.source
+        (self.source, small, before, caption) = (source, photo.small, photo.before, photo.caption)
         isChanged = source.isChanged
         opened = source.edit ?? PhotoEdit()
         if let look = opened.look, looks.cube(look) == nil {
             problem = String(localized: "The look used last time was deleted, so it's not shown.")
             opened.look = nil
         }
+        cropsBefore[0] = opened.crop
         edit = opened
-        before = await Self.render(PhotoEdit(), small, Grade(PhotoEdit(), look: nil), context)
         phase = .ready
         draw()
-        caption = await PhotoLibrary.caption(of: asset.localIdentifier)
+        if !isMany { caption = await PhotoLibrary.caption(of: assets[0].localIdentifier) }
         await loadSamples()
     }
 
@@ -241,10 +394,10 @@ final class EditorModel {
 
     /// Draws the newest change, and skips the ones it can't keep up with.
     private func draw() {
-        guard drawing == nil, let small else { return }
+        guard drawing == nil, small != nil else { return }
         drawing = Task {
             var drawn: Shown?
-            while drawn != shown {
+            while drawn != shown, let small {
                 let now = shown
                 let grade = await currentGrade()
                 if now.isWhole {
@@ -305,13 +458,13 @@ final class EditorModel {
         return await run {
             if asCopy {
                 let copy = try await source.saveCopy(edit, grade: grade, with: context)
-                await self.log.add(copy, edit.summary)
+                await self.log.add(copy, edit)
                 await MainActor.run { self.copy = copy }
             } else if edit == PhotoEdit(), source.isChanged {
                 try await source.revert()
             } else {
                 try await source.save(edit, grade: grade, with: context)
-                await self.log.add(source.asset.localIdentifier, edit.summary)
+                await self.log.add(source.asset.localIdentifier, edit)
             }
         }
     }

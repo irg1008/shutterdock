@@ -8,6 +8,8 @@ final class QuickActions {
 
     enum Action: Equatable {
         case camera(Brand), library, add(ImportSource)
+        /// Photos that Photos or Files handed over.
+        case open([URL])
 
         init?(_ type: String) {
             if type == "library" { self = .library }
@@ -25,6 +27,11 @@ final class QuickActions {
         // An open editor or sheet stays, since it can hold work that isn't saved.
         guard window?.rootViewController?.presentedViewController == nil else { return }
         wanted = Action(item.type)
+    }
+
+    /// Several photos arrive one by one.
+    func open(_ file: URL) {
+        if case .open(let files) = wanted { wanted = .open(files + [file]) } else { wanted = .open([file]) }
     }
 
     /// iOS keeps these, so they are there before the app opens.

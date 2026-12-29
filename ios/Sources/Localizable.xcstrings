@@ -681,6 +681,16 @@
         }
       }
     },
+    "Auto balances each of the %lld photos by itself." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automático equilibra cada una de las %lld fotos por separado."
+          }
+        }
+      }
+    },
     "Available" : {
       "localizations" : {
         "es" : {
@@ -901,6 +911,16 @@
         }
       }
     },
+    "Changes go to all %lld photos. Each keeps its own crop." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los cambios van a las %lld fotos. Cada una conserva su recorte."
+          }
+        }
+      }
+    },
     "Check your camera" : {
       "localizations" : {
         "es" : {
@@ -937,6 +957,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Quitar todos los cambios"
+          }
+        }
+      }
+    },
+    "Clear filters" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quitar criterios"
           }
         }
       }
@@ -2441,6 +2471,16 @@
         }
       }
     },
+    "Look" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filtro"
+          }
+        }
+      }
+    },
     "Look %@" : {
       "localizations" : {
         "es" : {
@@ -2731,6 +2771,16 @@
         }
       }
     },
+    "No camera with you? Edit the photos you already have." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿No tienes la cámara a mano? Edita las fotos que ya tienes."
+          }
+        }
+      }
+    },
     "No date" : {
       "localizations" : {
         "es" : {
@@ -2901,12 +2951,12 @@
         }
       }
     },
-    "Nothing here is \"%@\"." : {
+    "Nothing here fits all of these filters." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nada aquí coincide con \"%@\"."
+            "value" : "Nada aquí cumple todos estos criterios."
           }
         }
       }
@@ -3211,6 +3261,16 @@
         }
       }
     },
+    "Photo %lld of %lld" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Foto %lld de %lld"
+          }
+        }
+      }
+    },
     "Photo details" : {
       "localizations" : {
         "es" : {
@@ -3257,6 +3317,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Las fotos ya guardadas con él no cambian."
+          }
+        }
+      }
+    },
+    "Photos and videos" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fotos y vídeos"
           }
         }
       }
@@ -3557,6 +3627,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Quitar %@"
+          }
+        }
+      }
+    },
+    "Remove filter: %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quitar criterio: %@"
           }
         }
       }
@@ -4597,6 +4677,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Girar a la derecha"
+          }
+        }
+      }
+    },
+    "Type" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tipo"
           }
         }
       }

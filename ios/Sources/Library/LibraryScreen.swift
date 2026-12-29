@@ -263,6 +263,60 @@ private enum Shown: String, CaseIterable {
     }
 }
 
+/// Which photos of the grid to show. All of it must fit.
+private struct PhotoFilter: Equatable {
+    enum Kind: String, CaseIterable {
+        case all = "Photos and videos", photos = "Photos", raw = "RAW", videos = "Videos"
+    }
+
+    var shown = Shown.all
+    var kind = Kind.all
+    var camera: String?
+    var lens: String?
+    var look: String?
+
+    var isOn: Bool { self != PhotoFilter() }
+
+    /// The name of everything that is chosen, with what takes it away.
+    var parts: [(name: String, remove: (inout PhotoFilter) -> Void)] {
+        var parts: [(name: String, remove: (inout PhotoFilter) -> Void)] = []
+        if shown != .all { parts.append((shown.rawValue.translated, { $0.shown = .all })) }
+        if kind != .all { parts.append((kind.rawValue.translated, { $0.kind = .all })) }
+        if let camera { parts.append((camera.translated, { $0.camera = nil })) }
+        if let lens { parts.append((lens, { $0.lens = nil })) }
+        if let look { parts.append((look.translated, { $0.look = nil })) }
+        return parts
+    }
+}
+
+/// What is filtered by, above the photos. A tap removes it.
+private struct FilterChips: View {
+    @Binding var filter: PhotoFilter
+
+    var body: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 8) {
+                ForEach(filter.parts, id: \.name) { part in
+                    Button { withAnimation(.snappy) { part.remove(&filter) } } label: {
+                        HStack(spacing: 6) {
+                            Text(part.name).lineLimit(1)
+                            Image(systemName: "xmark").font(.caption2.weight(.bold)).foregroundStyle(.secondary)
+                        }
+                        .font(.subheadline.weight(.medium))
+                        .padding(.horizontal, 12)
+                        .frame(minHeight: 34)
+                        .background(.fill.tertiary, in: .capsule)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Remove filter: \(part.name)")
+                }
+            }
+            .padding(.horizontal)
+        }
+        .scrollIndicators(.hidden)
+    }
+}
+
 /// A grid of photos from Apple Photos, with selecting and sorting into albums.
 private struct AlbumPhotos<Header: View>: View {
     @Environment(LibraryModel.self) private var library
@@ -283,14 +337,14 @@ private struct AlbumPhotos<Header: View>: View {
     /// A copy just saved, to open once it is in the list.
     @State private var opensNext: String?
     @State private var sharing: SharedPhotos?
-    @State private var shown = Shown.all
+    @State private var filter = PhotoFilter()
     @State private var isAdding = false
     @State private var isPosting = false
     @State private var isWriting = false
     @State private var sent: LinkOffer.Sent?
     @State private var linking: LinkOffer.Sent?
     @State private var versionBefore = 0
-    @State private var editing: EditedPhoto?
+    @State private var editing: EditedPhotos?
     @State private var editsNext: PHAsset?
     @Environment(LookStore.self) private var looks
     @State private var isBackingUp = false
@@ -308,7 +362,11 @@ private struct AlbumPhotos<Header: View>: View {
     @Namespace private var zoom
 
     private struct OpenedPhoto: Identifiable, Hashable { let id: String }
-    private struct EditedPhoto: Identifiable { let asset: PHAsset; var id: String { asset.localIdentifier } }
+    /// The first one is on screen, and the others get the same edit.
+    private struct EditedPhotos: Identifiable {
+        let id = UUID()
+        let assets: [PHAsset]
+    }
     private struct SharedPhotos: Identifiable {
         let id = UUID()
         let assets: [PHAsset]
@@ -326,13 +384,13 @@ private struct AlbumPhotos<Header: View>: View {
     private struct Contents: Equatable {
         let version: Int
         let grouping: Grouping
-        let shown: Shown
+        let filter: PhotoFilter
         let log: Int
     }
 
     /// An open photo stays in the list until it's closed, even when it was just posted.
     private var contents: Contents {
-        Contents(version: library.version, grouping: grouping, shown: shown, log: shown.readsLog && opened == nil ? log.version : 0)
+        Contents(version: library.version, grouping: grouping, filter: filter, log: filter.shown.readsLog && opened == nil ? log.version : 0)
     }
 
     /// The tab itself, not an album or the photos of a camera.
@@ -347,6 +405,7 @@ private struct AlbumPhotos<Header: View>: View {
                 VStack(spacing: 12) {
                     if isLibrary { PageTitle(title: title).padding(.horizontal) }
                     header
+                    if filter.isOn { FilterChips(filter: $filter) }
                 }
                 .id("top")
                 LazyVGrid(columns: PhotosPerRow.columns(perRow), spacing: 2) {
@@ -379,7 +438,7 @@ private struct AlbumPhotos<Header: View>: View {
                 .gridTouches(touch, isSelecting: isSelecting, selection: $selection) { assets.map(\.localIdentifier) }
                 if groups.isEmpty {
                     ContentUnavailableView("No photos", systemImage: "photo", description: Text(
-                        shown != .all ? "Nothing here is \"\(shown.rawValue.translated.lowercased())\"." : isDownloads ? "Download some from a camera." : "In Library, tap Select to add photos to this album."
+                        filter.isOn ? "Nothing here fits all of these filters." : isDownloads ? "Download some from a camera." : "In Library, tap Select to add photos to this album."
                     ))
                 }
             }
@@ -458,9 +517,17 @@ private struct AlbumPhotos<Header: View>: View {
                 })
             }
             .fullScreenCover(item: $editing) { photo in
-                EditorScreen(asset: photo.asset, looks: looks, log: edits) { copy in
-                    opensNext = copy
-                    library.reload()
+                if photo.assets.count > 1 {
+                    EditorScreen(assets: photo.assets, looks: looks, log: edits) { many in
+                        batch.apply(many, to: photo.assets, looks: looks, log: edits, library: library)
+                        finish()
+                    }
+                } else {
+                    EditorScreen(asset: photo.assets[0], looks: looks, log: edits) { copy in
+                        opensNext = copy
+                        library.reload()
+                        finish()
+                    }
                 }
             }
             .sheet(isPresented: $isAdding) { AlbumPicker(count: selection.count, current: album.id, picked: add) }
@@ -479,11 +546,22 @@ private struct AlbumPhotos<Header: View>: View {
 
     private func load() async {
         // A filter could hide the photo to open. Without it, this runs again.
-        if isLibrary, library.opens != nil, shown != .all { return shown = .all }
+        if isLibrary, library.opens != nil, filter.isOn { return filter = PhotoFilter() }
         var all = PhotoLibrary.assets(in: album.id)
-        let cameras = grouping == .camera || camera != nil ? await PhotoLibrary.cameras(of: all.map(\.localIdentifier)) : [:]
+        let cameras = grouping == .camera || camera != nil || filter.camera != nil ? await PhotoLibrary.cameras(of: all.map(\.localIdentifier)) : [:]
+        let lenses = filter.lens != nil ? await PhotoLibrary.lenses(of: all.map(\.localIdentifier)) : [:]
+        let raws = filter.kind == .raw ? await PhotoLibrary.raws(in: all.map(\.localIdentifier)) : []
         guard !Task.isCancelled else { return }
-        switch shown {
+        switch filter.kind {
+        case .all: break
+        case .photos: all.removeAll { $0.mediaType != .image }
+        case .raw: all.removeAll { !raws.contains($0.localIdentifier) }
+        case .videos: all.removeAll { $0.mediaType != .video }
+        }
+        if let camera = filter.camera { all.removeAll { cameras[$0.localIdentifier] != camera } }
+        if let lens = filter.lens { all.removeAll { lenses[$0.localIdentifier] != lens } }
+        if let look = filter.look { all.removeAll { edits.look(of: $0) != look } }
+        switch filter.shown {
         case .all: break
         case .edited: all.removeAll { edits.text(for: $0) == nil }
         case .unedited: all.removeAll { edits.text(for: $0) != nil }
@@ -578,12 +656,12 @@ private struct AlbumPhotos<Header: View>: View {
         ToolbarItem(placement: .topBarTrailing) {
             if let options {
                 // One button for both, since a third one would cut the album's name off.
-                Menu("Album options", systemImage: shown == .all ? "ellipsis" : "ellipsis.circle.fill") {
+                Menu("Album options", systemImage: !filter.isOn ? "ellipsis" : "ellipsis.circle.fill") {
                     Menu("Filter and group", systemImage: "line.3.horizontal.decrease") { filters }
                     AlbumButtons(album: album, options: options)
                 }
-            } else if !groups.isEmpty || shown != .all {
-                Menu("Filter and group", systemImage: shown == .all ? "line.3.horizontal.decrease" : "line.3.horizontal.decrease.circle.fill") {
+            } else if !groups.isEmpty || filter.isOn {
+                Menu("Filter and group", systemImage: !filter.isOn ? "line.3.horizontal.decrease" : "line.3.horizontal.decrease.circle.fill") {
                     filters
                     Menu("Posts and notes", systemImage: "externaldrive") {
                         Button("Save a backup", systemImage: "square.and.arrow.up") { isBackingUp = true }
@@ -601,13 +679,29 @@ private struct AlbumPhotos<Header: View>: View {
     }
 
     @ViewBuilder private var filters: some View {
-        Picker("Show", selection: $shown) {
+        if filter.isOn { Button("Clear filters", systemImage: "xmark.circle") { filter = PhotoFilter() } }
+        Picker("Show", selection: $filter.shown) {
             ForEach(Shown.allCases, id: \.self) { Label($0.rawValue.translated, systemImage: $0.symbol) }
         }
+        Picker("Type", systemImage: "photo.stack", selection: $filter.kind) {
+            ForEach(PhotoFilter.Kind.allCases, id: \.self) { Text($0.rawValue.translated) }
+        }
+        .pickerStyle(.menu)
+        if camera == nil, library.cameras.count > 1 { choice("Camera", "camera", library.cameras.map(\.name), $filter.camera) }
+        if !library.lenses.isEmpty { choice("Lens", "camera.aperture", library.lenses, $filter.lens) }
+        if !edits.looks.isEmpty { choice("Look", "camera.filters", edits.looks, $filter.look) }
         Picker("Group by", selection: Binding { grouping } set: { chosenGrouping = $0 }) {
             ForEach(Grouping.allCases.filter { camera == nil || $0 != .camera }, id: \.self) { Text($0.rawValue.translated) }
         }
         PerRowPicker()
+    }
+
+    private func choice(_ title: LocalizedStringKey, _ symbol: String, _ names: [String], _ chosen: Binding<String?>) -> some View {
+        Picker(title, systemImage: symbol, selection: chosen) {
+            Text("All").tag(String?.none)
+            ForEach(names, id: \.self) { Text($0.translated).tag(String?.some($0)) }
+        }
+        .pickerStyle(.menu)
     }
 
     /// After a long press. While selecting, it's for a closer look, as in a camera's gallery.
@@ -618,7 +712,7 @@ private struct AlbumPhotos<Header: View>: View {
         } else {
             Button("Share", systemImage: "square.and.arrow.up") { sharing = SharedPhotos(assets: [asset]) }
             if asset.mediaType == .image {
-                Button("Edit", systemImage: "slider.horizontal.3") { editing = EditedPhoto(asset: asset) }
+                Button("Edit", systemImage: "slider.horizontal.3") { editing = EditedPhotos(assets: [asset]) }
                 if edits.text(for: asset) != nil {
                     Button("Copy edit", systemImage: "doc.on.doc") { batch.copy(from: asset, to: clipboard) }
                 }
@@ -648,7 +742,7 @@ private struct AlbumPhotos<Header: View>: View {
 
     /// The editor can only open once Share is gone.
     private func editNext() {
-        if let asset = editsNext { editing = EditedPhoto(asset: asset) }
+        if let asset = editsNext { editing = EditedPhotos(assets: [asset]) }
         editsNext = nil
     }
 
@@ -672,6 +766,9 @@ private struct AlbumPhotos<Header: View>: View {
         }
         ToolbarSpacer(.flexible, placement: .bottomBar)
         ToolbarItemGroup(placement: .bottomBar) {
+            let photos = selected.filter { $0.mediaType == .image }
+            Button("Edit", systemImage: "slider.horizontal.3") { editing = EditedPhotos(assets: photos) }
+                .disabled(photos.isEmpty || batch.progress != nil)
             Button("Add to album", systemImage: "rectangle.stack.badge.plus") { isAdding = true }.disabled(selection.isEmpty)
             Menu("More", systemImage: "ellipsis") {
                 if selection.count == 1, let photo = selected.first, edits.text(for: photo) != nil {

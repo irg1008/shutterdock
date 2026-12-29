@@ -3,11 +3,12 @@ import Photos
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// Looks, light and color, and cropping for one photo of the Library.
+/// Looks, light and color, and cropping for one photo of the Library, or for many at once.
 struct EditorScreen: View {
-    let asset: PHAsset
     /// Gets the new photo when the edit was saved as a copy.
-    let saved: (String?) -> Void
+    private var saved: (String?) -> Void = { _ in }
+    /// Changes all photos, once the editor is gone.
+    private var savedMany: (EditorModel.Many) -> Void = { _ in }
     @Environment(\.dismiss) private var dismiss
     @State private var model: EditorModel
     @State private var tool = Tool.looks
@@ -41,9 +42,13 @@ struct EditorScreen: View {
     private var cropsFreely: Bool { isFreeCrop || !CropTool.shapes.contains { $0.aspect == model.edit.crop.aspect } }
 
     init(asset: PHAsset, looks: LookStore, log: EditLog, saved: @escaping (String?) -> Void) {
-        self.asset = asset
         self.saved = saved
-        _model = State(initialValue: EditorModel(looks: looks, log: log))
+        _model = State(initialValue: EditorModel(assets: [asset], looks: looks, log: log))
+    }
+
+    init(assets: [PHAsset], looks: LookStore, log: EditLog, savedMany: @escaping (EditorModel.Many) -> Void) {
+        self.savedMany = savedMany
+        _model = State(initialValue: EditorModel(assets: assets, looks: looks, log: log))
     }
 
     var body: some View {
@@ -52,7 +57,9 @@ struct EditorScreen: View {
                 if case .failed(let text) = model.phase {
                     ContentUnavailableView("Can't edit this photo", systemImage: "photo.badge.exclamationmark", description: Text(text))
                 } else {
-                    photo.overlay(alignment: .bottom) { curve }.safeAreaInset(edge: .bottom, spacing: 0) { tools }
+                    photo.overlay(alignment: .bottom) { curve }
+                        .safeAreaInset(edge: .top, spacing: 0) { if model.isMany { PhotoStrip(model: model) } }
+                        .safeAreaInset(edge: .bottom, spacing: 0) { tools }
                 }
             }
             .navigationBarTitleDisplayMode(.inline)
@@ -60,13 +67,14 @@ struct EditorScreen: View {
         }
         .preferredColorScheme(.dark)
         .interactiveDismissDisabled()
-        .task { await model.open(asset) }
+        .task { await model.open() }
         .alert("Edit", isPresented: Binding { model.problem != nil } set: { _ in model.problem = nil }) {
             Button("OK") {}
         } message: {
             Text(model.problem ?? "")
         }
         .sensoryFeedback(.selection, trigger: tool)
+        .sensoryFeedback(.selection, trigger: model.place)
         .sensoryFeedback(.impact, trigger: model.paused)
         .sensoryFeedback(.selection, trigger: model.edit.look)
         .sensoryFeedback(.success, trigger: saves)
@@ -110,7 +118,7 @@ struct EditorScreen: View {
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
         ToolbarItem(placement: .cancellationAction) {
             // A symbol, since "Cancelar" next to "Guardar" doesn't fit on a small iPhone.
-            Button("Cancel", systemImage: "xmark", role: .cancel) { if model.hasChanges { asksDiscard = true } else { dismiss() } }
+            Button("Cancel", systemImage: "xmark", role: .cancel) { if model.isMany ? model.canUndo : model.hasChanges { asksDiscard = true } else { dismiss() } }
                 .disabled(model.phase == .saving)
                 .confirmationDialog("Discard your changes?", isPresented: $asksDiscard, titleVisibility: .visible) {
                     Button("Discard changes", role: .destructive) { dismiss() }
@@ -131,7 +139,7 @@ struct EditorScreen: View {
                 Divider()
                 Button("Clear all changes", systemImage: "eraser") { withAnimation { model.clear() } }
                     .disabled(model.edit == PhotoEdit() && model.paused.isEmpty)
-                if model.isChanged {
+                if model.isChanged, !model.isMany {
                     Button("Go back to the original", systemImage: "arrow.counterclockwise", role: .destructive) { finish { await model.revert() } }
                 }
             }
@@ -141,6 +149,14 @@ struct EditorScreen: View {
         ToolbarItem(placement: .confirmationAction) {
             if model.phase == .saving {
                 ProgressView()
+            } else if model.isMany {
+                Button("Save") {
+                    saves += 1
+                    savedMany(model.many)
+                    dismiss()
+                }
+                .buttonStyle(.glassProminent)
+                .disabled(model.phase != .ready || model.isSwitching || !model.hasChanges)
             } else {
                 Menu("Save") {
                     Button("Save to this photo", systemImage: "checkmark") { finish { await model.save(asCopy: false) } }
@@ -181,7 +197,8 @@ struct EditorScreen: View {
                 } else if let picture = model.picture {
                     ZoomStage(
                         picture: picture, original: model.before, covered: covered, margin: tool == .lens ? 36 : 0,
-                        light: light, handled: handled, showsOriginal: $showsOriginal
+                        light: light, handled: handled,
+                        swiped: model.isMany ? { model.show(model.place + $0) } : nil, showsOriginal: $showsOriginal
                     )
                         .transition(.opacity)
                 } else {
@@ -230,6 +247,49 @@ struct EditorScreen: View {
                 .ignoresSafeArea()
                 .allowsHitTesting(false)
         }
+        .disabled(model.phase != .ready || model.isSwitching)
+    }
+}
+
+/// The photos that are being edited together. A tap or a swipe shows how the edit looks on another one.
+private struct PhotoStrip: View {
+    let model: EditorModel
+
+    var body: some View {
+        VStack(spacing: 4) {
+            ScrollViewReader { scroll in
+                ScrollView(.horizontal) {
+                    LazyHStack(spacing: 6) {
+                        ForEach(model.assets.indices, id: \.self) { place in
+                            let isOn = place == model.place
+                            Button { model.show(place) } label: {
+                                AssetTile(asset: model.assets[place], showsLength: false)
+                                    .frame(width: 44, height: 44)
+                                    .clipShape(.rect(cornerRadius: 10))
+                                    .overlay { if isOn { RoundedRectangle(cornerRadius: 10).strokeBorder(.orange, lineWidth: 2.5) } }
+                                    .opacity(isOn ? 1 : 0.6)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Photo \(place + 1) of \(model.assets.count)")
+                            .accessibilityAddTraits(isOn ? .isSelected : [])
+                        }
+                    }
+                    .padding(.horizontal)
+                }
+                .scrollIndicators(.hidden)
+                .defaultScrollAnchor(.center, for: .alignment)
+                .frame(height: 48)
+                .onChange(of: model.place) { withAnimation { scroll.scrollTo(model.place, anchor: .center) } }
+            }
+            Text(model.isAuto ? "Auto balances each of the \(model.assets.count) photos by itself." : "Changes go to all \(model.assets.count) photos. Each keeps its own crop.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                .padding(.horizontal)
+        }
+        .padding(.vertical, 6)
+        .animation(.snappy(duration: 0.2), value: model.place)
         .disabled(model.phase != .ready)
     }
 }
@@ -403,6 +463,12 @@ private struct AdjustTool: View {
             ScrollView(.horizontal) {
                 HStack(spacing: 6) {
                     if let showsCurves {
+                        Button { withAnimation(.snappy) { model.toggleAuto() } } label: {
+                            tile("Auto", "wand.and.stars", isOn: model.isAuto, isPaused: false, isChanged: false)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(model.isAuto ? .isSelected : [])
+                        .sensoryFeedback(.selection, trigger: model.isAuto)
                         Button { withAnimation(.snappy) { showsCurves.wrappedValue = true } } label: {
                             tile("Curves", "point.topleft.down.to.point.bottomright.curvepath", isOn: isOnCurves, isPaused: false, isChanged: model.edit.color.curves != Curves())
                         }

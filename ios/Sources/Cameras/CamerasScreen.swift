@@ -45,7 +45,12 @@ struct CamerasScreen: View {
                                 .font(.title3.weight(.semibold))
                                 .frame(maxWidth: .infinity, alignment: .leading)
                             BrandGrid(add: add)
-                            importButtons.padding(.top, 8)
+                            Text("No camera with you? Edit the photos you already have.")
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.top, 8)
+                            importButtons
                         } else {
                             ForEach(brands) { brand in
                                 BrandCard(
@@ -131,6 +136,9 @@ struct CamerasScreen: View {
         case .add(.files):
             (path, opened) = ([], nil)
             isPickingFiles = true
+        case .open(let shared):
+            (path, opened) = ([], nil)
+            files.start(shared, areShared: true, library: library, added: showImported)
         default: return
         }
         actions.wanted = nil

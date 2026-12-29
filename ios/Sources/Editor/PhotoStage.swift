@@ -14,6 +14,8 @@ struct ZoomStage: UIViewRepresentable {
     let light: CGPoint?
     /// What fingers do to an effect. Nil without one, and then they move and zoom the photo.
     let handled: ((Handling) -> Void)?
+    /// Leads to the photo before, -1, or after, 1. Nil for a single photo.
+    var swiped: ((Int) -> Void)?
     @Binding var showsOriginal: Bool
 
     enum Handling {
@@ -33,6 +35,7 @@ struct ZoomStage: UIViewRepresentable {
         view.held = { showsOriginal = $0 }
         view.show(picture)
         view.handled = handled
+        view.swiped = handled == nil ? swiped : nil
         view.light = showsOriginal ? nil : light
         view.showOriginal(showsOriginal ? original : nil)
     }
@@ -55,6 +58,10 @@ struct ZoomStage: UIViewRepresentable {
         var handled: ((Handling) -> Void)? {
             didSet { if (handled == nil) != (oldValue == nil) { shareFingers() } }
         }
+        var swiped: ((Int) -> Void)? {
+            didSet { swipes.forEach { $0.isEnabled = swiped != nil } }
+        }
+        private let swipes = [UISwipeGestureRecognizer(), UISwipeGestureRecognizer()]
         private let mover = UIPanGestureRecognizer()
         private lazy var hands: [UIGestureRecognizer] = [UIRotationGestureRecognizer(), UIPinchGestureRecognizer(), mover]
         private let alongside = Alongside()
@@ -92,6 +99,12 @@ struct ZoomStage: UIViewRepresentable {
                 hand.delegate = alongside
                 hand.isEnabled = false
                 addGestureRecognizer(hand)
+            }
+            for (swipe, direction) in zip(swipes, [UISwipeGestureRecognizer.Direction.left, .right]) {
+                swipe.direction = direction
+                swipe.isEnabled = false
+                swipe.addTarget(self, action: #selector(changePhoto))
+                addGestureRecognizer(swipe)
             }
             alongside.starts = { [unowned self] in $0 !== mover || movesEffect(mover) }
             panGestureRecognizer.require(toFail: mover)
@@ -166,6 +179,13 @@ struct ZoomStage: UIViewRepresentable {
             pinchGestureRecognizer?.isEnabled = handled == nil
             panGestureRecognizer.maximumNumberOfTouches = handled == nil ? .max : 1
         }
+
+        /// On a zoomed photo, a swipe only moves it.
+        override func gestureRecognizerShouldBegin(_ gesture: UIGestureRecognizer) -> Bool {
+            gesture is UISwipeGestureRecognizer ? zoomScale <= 1 : super.gestureRecognizerShouldBegin(gesture)
+        }
+
+        @objc private func changePhoto(_ swipe: UISwipeGestureRecognizer) { swiped?(swipe.direction == .left ? 1 : -1) }
 
         @objc private func turnEffect(_ hand: UIRotationGestureRecognizer) {
             if hand.state == .began { handled?(.startsTurning) }

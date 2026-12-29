@@ -1,3 +1,4 @@
+import EditKit
 import Photos
 import SwiftUI
 
@@ -8,6 +9,8 @@ final class EditLog {
         let text: String
         /// Copies saved by earlier versions were finished pictures, which Photos doesn't count as edited.
         let isCopy: Bool
+        /// Missing in edits from before 1.0.
+        var look: String?
     }
 
     private var entries: [String: Entry]
@@ -25,8 +28,14 @@ final class EditLog {
         return entry?.isCopy == true ? entry?.text : nil
     }
 
-    func add(_ photo: String, _ text: String) {
-        entries[photo] = Entry(text: text, isCopy: entries[photo]?.isCopy ?? false)
+    /// Every look that was used.
+    var looks: [String] { Set(entries.values.compactMap(\.look)).sorted { $0.localizedStandardCompare($1) == .orderedAscending } }
+
+    /// The name of the look on a photo.
+    func look(of asset: PHAsset) -> String? { text(for: asset) == nil ? nil : entries[asset.localIdentifier]?.look }
+
+    func add(_ photo: String, _ edit: PhotoEdit) {
+        entries[photo] = Entry(text: edit.summary, isCopy: entries[photo]?.isCopy ?? false, look: edit.lookName)
         UserDefaults.standard.set(try? JSONEncoder().encode(entries), forKey: Self.key)
     }
 }

@@ -28,11 +28,12 @@ struct ShutterDockApp: App {
             .tint(.orange)
             .onChange(of: QuickActions.shared.wanted, initial: true) { _, wanted in
                 switch wanted {
-                case .camera, .add(.files): library.tab = .cameras
+                case .camera, .add(.files), .open: library.tab = .cameras
                 case .library, .add(.iPhone): library.tab = .library
                 case nil: break
                 }
             }
+            .onOpenURL { if $0.isFileURL { QuickActions.shared.open($0) } }
             .onChange(of: phase, initial: true) { if phase != .inactive { QuickActions.shared.update() } }
         }
     }

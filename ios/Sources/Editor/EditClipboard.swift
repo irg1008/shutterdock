@@ -36,11 +36,15 @@ final class BatchEdit {
     }
 
     func paste(_ edit: PhotoEdit, onto assets: [PHAsset], looks: LookStore, log: EditLog, library: LibraryModel) {
-        let photos = assets.filter { $0.mediaType == .image }
+        apply(EditorModel.Many(edit: edit, isForAll: true, crops: [:]), to: assets, looks: looks, log: log, library: library)
+    }
+
+    func apply(_ many: EditorModel.Many, to assets: [PHAsset], looks: LookStore, log: EditLog, library: LibraryModel) {
+        let photos = assets.filter { $0.mediaType == .image && (many.isForAll || many.crops[$0.localIdentifier] != nil) }
         guard task == nil, !photos.isEmpty else { return }
         progress = (0, photos.count)
         task = Task {
-            let missed = await run(edit, photos, looks, log)
+            let missed = await run(many, photos, looks, log)
             if Task.isCancelled { message = String(localized: "Stopped. The photos that were done keep the edit.") } else if let missed { message = missed }
             progress = nil
             task = nil
@@ -49,8 +53,8 @@ final class BatchEdit {
     }
 
     /// Returns what went wrong, if anything did.
-    private func run(_ copied: PhotoEdit, _ photos: [PHAsset], _ looks: LookStore, _ log: EditLog) async -> String? {
-        var copied = copied
+    private func run(_ many: EditorModel.Many, _ photos: [PHAsset], _ looks: LookStore, _ log: EditLog) async -> String? {
+        var copied = many.edit
         var problem: String?
         let base = copied.look.flatMap(looks.cube)
         if copied.look != nil, base == nil {
@@ -66,9 +70,18 @@ final class BatchEdit {
             for asset in photos[start..<min(start + Self.groupSize, photos.count)] {
                 guard !Task.isCancelled else { return nil }
                 let caption = await Self.caption(of: asset, for: copied)
+                let source = await Task.detached(priority: .userInitiated) { await PhotoSource.open(asset) }.value
+                var own = source?.edit ?? PhotoEdit()
+                if let crop = many.crops[asset.localIdentifier] { own.crop = crop }
+                let new = many.isForAll ? edit.pasted(onto: own, caption: caption) : own
+                let isShared = many.isForAll && !many.isAuto
+                let look = isShared ? nil : new.look.flatMap(looks.cube)
                 let change = await Task.detached(priority: .userInitiated) { () -> PhotoSource.Change? in
-                    guard let source = await PhotoSource.open(asset) else { return nil }
-                    return try? source.change(edit.pasted(onto: source.edit ?? PhotoEdit(), caption: caption), grade: grade, with: context)
+                    guard !isShared else { return try? source?.change(new, grade: grade, with: context) }
+                    var new = new
+                    // The size that the editor shows, for the same result.
+                    if many.isAuto, let photo = source?.image(longestSide: 2200) { new.color = new.color.balanced(for: photo, with: context) }
+                    return try? source?.change(new, grade: Grade(new, look: look), with: context)
                 }.value
                 if let change { ready.append(change) } else { failed += 1 }
                 progress?.done += 1
@@ -77,7 +90,7 @@ final class BatchEdit {
             do {
                 let changes = ready
                 try await Task.detached(priority: .userInitiated) { try await PhotoSource.apply(changes) }.value
-                for change in changes { log.add(change.asset.localIdentifier, change.edit.summary) }
+                for change in changes { log.add(change.asset.localIdentifier, change.edit) }
             } catch {
                 return (error as? PHPhotosError)?.code == .userCancelled ? nil : error.localizedDescription
             }
