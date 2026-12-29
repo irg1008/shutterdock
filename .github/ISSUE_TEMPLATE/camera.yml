@@ -1,0 +1,47 @@
+name: 📷 Camera report
+description: Tell us if your camera works with ShutterDock. Good news counts too!
+title: "[Camera] "
+body:
+  - type: markdown
+    attributes:
+      value: Thanks! Your camera goes on the [compatibility list](https://github.com/irg1008/shutterdock/blob/main/CAMERAS.md) with your GitHub name. This report is public, so leave out your wifi password and anything private.
+  - type: input
+    id: camera
+    attributes:
+      label: Camera
+      placeholder: Nikon D7200
+    validations:
+      required: true
+  - type: dropdown
+    id: connects
+    attributes:
+      label: Does it connect and show your photos?
+      options: ["Yes", "It connects, but shows no photos", "It doesn't connect"]
+    validations:
+      required: true
+  - type: checkboxes
+    id: downloads
+    attributes:
+      label: What did you download without problems?
+      options:
+        - label: JPEG
+        - label: RAW
+        - label: Video
+  - type: input
+    id: version
+    attributes:
+      label: ShutterDock version
+      description: It's below the app icons.
+      placeholder: 0.3.0 (70)
+    validations:
+      required: true
+  - type: input
+    id: phone
+    attributes:
+      label: iPhone and iOS version
+      placeholder: iPhone 13 mini, iOS 26.5
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything else?
+      description: Error messages, what was slow, or what surprised you.

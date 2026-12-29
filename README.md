@@ -8,7 +8,7 @@
 
 **One place for transfer, editing and tracking your posts.**
 
-[Install](#install) · [Cameras](#does-it-work-with-my-camera) · [What's new](CHANGELOG.md)
+[Install](#install) · [Is your camera compatible?](CAMERAS.md) · [What's new](CHANGELOG.md)
 
 <img src="docs/images/screens.png" width="800" alt="Four screens: the cameras, a camera's photos, a lens effect with a light to drag, and a photo in a white frame">
 
@@ -43,26 +43,18 @@
 
 Still need to shoot from your phone? Keep the camera's own app for that. ShutterDock doesn't do remote control.
 
-## Does it work with my camera?
+## Is your camera compatible?
 
-✅ Tested on the real camera · 🧪 Not tried yet, may work · 🔜 Coming
+| Brand | ✅ Confirmed |
+| --- | --- |
+| Fujifilm | X30 |
+| Nikon | D5300, 1 V3 |
+| Panasonic | GX8 |
+| Canon, Sony, OM System, Leica, GoPro, DJI | 🔜 |
 
-| Brand | Series | Models |
-| --- | --- | --- |
-| **Fujifilm** | X compacts | ✅ X30 · 🧪 others with wifi |
-| | X mirrorless | 🧪 older models · 🔜 newer models |
-| **Nikon** | D series (DSLR) | ✅ D5300 · 🧪 others with wifi |
-| | Nikon 1 (mirrorless) | ✅ 1 V3 · 🧪 others with wifi |
-| | Z series (mirrorless) | 🔜 |
-| **Panasonic** | Lumix G (mirrorless) | ✅ GX8 · 🧪 others with wifi |
-| | Lumix S (full frame) | 🔜 |
-| **Canon** | EOS, EOS R, PowerShot | 🔜 |
-| **Sony** | Alpha, RX, ZV | 🔜 |
-| **OM System, Leica, GoPro, DJI** | All | 🔜 |
+### 👉 [See the full list, by series and model](CAMERAS.md)
 
-Got a 🧪 one? Try it and [tell us](https://github.com/irg1008/shutterdock/issues). That's how it gets its ✅.
-
-Any other camera works from its SD card. Curious about the details? See [how each camera works](docs/cameras.md).
+📷 Yours isn't there? It may still work. [Try it and tell us](https://github.com/irg1008/shutterdock/issues/new?template=camera.yml).
 
 ## Install
 
