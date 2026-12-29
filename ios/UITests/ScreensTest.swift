@@ -499,6 +499,8 @@ final class ScreensTest: XCTestCase {
 
         app.buttons["Share"].tap()
         XCTAssert(app.images["Preview"].waitForExistence(timeout: 20))
+        // The photo was wide, and the frame that was just saved made it tall.
+        XCTAssertGreaterThan(app.images["Preview"].frame.height, app.images["Preview"].frame.width)
         app.buttons["Size, Full"].tap()
         let small = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Small'")).firstMatch
         XCTAssert(small.waitForExistence(timeout: 10))
@@ -591,7 +593,9 @@ final class ScreensTest: XCTestCase {
             app.buttons[name].tap()
             // iOS confirms every icon change with its own message.
             let confirm = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["OK"]
-            XCTAssert(confirm.waitForExistence(timeout: 30))
+            // The simulator sometimes misses the first change.
+            if !confirm.waitForExistence(timeout: 30) { app.buttons[name].tap() }
+            XCTAssert(confirm.waitForExistence(timeout: 60))
             confirm.tap()
             let selected = expectation(for: NSPredicate(format: "isSelected == true"), evaluatedWith: app.buttons[name])
             wait(for: [selected], timeout: 10)

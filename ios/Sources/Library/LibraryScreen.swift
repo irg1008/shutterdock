@@ -719,7 +719,7 @@ private struct AssetViewer: View {
         .fullScreenCover(item: $editing) { photo in EditorScreen(asset: photo.asset, looks: looks, log: edits) { library.reload() } }
         .toolbarVisibility(.hidden, for: .tabBar)
         .sheet(isPresented: $showsInfo) {
-            if let asset { DetailsSheet(photo: asset.localIdentifier, file: rows(of: asset), details: details) }
+            if let asset { DetailsSheet(photo: asset.localIdentifier, file: rows(of: PhotoLibrary.latest([asset])[0]), details: details) }
         }
         .task(id: current) {
             details = nil
@@ -783,8 +783,7 @@ private struct AssetPage: View {
             }
             .fullScreenCover(isPresented: $isPlaying) { PlayerScreen(asset: asset) }
             .task(id: library.version) {
-                // An edit gives the photo a new version, which the old reference doesn't know.
-                let asset = PHAsset.fetchAssets(withLocalIdentifiers: [asset.localIdentifier], options: nil).firstObject ?? asset
+                let asset = PhotoLibrary.latest([asset])[0]
                 for await next in PhotoLibrary.images(for: asset, size: CGSize(width: 3000, height: 3000), fill: false) {
                     image = next
                 }

@@ -6,8 +6,8 @@ import SwiftUI
 struct ShareScreen: View {
     let assets: [PHAsset]
     /// Nil where the editor can't be opened.
-    var edit: (() -> Void)?
-    var shared: (LinkOffer.Sent) -> Void = { _ in }
+    let edit: (() -> Void)?
+    let shared: (LinkOffer.Sent) -> Void
     @Environment(PhotoLog.self) private var log
     @Environment(\.dismiss) private var dismiss
     @AppStorage("shareQuality") private var size = ShareStyle.Size.full
@@ -24,6 +24,12 @@ struct ShareScreen: View {
         let id = UUID()
         let folder: URL
         let files: [URL]
+    }
+
+    init(assets: [PHAsset], edit: (() -> Void)?, shared: @escaping (LinkOffer.Sent) -> Void) {
+        self.assets = PhotoLibrary.latest(assets)
+        self.edit = edit
+        self.shared = shared
     }
 
     /// More would take too long, so the rest is estimated from these.
