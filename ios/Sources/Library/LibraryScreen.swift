@@ -464,6 +464,17 @@ private struct AlbumPhotos<Header: View>: View {
 
     @ToolbarContentBuilder private var browsingBar: some ToolbarContent {
         ToolbarItem(placement: .topBarTrailing) {
+            if !groups.isEmpty {
+                Button("Select") {
+                    withAnimation {
+                        selection = []
+                        isSelecting = true
+                    }
+                }
+            }
+        }
+        ToolbarSpacer(.fixed, placement: .topBarTrailing)
+        ToolbarItem(placement: .topBarTrailing) {
             if let options {
                 // One button for both, since a third one would cut the album's name off.
                 Menu("Album options", systemImage: shown == .all ? "ellipsis" : "ellipsis.circle.fill") {
@@ -477,17 +488,6 @@ private struct AlbumPhotos<Header: View>: View {
                         Button("Save a backup", systemImage: "square.and.arrow.up") { isBackingUp = true }
                             .disabled(log.records.isEmpty)
                         Button("Restore a backup", systemImage: "square.and.arrow.down") { isRestoring = true }
-                    }
-                }
-            }
-        }
-        ToolbarSpacer(.fixed, placement: .topBarTrailing)
-        ToolbarItem(placement: .topBarTrailing) {
-            if !groups.isEmpty {
-                Button("Select") {
-                    withAnimation {
-                        selection = []
-                        isSelecting = true
                     }
                 }
             }
