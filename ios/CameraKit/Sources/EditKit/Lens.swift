@@ -41,14 +41,17 @@ public struct Lens: Codable, Equatable, Sendable {
         guard isOn else { return image }
         let frame = image.extent
         // What bends the photo comes first. Light then falls on it, and every light reads the photo without the others.
-        let photo = layers.filter { $0.isOn && !$0.kind.isLight }.reduce(image) { $1.bend($0, frame) }
+        let bends = layers.filter { $0.isOn && !$0.kind.isLight }
+        let photo = bends.reduce(image) { $1.bend($0, frame) }
         let lights = layers.filter { $0.isOn && $0.kind.isLight }
         guard !lights.isEmpty else { return photo.cropped(to: frame) }
         // Light is soft, so all of it is made on one small copy of the photo. Several lights on a large photo would take many times longer.
         let scale = min(1, 1500 / max(frame.width, frame.height))
         let size = CGRect(x: frame.minX * scale, y: frame.minY * scale, width: frame.width * scale, height: frame.height * scale)
-        let small = photo.clampedToExtent().transformed(by: CGAffineTransform(scaleX: scale, y: scale), highQualityDownsample: true)
+        let start = image.clampedToExtent().transformed(by: CGAffineTransform(scaleX: scale, y: scale), highQualityDownsample: true)
             .cropped(to: size).insertingIntermediate()
+        // Bent again at this size, since reading the large bent photo here would work out its blurs many times.
+        let small = bends.reduce(start) { $1.bend($0, size) }.insertingIntermediate()
         let light = lights.compactMap { $0.shine(on: small, size) }
             .reduce(CIImage(color: .black).cropped(to: size)) { LensLayer.screen($1, over: $0) }
             .cropped(to: size).insertingIntermediate()
