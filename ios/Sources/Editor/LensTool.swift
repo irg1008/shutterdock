@@ -5,8 +5,8 @@ import SwiftUI
 struct LensTool: View {
     let model: EditorModel
     @Binding var picked: UUID?
+    @Binding var control: LensLayer.Control
     let chosen: LensLayer?
-    @State private var control = LensLayer.Control.strength
     @State private var isAdding = false
 
     private var layers: [LensLayer] { model.edit.lens.layers }
@@ -112,7 +112,7 @@ struct LensTool: View {
             colors(of: layer)
         } else {
             LabeledSlider(
-                model: model, name: control.rawValue, path: \.lens[layer.id, control], range: control == .turn ? -90...90 : 0...1,
+                model: model, name: control.rawValue, path: \.lens[layer.id, control], range: control == .turn ? -180...180 : 0...1,
                 unit: control == .turn ? "°" : "", usual: control.usual, canPause: control == .strength
             )
             // Each slider remembers how it was touched.

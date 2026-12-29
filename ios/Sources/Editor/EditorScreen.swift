@@ -13,6 +13,7 @@ struct EditorScreen: View {
     @State private var tool = Tool.looks
     /// The layer of the lens that the controls change.
     @State private var layer: UUID?
+    @State private var lensControl = LensLayer.Control.strength
     @State private var showsOriginal = false
     @State private var asksDiscard = false
 
@@ -79,6 +80,17 @@ struct EditorScreen: View {
         }
     }
 
+    /// Turns the chosen layer, and shows its angle.
+    private var turned: ((Double) -> Void)? {
+        guard tool == .lens, let chosen = chosenLayer, chosen.kind.controls.contains(.turn), !chosen.isHidden else { return nil }
+        return { degrees in
+            // Goes all the way around.
+            let turn = model.edit.lens[chosen.id, .turn] + degrees
+            model.set(\.lens[chosen.id, .turn], to: turn > 180 ? turn - 360 : turn < -180 ? turn + 360 : turn)
+            lensControl = .turn
+        }
+    }
+
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
         ToolbarItem(placement: .cancellationAction) {
             Button("Cancel", role: .cancel) { if model.hasChanges { asksDiscard = true } else { dismiss() } }
@@ -129,7 +141,7 @@ struct EditorScreen: View {
                 } else if let picture = model.picture {
                     ZoomStage(
                         picture: picture, original: model.before, covered: covered, margin: tool == .lens ? 36 : 0,
-                        light: light, showsOriginal: $showsOriginal
+                        light: light, turned: turned, showsOriginal: $showsOriginal
                     )
                         .transition(.opacity)
                 } else {
@@ -159,7 +171,7 @@ struct EditorScreen: View {
                 case .looks: LooksTool(model: model)
                 case .adjust: AdjustTool(model: model, settings: Setting.adjust).id(tool)
                 case .effects: AdjustTool(model: model, settings: Setting.effects).id(tool)
-                case .lens: LensTool(model: model, picked: $layer, chosen: chosenLayer)
+                case .lens: LensTool(model: model, picked: $layer, control: $lensControl, chosen: chosenLayer)
                 case .crop: CropTool(model: model, crop: $model.edit.crop)
                 case .frame: FrameTool(frame: $model.edit.frame, caption: model.caption)
                 }

@@ -12,6 +12,8 @@ struct ZoomStage: UIViewRepresentable {
     let margin: Double
     /// Where the light of an effect is, from 0 to 1 across the photo and down, or outside of that. Nil without one.
     let light: Binding<CGPoint>?
+    /// Two fingers turn the effect, in degrees to the left. Nil when it can't turn.
+    let turned: ((Double) -> Void)?
     @Binding var showsOriginal: Bool
 
     func makeUIView(context: Context) -> StageView { StageView() }
@@ -21,6 +23,7 @@ struct ZoomStage: UIViewRepresentable {
         view.margin = margin
         view.held = { showsOriginal = $0 }
         view.show(picture)
+        view.turned = turned
         view.lightMoved = { light?.wrappedValue = $0 }
         view.light = showsOriginal ? nil : light?.wrappedValue
         view.showOriginal(showsOriginal ? original : nil)
@@ -42,6 +45,13 @@ struct ZoomStage: UIViewRepresentable {
         var light: CGPoint? {
             didSet { if light != oldValue { placeLight() } }
         }
+        var turned: ((Double) -> Void)? {
+            didSet { twist.isEnabled = turned != nil }
+        }
+        private let twist = UIRotationGestureRecognizer()
+        private let alongside = Alongside()
+        /// How far the photo was zoomed in when the fingers came down.
+        private var zoomBefore = 1.0
         private let handle = LightHandle()
         private let photo = UIImageView()
         private let original = UIImageView()
@@ -73,6 +83,10 @@ struct ZoomStage: UIViewRepresentable {
             addGestureRecognizer(hold)
             let drag = UIPanGestureRecognizer(target: self, action: #selector(dragLight))
             handle.addGestureRecognizer(drag)
+            twist.addTarget(self, action: #selector(turn))
+            twist.delegate = alongside
+            twist.isEnabled = false
+            addGestureRecognizer(twist)
             // A finger on the light moves only the light.
             panGestureRecognizer.require(toFail: drag)
             hold.require(toFail: drag)
@@ -140,6 +154,29 @@ struct ZoomStage: UIViewRepresentable {
             )
         }
 
+        func scrollViewWillBeginZooming(_ scrollView: UIScrollView, with view: UIView?) { zoomBefore = zoomScale }
+
+        /// Fingers that turn also pinch a little, so the first of the two that is clear wins.
+        @objc private func turn(_ twist: UIRotationGestureRecognizer) {
+            let others = [pinchGestureRecognizer, panGestureRecognizer].compactMap(\.self)
+            switch twist.state {
+            case .began:
+                let isZooming = pinchGestureRecognizer.map { [.began, .changed].contains($0.state) } ?? false
+                if isZooming, abs(zoomScale / zoomBefore - 1) > 0.12 {
+                    twist.state = .cancelled
+                    return
+                }
+                others.forEach { $0.isEnabled = false }
+                if isZooming { setZoomScale(zoomBefore, animated: false) }
+                twist.rotation = 0
+            case .changed:
+                turned?(-twist.rotation * 180 / .pi)
+                twist.rotation = 0
+            default:
+                others.forEach { $0.isEnabled = true }
+            }
+        }
+
         func viewForZooming(in scrollView: UIScrollView) -> UIView? { photo }
         func scrollViewDidZoom(_ scrollView: UIScrollView) {
             center()
@@ -189,6 +226,12 @@ struct ZoomStage: UIViewRepresentable {
             }
         }
     }
+}
+
+private final class Alongside: NSObject, UIGestureRecognizerDelegate {
+    func gestureRecognizer(
+        _ gesture: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer
+    ) -> Bool { other.view === gesture.view }
 }
 
 /// A ring to drag, seen on dark and bright photos.
