@@ -335,6 +335,9 @@ private struct AlbumPhotos<Header: View>: View {
         Contents(version: library.version, grouping: grouping, shown: shown, log: shown.readsLog && opened == nil ? log.version : 0)
     }
 
+    /// The tab itself, not an album or the photos of a camera.
+    private var isLibrary: Bool { isDownloads && camera == nil }
+
     /// In the order shown, so that swiping follows the grid.
     private var assets: [PHAsset] { groups.flatMap(\.assets) }
 
@@ -475,7 +478,6 @@ private struct AlbumPhotos<Header: View>: View {
     }
 
     private func load() async {
-        let isLibrary = isDownloads && camera == nil
         // A filter could hide the photo to open. Without it, this runs again.
         if isLibrary, library.opens != nil, shown != .all { return shown = .all }
         var all = PhotoLibrary.assets(in: album.id)
