@@ -565,6 +565,8 @@ final class ScreensTest: XCTestCase {
         app.buttons["Noir"].tap()
         XCTAssert(app.buttons["Look Noir"].waitForExistence(timeout: 10))
         XCTAssert(app.buttons["Look Noir"].isSelected)
+        // One tried before stays in the row, so the two can be compared.
+        XCTAssert(app.buttons["Look Vivid"].exists)
         XCTAssert(app.buttons["Look Mine"].waitForExistence(timeout: 10))
     }
 

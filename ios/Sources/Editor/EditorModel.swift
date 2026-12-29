@@ -116,7 +116,12 @@ final class EditorModel {
         edit[keyPath: path] = value
     }
 
+    /// Looks used since the editor opened, the newest first. They stay in the row, so they can be compared.
+    private(set) var tried: [String] = []
+
     func pick(_ look: String?) {
+        // The one before can come from a saved or pasted edit.
+        for id in [edit.look, look].compactMap({ $0 }) where !tried.contains(id) { tried.insert(id, at: 0) }
         if let strength = paused.removeValue(forKey: \.strength) { edit.strength = strength }
         edit.look = look
     }

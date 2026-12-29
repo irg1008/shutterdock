@@ -2,6 +2,13 @@
 
 Versions follow [semantic versioning](https://semver.org): the last number is for fixes, the middle one for new features. 1.0.0 will be the first App Store version. The number in brackets inside the app is the build.
 
+## Next
+
+### New
+
+- Looks you try stay in the row until you close the editor, so you can compare them.
+- You can feel it when you pick a look, turn or crop, move a favorite, select photos, or save.
+
 ## 0.5.0
 
 The first version to download. It moves photos from a Fujifilm X30, Nikon D5300, Nikon 1 V3 or Panasonic GX8 to your iPhone over wifi, edits them, and keeps track of where you posted them. The versions below were test builds.
@@ -20,7 +27,6 @@ The first version to download. It moves photos from a Fujifilm X30, Nikon D5300,
 - Lights of the Lens tool stay on their place in the photo when you crop, turn or flip it, and show while you do.
 - Drag anywhere to move a lens effect, also far outside the photo.
 - Sliders hold for a moment at their starting value, with a light tap you can feel.
-- You can feel it when you pick a look, turn or crop, move a favorite, select photos, or save.
 - Settings, with the app icon, access, help and privacy.
 - Something is hidden in the app. Keep tapping.
 - The app speaks Spanish when the iPhone does.

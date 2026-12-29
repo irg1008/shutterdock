@@ -11,12 +11,12 @@ struct LooksTool: View {
 
     private var order: Binding<[Look]> { Binding { favorites.looks(in: model.looks) } set: { favorites.ids = $0.map(\.id) } }
 
-    /// The look in use shows even when it's not a favorite.
+    /// The look in use and the ones tried before it show even when they aren't favorites.
     private var shown: [Look] {
         let kept = favorites.looks(in: model.looks)
-        guard let id = model.edit.look, !kept.contains(where: { $0.id == id }), let look = model.looks.looks.first(where: { $0.id == id })
-        else { return kept }
-        return [look] + kept
+        let used = model.edit.look.map { model.tried.contains($0) ? [] : [$0] } ?? []
+        let others = (used + model.tried).filter { id in !kept.contains { $0.id == id } }
+        return others.compactMap { id in model.looks.looks.first { $0.id == id } } + kept
     }
 
     var body: some View {
