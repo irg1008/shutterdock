@@ -2,6 +2,7 @@ name: iPhone app
 
 on:
   push:
+    branches: ["**"]
     paths: ["ios/**", "camera-tests/**", ".github/workflows/ios.yml"]
   pull_request:
     branches: [main]

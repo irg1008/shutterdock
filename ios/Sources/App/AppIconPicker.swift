@@ -31,12 +31,18 @@ struct AppIconPicker: View {
             }
             .padding(.horizontal)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .safeAreaInset(edge: .bottom) { Text(version).font(.footnote).foregroundStyle(.secondary) }
             .navigationTitle("App icon")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done", role: .close) { dismiss() } } }
         }
-        .presentationDetents([.height(260)])
+        .presentationDetents([.height(290)])
         .alert("The icon couldn't be changed", isPresented: $failed) {}
+    }
+
+    private var version: String {
+        let about = Bundle.main.infoDictionary
+        return "ShutterDock \(about?["CFBundleShortVersionString"] ?? "") (\(about?["CFBundleVersion"] ?? ""))"
     }
 
     private func label(_ icon: AppIcon) -> some View {

@@ -1,0 +1,22 @@
+# What's new
+
+Versions follow [semantic versioning](https://semver.org): the last number is for fixes, the middle one for new features. 1.0.0 will be the first App Store version. The number in brackets inside the app is the build.
+
+## 0.3.0
+
+The first numbered release.
+
+### New
+
+- Lens effects: sun rays, flare, streaks, swirl, soft edges and color edges, with a light you drag over the photo.
+- A new logo, a boat at sunset, with four app icons: Orange, Light, Dark and Ocean.
+- The version number, below the app icons.
+
+### Fixed
+
+- A photo saved as a copy shows its edit when you open it, not only in the grid.
+- The editor's tools no longer darken the bottom of tall photos.
+
+## Before 0.3.0
+
+Test builds, without releases: connecting to the Fujifilm X30, Nikon D5300, Nikon 1 V3 and Panasonic GX8, downloading in the background, the Library with albums, the editor with looks and LUTs, sharing, posts and notes, and importing from an SD card or Files.
