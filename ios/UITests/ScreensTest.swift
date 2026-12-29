@@ -196,8 +196,8 @@ final class ScreensTest: XCTestCase {
         app.buttons["Select photo"].tap()
         XCTAssert(app.navigationBars["2 selected"].waitForExistence(timeout: 10))
         shot("07-library-selecting")
-        longPress(photos.element(boundBy: 1), until: app.buttons["Deselect photo"])
-        app.buttons["Deselect photo"].tap()
+        // A chosen one has no menu, since holding it is for dragging.
+        photos.element(boundBy: 1).tap()
         XCTAssert(app.navigationBars["1 selected"].waitForExistence(timeout: 10))
         photos.element(boundBy: 1).tap()
         XCTAssert(app.navigationBars["2 selected"].waitForExistence(timeout: 10))
@@ -1363,9 +1363,6 @@ final class ScreensTest: XCTestCase {
             photos.element(boundBy: 1).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
                 .press(forDuration: hold, thenDragTo: shelf, withVelocity: .slow, thenHoldForDuration: 2)
             guard !album("3 photos").waitForExistence(timeout: 10) else { break }
-            // As above, the press opened the menu instead.
-            if app.buttons["Deselect photo"].exists { app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.15)).tap() }
-            _ = app.buttons["Deselect photo"].waitForNonExistence(timeout: 5)
         }
         XCTAssert(album("3 photos").waitForExistence(timeout: 15))
 

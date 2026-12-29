@@ -425,7 +425,7 @@ private struct AlbumPhotos<Header: View>: View {
                         DragPreview(asset: asset, count: dragged(with: asset).count)
                     }
                     // iOS keeps the first menu it was given, so selecting needs a new one.
-                    .id("\(asset.localIdentifier) \(isSelecting)")
+                    .id("\(asset.localIdentifier) \(isSelecting) \(isChosen(asset))")
                 }
                 if groups.isEmpty {
                     ContentUnavailableView("No photos", systemImage: "photo", description: Text(
@@ -444,9 +444,11 @@ private struct AlbumPhotos<Header: View>: View {
         }
     }
 
+    private func isChosen(_ asset: PHAsset) -> Bool { isSelecting && selection.contains(asset.localIdentifier) }
+
     /// Holding a chosen photo takes the other chosen ones along.
     private func dragged(with asset: PHAsset) -> [String] {
-        isSelecting && selection.contains(asset.localIdentifier) ? selected.map(\.localIdentifier) : [asset.localIdentifier]
+        isChosen(asset) ? selected.map(\.localIdentifier) : [asset.localIdentifier]
     }
 
     @ViewBuilder private var bottomBar: some View {
@@ -698,7 +700,9 @@ private struct AlbumPhotos<Header: View>: View {
     /// After a long press. While selecting, it's for a closer look, as in a camera's gallery.
     @ViewBuilder private func photoMenu(_ asset: PHAsset) -> some View {
         let id = asset.localIdentifier
-        if isSelecting {
+        if isChosen(asset) {
+            // Holding a chosen one is for dragging. A menu would open between the photo and the albums, and catch the finger.
+        } else if isSelecting {
             SelectButton(id: id, noun: (asset.mediaType == .video ? "video" : "photo").translated, selection: $selection)
         } else {
             Button("Share", systemImage: "square.and.arrow.up") { sharing = SharedPhotos(assets: [asset]) }
