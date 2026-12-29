@@ -75,12 +75,18 @@ struct AddScreen: View {
             Text(series.name.translated)
             switch series.status {
             case .tested(let model):
-                Label("Tested: \(model)", systemImage: "checkmark.seal.fill").labelStyle(.titleAndIcon).foregroundStyle(.tint)
+                HStack(spacing: 3) {
+                    Image(systemName: "checkmark.seal.fill").accessibilityHidden(true)
+                    Text("Tested: \(model)")
+                }
+                .foregroundStyle(.tint)
             case .untried: Text("Not tried yet").foregroundStyle(.secondary)
             case .soon: Text("Soon").foregroundStyle(.secondary)
             }
         }
         .font(.footnote)
+        .lineLimit(1)
+        .minimumScaleFactor(0.8)
         .foregroundStyle(series.status == .soon ? .secondary : .primary)
         .accessibilityElement(children: .combine)
     }

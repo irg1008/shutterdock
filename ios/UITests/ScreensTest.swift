@@ -571,8 +571,11 @@ final class ScreensTest: XCTestCase {
         XCTAssert(app.buttons["Ajustes"].waitForExistence(timeout: 20))
         shot("95-es-start")
         app.buttons["Ajustes"].tap()
-        XCTAssert(app.staticTexts["Tus fotos se quedan en tu iPhone"].waitForExistence(timeout: 10))
+        XCTAssert(app.navigationBars["Ajustes"].waitForExistence(timeout: 10))
         shot("96-es-settings")
+        let promise = app.staticTexts["Tus fotos se quedan en tu iPhone"]
+        for _ in 0..<4 where !promise.exists { app.swipeUp() }
+        XCTAssert(promise.exists)
         app.buttons["Listo"].firstMatch.tap()
         app.tabBars.buttons["Biblioteca"].tap()
         allowPhotos()

@@ -22,6 +22,7 @@ struct LooksTool: View {
             ScrollView(.horizontal) {
                 HStack(spacing: 10) {
                     Button { isPicking = true } label: { PhotoTile(name: "All looks", symbol: "plus").frame(width: 72) }
+                        .accessibilityLabel("All looks")
                     Button { model.pick(nil) } label: {
                         PhotoTile(name: "None", sample: model.before, isOn: model.edit.look == nil).frame(width: 72)
                     }

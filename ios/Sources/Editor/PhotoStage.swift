@@ -321,6 +321,10 @@ struct CropStage: View {
                 placed(whole.sharp, kept, scale, frame)
                     .clipped()
                     .overlay { CropGuides(crop: crop) }
+                    .accessibilityHidden(true)
+                // On its own, since the part above counts as large as the whole photo.
+                Color.clear
+                    .frame(width: frame.width, height: frame.height)
                     .accessibilityElement()
                     .accessibilityLabel("Part to keep")
                     .accessibilityValue(Crop.ratio(of: kept.size))
