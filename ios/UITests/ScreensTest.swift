@@ -52,17 +52,18 @@ final class ScreensTest: XCTestCase {
     /// The large title is part of the page. Scrolling brings a small one to the left of the bar.
     private func checkTitle(_ name: String, scrolls: Bool) {
         let title = app.scrollViews.staticTexts[name].firstMatch
-        let small = app.navigationBars[name].staticTexts[name].firstMatch
+        // iOS gives the empty middle of the bar the title's name too, on a single point.
+        func small() -> XCUIElement? { app.navigationBars[name].staticTexts.matching(identifier: name).allElementsBoundByIndex.first { $0.frame.width > 5 } }
         XCTAssert(title.waitForExistence(timeout: 10))
         XCTAssertLessThan(title.frame.minX, 30)
         XCTAssertGreaterThan(title.frame.height, 30)
         XCTAssertGreaterThanOrEqual(title.frame.minY, app.navigationBars[name].frame.maxY - 10)
-        XCTAssertFalse(small.exists)
+        XCTAssertNil(small())
         shot("97-title-\(name)")
         guard scrolls else { return }
         app.swipeUp()
-        XCTAssert(small.waitForExistence(timeout: 10))
-        XCTAssertLessThan(small.frame.minX, 40)
+        wait(for: [expectation(for: NSPredicate { _, _ in small() != nil }, evaluatedWith: nil)], timeout: 10)
+        XCTAssertLessThan(small()?.frame.minX ?? 1000, 40)
         shot("98-title-\(name)-scrolled")
     }
 
@@ -294,6 +295,9 @@ final class ScreensTest: XCTestCase {
         allowPhotos()
         XCTAssert(saved.waitForExistence(timeout: 180))
         shot("26-all-saved")
+        // A message can be dragged away.
+        saved.swipeDown()
+        XCTAssert(saved.waitForNonExistence(timeout: 10))
         // Only what was taken after this counts as new, also after connecting again.
         app.navigationBars.buttons.firstMatch.tap()
         // Going back keeps the camera connected.
@@ -659,14 +663,18 @@ final class ScreensTest: XCTestCase {
         app.buttons["Curves"].tap()
         let curve = app.descendants(matching: .any)["Light curve"].firstMatch
         XCTAssert(curve.waitForExistence(timeout: 10))
-        let before = brightness(at: CGPoint(x: app.frame.midX, y: curve.frame.minY - 30))
+        Thread.sleep(forTimeInterval: 1)
+        // The curve doesn't cover the photo's middle.
+        let shown = app.images["Edited photo"].frame
+        let spot = CGPoint(x: shown.midX, y: min(shown.midY, curve.frame.minY - 20))
+        let before = brightness(at: spot)
         // Pulls the middle of the line far down.
         curve.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
             .press(forDuration: 0.1, thenDragTo: curve.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.85)))
         XCTAssertEqual(curve.value as? String, "3 points")
         Thread.sleep(forTimeInterval: 5)
         shot("90-curve")
-        XCTAssertLessThan(brightness(at: CGPoint(x: app.frame.midX, y: curve.frame.minY - 30)), before)
+        XCTAssertLessThan(brightness(at: spot), before)
         app.buttons["Blue"].tap()
         let blue = app.descendants(matching: .any)["Blue curve"].firstMatch
         blue.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.7))
@@ -724,7 +732,9 @@ final class ScreensTest: XCTestCase {
         app.buttons["Look Golden"].tap()
         app.buttons["Adjust"].tap()
         app.buttons["Auto"].tap()
-        wait(for: [expectation(for: NSPredicate(format: "isSelected == true"), evaluatedWith: app.buttons["Auto"])], timeout: 30)
+        let hasAuto = NSPredicate(format: "value == 'On'")
+        wait(for: [expectation(for: hasAuto, evaluatedWith: app.buttons["Auto"])], timeout: 30)
+        XCTAssert(app.sliders["Auto"].exists)
         Thread.sleep(forTimeInterval: 3)
         shot("100-edit-many")
         // A swipe leads to the next photo, which has the edit too.
@@ -732,21 +742,51 @@ final class ScreensTest: XCTestCase {
         picture.swipeLeft()
         wait(for: [expectation(for: NSPredicate(format: "isSelected == true"), evaluatedWith: second)], timeout: 30)
         waitUntilEnabled(app.buttons["Save"])
-        XCTAssert(app.buttons["Auto"].isSelected)
+        wait(for: [expectation(for: hasAuto, evaluatedWith: app.buttons["Auto"])], timeout: 10)
         Thread.sleep(forTimeInterval: 3)
         shot("101-second-photo")
         app.buttons["Undo"].tap()
-        wait(for: [expectation(for: NSPredicate(format: "isSelected == false"), evaluatedWith: app.buttons["Auto"])], timeout: 10)
+        wait(for: [expectation(for: NSPredicate(format: "value == 'Off'"), evaluatedWith: app.buttons["Auto"])], timeout: 10)
         app.buttons["Redo"].tap()
+        wait(for: [expectation(for: hasAuto, evaluatedWith: app.buttons["Auto"])], timeout: 10)
+
+        // Without the tick, a change stays on this photo.
+        let all = app.buttons["Change all 2 photos"]
+        XCTAssert(all.isSelected)
+        all.tap()
+        app.buttons["Effects"].tap()
+        let haze = app.sliders["Haze"]
+        XCTAssert(haze.waitForExistence(timeout: 10))
+        let without = haze.normalizedSliderPosition
+        haze.adjust(toNormalizedSliderPosition: 0.9)
+        let hasHaze = NSPredicate { _, _ in haze.normalizedSliderPosition > without + 0.1 }
+        wait(for: [expectation(for: hasHaze, evaluatedWith: nil)], timeout: 10)
+        shot("105-only-this-photo")
         first.tap()
         wait(for: [expectation(for: NSPredicate(format: "isSelected == true"), evaluatedWith: first)], timeout: 30)
         waitUntilEnabled(app.buttons["Save"])
+        XCTAssertEqual(haze.normalizedSliderPosition, without, accuracy: 0.02)
         app.buttons["Save"].tap()
 
         let edited = photos.matching(NSPredicate(format: "label CONTAINS ', edited'"))
         wait(for: [expectation(for: NSPredicate(format: "count == 2"), evaluatedWith: edited)], timeout: 180)
         Thread.sleep(forTimeInterval: 3)
         shot("102-edited-many")
+
+        // Opened again, each still has its own edit.
+        app.buttons["Select"].tap()
+        photos.element(boundBy: 0).tap()
+        photos.element(boundBy: 1).tap()
+        app.buttons["Edit"].tap()
+        waitUntilEnabled(app.buttons["Look Golden"])
+        XCTAssert(app.buttons["Look Golden"].isSelected)
+        XCTAssertFalse(app.buttons["Save"].isEnabled)
+        app.buttons["Effects"].tap()
+        XCTAssertEqual(haze.normalizedSliderPosition, without, accuracy: 0.02)
+        picture.swipeLeft()
+        wait(for: [expectation(for: hasHaze, evaluatedWith: nil)], timeout: 30)
+        shot("106-own-edits")
+        app.buttons["Cancel"].tap()
 
         app.buttons["Filter and group"].tap()
         shot("103-filters")
@@ -1137,6 +1177,15 @@ final class ScreensTest: XCTestCase {
         shot("54-post-link")
         app.buttons["Save post"].tap()
         XCTAssert(app.buttons["Open on Instagram"].waitForExistence(timeout: 10))
+        // Another site gives the post its name.
+        app.buttons["Add post"].tap()
+        XCTAssert(app.buttons["Instagram"].waitForExistence(timeout: 10))
+        app.textFields["Link, if you have it"].tap()
+        app.textFields["Link, if you have it"].typeText("https://www.behance.net/gallery/1")
+        XCTAssert(app.textFields["Name of the post's place"].waitForExistence(timeout: 10))
+        shot("107-other-site")
+        app.buttons["Save post"].tap()
+        XCTAssert(app.buttons["Open on Behance"].waitForExistence(timeout: 10))
         app.buttons["Write a note"].tap()
         let note = app.textViews["Note"]
         XCTAssert(note.waitForExistence(timeout: 10))
@@ -1233,8 +1282,8 @@ final class ScreensTest: XCTestCase {
         XCTAssert(album("0 photos").waitForExistence(timeout: 10))
         // Onto the album itself, once the new one has settled. A busy simulator can lose a drag.
         Thread.sleep(forTimeInterval: 3)
-        for _ in 0..<3 where album("0 photos").exists {
-            photos.element(boundBy: 0).press(forDuration: 1.5, thenDragTo: album("0 photos"), withVelocity: .slow, thenHoldForDuration: 1.5)
+        for hold in [0.7, 1, 1.5] where album("0 photos").exists {
+            photos.element(boundBy: 0).press(forDuration: hold, thenDragTo: album("0 photos"), withVelocity: .slow, thenHoldForDuration: 1.5)
             _ = album("1 photo").waitForExistence(timeout: 10)
         }
         XCTAssert(album("1 photo").exists)

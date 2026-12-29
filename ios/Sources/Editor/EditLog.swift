@@ -21,11 +21,10 @@ final class EditLog {
         entries = data.flatMap { try? JSONDecoder().decode([String: Entry].self, from: $0) } ?? [:]
     }
 
-    /// Nil for photos as the camera made them.
+    /// Nil for photos that this app didn't change. Photos also counts portraits and Apple's styles as edited, straight from the camera.
     func text(for asset: PHAsset) -> String? {
-        let entry = entries[asset.localIdentifier]
-        if asset.hasAdjustments { return entry?.text ?? String(localized: "In another app") }
-        return entry?.isCopy == true ? entry?.text : nil
+        guard let entry = entries[asset.localIdentifier], asset.hasAdjustments || entry.isCopy, !entry.text.isEmpty else { return nil }
+        return entry.text
     }
 
     /// Every look that was used.
@@ -33,6 +32,11 @@ final class EditLog {
 
     /// The name of the look on a photo.
     func look(of asset: PHAsset) -> String? { text(for: asset) == nil ? nil : entries[asset.localIdentifier]?.look }
+
+    /// For an edit that this app made and no longer knows about.
+    func recover(_ asset: PHAsset, _ edit: PhotoEdit) {
+        if entries[asset.localIdentifier] == nil { add(asset.localIdentifier, edit) }
+    }
 
     func add(_ photo: String, _ edit: PhotoEdit) {
         entries[photo] = Entry(text: edit.summary, isCopy: entries[photo]?.isCopy ?? false, look: edit.lookName)

@@ -6,8 +6,8 @@ Versions follow [semantic versioning](https://semver.org): the last number is fo
 
 ### New
 
-- Edit many photos at once: select them, tap Edit, and swipe to see how the edit looks on each. Every photo keeps its own crop.
-- Auto, in Adjust, balances light and color with one tap. You can still change everything after it. With many photos, each gets its own balance.
+- Edit many photos at once: select them, tap Edit, and swipe between them. A tick decides whether a change goes to all photos or only to the one on screen. Every photo keeps its earlier edits and its own crop.
+- Auto, in Adjust, balances light and color with one tap, and a slider sets how much. You can still change everything after it. With many photos, each gets its own balance.
 - Eight film looks of our own, from soft negatives to hard black and white.
 - Filter the Library by camera, lens, look, RAW or video, and combine filters.
 - Open a photo from the Share menu of Files, or of Apple Photos, without making a second copy.
@@ -23,8 +23,13 @@ Versions follow [semantic versioning](https://semver.org): the last number is fo
 - Search finds a lens effect by its name or its group.
 - You can feel it when you pick a look, turn or crop, move a favorite, select photos, or save.
 
+- Curves cover less of the photo, and a button makes them larger.
+- A post outside the known networks is named after its site, such as Behance, or whatever you type.
+- Drag a message down or to a side to close it.
+
 ### Fixed
 
+- Only photos that ShutterDock changed count as edited, not portraits straight from the iPhone's camera.
 - The titles of Cameras and Library start large on the page, and stay on the left of the bar while scrolling.
 - Albums are no longer cut off when you hold them, or hold a photo over them.
 - The ticks on chosen photos are always orange.

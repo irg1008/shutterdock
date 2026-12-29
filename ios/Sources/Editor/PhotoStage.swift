@@ -14,9 +14,19 @@ struct ZoomStage: UIViewRepresentable {
     let light: CGPoint?
     /// What fingers do to an effect. Nil without one, and then they move and zoom the photo.
     let handled: ((Handling) -> Void)?
-    /// Leads to the photo before, -1, or after, 1. Nil for a single photo.
-    var swiped: ((Int) -> Void)?
+    /// The photos to swipe to. Nil for a single photo.
+    var browsing: Browsing?
     @Binding var showsOriginal: Bool
+
+    struct Browsing {
+        /// How the photo before and the one after look.
+        let before: CGImage?
+        let after: CGImage?
+        let canGoBack: Bool
+        let canGoOn: Bool
+        /// Leads to the photo before, -1, or after, 1.
+        let go: (Int) -> Void
+    }
 
     enum Handling {
         case startsTurning, startsScaling
@@ -35,7 +45,7 @@ struct ZoomStage: UIViewRepresentable {
         view.held = { showsOriginal = $0 }
         view.show(picture)
         view.handled = handled
-        view.swiped = handled == nil ? swiped : nil
+        view.browsing = handled == nil ? browsing : nil
         view.light = showsOriginal ? nil : light
         view.showOriginal(showsOriginal ? original : nil)
     }
@@ -58,10 +68,14 @@ struct ZoomStage: UIViewRepresentable {
         var handled: ((Handling) -> Void)? {
             didSet { if (handled == nil) != (oldValue == nil) { shareFingers() } }
         }
-        var swiped: ((Int) -> Void)? {
-            didSet { swipes.forEach { $0.isEnabled = swiped != nil } }
+        var browsing: Browsing? {
+            didSet { browser.isEnabled = browsing != nil }
         }
-        private let swipes = [UISwipeGestureRecognizer(), UISwipeGestureRecognizer()]
+        private let browser = UIPanGestureRecognizer()
+        /// The photos beside this one, only while a finger moves them.
+        private let neighbors = [-1: UIImageView(), 1: UIImageView()]
+        private static let gap = 24.0
+        private var isSettling = false
         private let mover = UIPanGestureRecognizer()
         private lazy var hands: [UIGestureRecognizer] = [UIRotationGestureRecognizer(), UIPinchGestureRecognizer(), mover]
         private let alongside = Alongside()
@@ -100,12 +114,15 @@ struct ZoomStage: UIViewRepresentable {
                 hand.isEnabled = false
                 addGestureRecognizer(hand)
             }
-            for (swipe, direction) in zip(swipes, [UISwipeGestureRecognizer.Direction.left, .right]) {
-                swipe.direction = direction
-                swipe.isEnabled = false
-                swipe.addTarget(self, action: #selector(changePhoto))
-                addGestureRecognizer(swipe)
+            for neighbor in neighbors.values {
+                neighbor.isHidden = true
+                addSubview(neighbor)
             }
+            browser.isEnabled = false
+            browser.maximumNumberOfTouches = 1
+            browser.addTarget(self, action: #selector(browse))
+            addGestureRecognizer(browser)
+            panGestureRecognizer.require(toFail: browser)
             alongside.starts = { [unowned self] in $0 !== mover || movesEffect(mover) }
             panGestureRecognizer.require(toFail: mover)
         }
@@ -182,10 +199,69 @@ struct ZoomStage: UIViewRepresentable {
 
         /// On a zoomed photo, a swipe only moves it.
         override func gestureRecognizerShouldBegin(_ gesture: UIGestureRecognizer) -> Bool {
-            gesture is UISwipeGestureRecognizer ? zoomScale <= 1 : super.gestureRecognizerShouldBegin(gesture)
+            guard gesture === browser else { return super.gestureRecognizerShouldBegin(gesture) }
+            let way = browser.velocity(in: self)
+            return zoomScale <= 1 && !isSettling && abs(way.x) > abs(way.y)
         }
 
-        @objc private func changePhoto(_ swipe: UISwipeGestureRecognizer) { swiped?(swipe.direction == .left ? 1 : -1) }
+        /// Where the content rests when the photo isn't zoomed.
+        private var rest: CGPoint { CGPoint(x: -contentInset.left, y: -contentInset.top) }
+
+        /// The photo follows the finger, with the next one beside it.
+        @objc private func browse(_ hand: UIPanGestureRecognizer) {
+            guard let browsing else { return leaveNeighbors() }
+            let page = bounds.width + Self.gap
+            let way = hand.translation(in: self).x
+            let step = way < 0 ? 1 : -1
+            let canGo = step == 1 ? browsing.canGoOn : browsing.canGoBack
+            let next = step == 1 ? browsing.after : browsing.before
+            switch hand.state {
+            case .began, .changed:
+                if hand.state == .began { place([-1: browsing.before, 1: browsing.after], page) }
+                // Nothing to go to, so it only gives way a little.
+                contentOffset.x = rest.x - (canGo ? way : way * 0.3)
+            case .ended:
+                let speed = hand.velocity(in: self).x
+                let isFar = abs(way) > bounds.width * 0.3 || speed * way > 0 && abs(speed) > 300
+                guard canGo, isFar else { return settle(at: rest.x) {} }
+                guard let next else { return settle(at: rest.x) { browsing.go(step) } }
+                settle(at: rest.x + page * Double(step)) { [self] in
+                    show(next)
+                    layoutIfNeeded()
+                    contentOffset = rest
+                    browsing.go(step)
+                }
+            default: settle(at: rest.x) {}
+            }
+        }
+
+        private func place(_ pictures: [Int: CGImage?], _ page: Double) {
+            for (step, view) in neighbors {
+                guard let picture = pictures[step] ?? nil else {
+                    view.isHidden = true
+                    continue
+                }
+                view.image = UIImage(cgImage: picture)
+                let size = CGSize(width: picture.width, height: picture.height)
+                view.frame = fit(size, in: free.offsetBy(dx: rest.x + page * Double(step), dy: rest.y))
+                view.isHidden = false
+            }
+        }
+
+        private func leaveNeighbors() {
+            neighbors.values.forEach { $0.isHidden = true }
+            isSettling = false
+        }
+
+        private func settle(at x: Double, then done: @escaping () -> Void) {
+            isSettling = true
+            UIView.animate(withDuration: 0.25, delay: 0, options: .curveEaseOut) {
+                self.contentOffset.x = x
+            } completion: { _ in
+                done()
+                self.leaveNeighbors()
+            }
+        }
 
         @objc private func turnEffect(_ hand: UIRotationGestureRecognizer) {
             if hand.state == .began { handled?(.startsTurning) }

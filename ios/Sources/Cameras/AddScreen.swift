@@ -7,7 +7,7 @@ enum ImportSource: String, CaseIterable {
     case iPhone = "Add photos from this iPhone"
     case files = "Import from an SD card or Files"
 
-    var symbol: String { self == .iPhone ? "photo.on.rectangle" : "sdcard" }
+    var symbol: String { self == .iPhone ? "photo.badge.plus" : "sdcard" }
 }
 
 /// Every brand, with its series of cameras, and importing from a card.

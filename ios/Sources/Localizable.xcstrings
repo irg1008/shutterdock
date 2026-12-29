@@ -691,16 +691,6 @@
         }
       }
     },
-    "Auto balances each of the %lld photos by itself." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Automático equilibra cada una de las %lld fotos por separado."
-          }
-        }
-      }
-    },
     "Available" : {
       "localizations" : {
         "es" : {
@@ -901,6 +891,16 @@
         }
       }
     },
+    "Change all %lld photos" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambiar las %lld fotos"
+          }
+        }
+      }
+    },
     "Change what %@ may use there: Photos, and the local network to reach your cameras." : {
       "localizations" : {
         "es" : {
@@ -917,16 +917,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cambios"
-          }
-        }
-      }
-    },
-    "Changes go to all %lld photos. Each keeps its own crop." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Los cambios van a las %lld fotos. Cada una conserva su recorte."
           }
         }
       }
@@ -2311,16 +2301,6 @@
         }
       }
     },
-    "In another app" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "En otra app"
-          }
-        }
-      }
-    },
     "In the other app, open your post and choose Share, then Copy link." : {
       "localizations" : {
         "es" : {
@@ -2571,6 +2551,26 @@
         }
       }
     },
+    "Make the curve larger" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ampliar la curva"
+          }
+        }
+      }
+    },
+    "Make the curve smaller" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reducir la curva"
+          }
+        }
+      }
+    },
     "Manual" : {
       "localizations" : {
         "es" : {
@@ -2757,6 +2757,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nombre"
+          }
+        }
+      }
+    },
+    "Name of the app or site" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nombre de la app o web"
           }
         }
       }
@@ -3077,6 +3087,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No"
+          }
+        }
+      }
+    },
+    "Off, changes only go to the photo on screen. Each photo always keeps its own crop." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin marcar, los cambios solo van a la foto en pantalla. Cada foto conserva siempre su recorte."
           }
         }
       }

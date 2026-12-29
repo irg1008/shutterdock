@@ -8,7 +8,7 @@ struct EditorScreen: View {
     /// Gets the new photo when the edit was saved as a copy.
     private var saved: (String?) -> Void = { _ in }
     /// Changes all photos, once the editor is gone.
-    private var savedMany: (EditorModel.Many) -> Void = { _ in }
+    private var savedMany: (ManyEdits) -> Void = { _ in }
     @Environment(\.dismiss) private var dismiss
     @State private var model: EditorModel
     @State private var tool = Tool.looks
@@ -18,6 +18,7 @@ struct EditorScreen: View {
     @State private var showsOriginal = false
     @State private var asksDiscard = false
     @State private var showsCurves = false
+    @State private var hasLargeCurve = false
     @State private var channel = CurveChannel.all
     @State private var saves = 0
     @Environment(EditClipboard.self) private var clipboard
@@ -46,7 +47,7 @@ struct EditorScreen: View {
         _model = State(initialValue: EditorModel(assets: [asset], looks: looks, log: log))
     }
 
-    init(assets: [PHAsset], looks: LookStore, log: EditLog, savedMany: @escaping (EditorModel.Many) -> Void) {
+    init(assets: [PHAsset], looks: LookStore, log: EditLog, savedMany: @escaping (ManyEdits) -> Void) {
         self.savedMany = savedMany
         _model = State(initialValue: EditorModel(assets: assets, looks: looks, log: log))
     }
@@ -152,7 +153,7 @@ struct EditorScreen: View {
             } else if model.isMany {
                 Button("Save") {
                     saves += 1
-                    savedMany(model.many)
+                    savedMany(model.edits)
                     dismiss()
                 }
                 .buttonStyle(.glassProminent)
@@ -170,9 +171,22 @@ struct EditorScreen: View {
 
     /// Over the photo, so that both can be seen together.
     @ViewBuilder private var curve: some View {
-        if tool == .adjust, showsCurves, model.phase == .ready {
+        if isOnCurves {
             CurveGraph(curve: Binding { model.edit[keyPath: channel.path] } set: { model.edit[keyPath: channel.path] = $0 }, channel: channel)
-                .frame(width: 250, height: 250)
+                .frame(width: hasLargeCurve ? 270 : 170, height: hasLargeCurve ? 270 : 170)
+                .overlay(alignment: .bottomTrailing) {
+                    Button(
+                        hasLargeCurve ? "Make the curve smaller" : "Make the curve larger",
+                        systemImage: hasLargeCurve ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right"
+                    ) { withAnimation(.snappy) { hasLargeCurve.toggle() } }
+                        .labelStyle(.iconOnly)
+                        .font(.footnote.weight(.semibold))
+                        .frame(width: 34, height: 34)
+                        .background(.black.opacity(0.4), in: .circle)
+                        .contentShape(.rect.inset(by: -5))
+                        .buttonStyle(.plain)
+                        .offset(x: 42)
+                }
                 .padding(.bottom, 10)
                 .transition(.opacity)
         }
@@ -187,18 +201,29 @@ struct EditorScreen: View {
         }
     }
 
+    private var browsing: ZoomStage.Browsing? {
+        guard model.isMany else { return nil }
+        return ZoomStage.Browsing(
+            before: model.side(-1), after: model.side(1), canGoBack: model.canMove(-1), canGoOn: model.canMove(1),
+            go: { model.show(model.place + $0) }
+        )
+    }
+
+    private var isOnCurves: Bool { tool == .adjust && showsCurves && model.phase == .ready }
+
     /// Reaches behind the buttons and tools, where a zoomed photo and the cut-off part show.
     private var photo: some View {
         GeometryReader { space in
             let covered = space.safeAreaInsets
+            // Up a little, so that less of the photo is behind the curve.
+            let raised = EdgeInsets(top: covered.top, leading: covered.leading, bottom: covered.bottom + (isOnCurves ? 90 : 0), trailing: covered.trailing)
             ZStack {
                 if let whole = model.whole {
                     CropStage(whole: whole, crop: $model.edit.crop, isFree: cropsFreely, covered: covered).transition(.opacity)
                 } else if let picture = model.picture {
                     ZoomStage(
-                        picture: picture, original: model.before, covered: covered, margin: tool == .lens ? 36 : 0,
-                        light: light, handled: handled,
-                        swiped: model.isMany ? { model.show(model.place + $0) } : nil, showsOriginal: $showsOriginal
+                        picture: picture, original: model.before, covered: raised, margin: tool == .lens ? 36 : 0,
+                        light: light, handled: handled, browsing: browsing, showsOriginal: $showsOriginal
                     )
                         .transition(.opacity)
                 } else {
@@ -256,7 +281,7 @@ private struct PhotoStrip: View {
     let model: EditorModel
 
     var body: some View {
-        VStack(spacing: 4) {
+        VStack(spacing: 6) {
             ScrollViewReader { scroll in
                 ScrollView(.horizontal) {
                     LazyHStack(spacing: 6) {
@@ -281,12 +306,23 @@ private struct PhotoStrip: View {
                 .frame(height: 48)
                 .onChange(of: model.place) { withAnimation { scroll.scrollTo(model.place, anchor: .center) } }
             }
-            Text(model.isAuto ? "Auto balances each of the \(model.assets.count) photos by itself." : "Changes go to all \(model.assets.count) photos. Each keeps its own crop.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
-                .padding(.horizontal)
+            Button { model.changesAll.toggle() } label: {
+                HStack(spacing: 7) {
+                    Image(systemName: model.changesAll ? "checkmark.circle.fill" : "circle")
+                        .symbolRenderingMode(model.changesAll ? .palette : .monochrome)
+                        .foregroundStyle(model.changesAll ? AnyShapeStyle(.white) : AnyShapeStyle(.secondary), .orange)
+                        .contentTransition(.symbolEffect(.replace))
+                    Text("Change all \(model.assets.count) photos").foregroundStyle(model.changesAll ? .primary : .secondary)
+                }
+                .font(.subheadline.weight(.medium))
+                .padding(.horizontal, 12)
+                .frame(height: 34)
+                .contentShape(.capsule)
+            }
+            .buttonStyle(.plain)
+            .sensoryFeedback(.selection, trigger: model.changesAll)
+            .accessibilityAddTraits(model.changesAll ? .isSelected : [])
+            .accessibilityHint("Off, changes only go to the photo on screen. Each photo always keeps its own crop.")
         }
         .padding(.vertical, 6)
         .animation(.snappy(duration: 0.2), value: model.place)
@@ -437,6 +473,15 @@ private struct AdjustTool: View {
 
     private var isOnCurves: Bool { showsCurves?.wrappedValue == true }
     private var chosen: String? { isOnCurves ? nil : picked ?? settings[0].name }
+    private var isOnAuto: Bool { chosen == "Auto" }
+
+    /// Turns it on, and with another tap off. Coming from another tool only shows its slider.
+    private func tapAuto() {
+        let wasOnAuto = isOnAuto
+        picked = "Auto"
+        showsCurves?.wrappedValue = false
+        if model.autoAmount == nil { model.setAuto(1) } else if wasOnAuto { model.setAuto(nil) }
+    }
 
     private func tile(_ name: String, _ symbol: String, isOn: Bool, isPaused: Bool, isChanged: Bool) -> some View {
         VStack(spacing: 5) {
@@ -452,23 +497,24 @@ private struct AdjustTool: View {
                         Circle().fill(.tint).frame(width: 8, height: 8)
                     }
                 }
-            Text(name.translated).font(.caption).lineLimit(1)
+            Text(name.translated).font(.caption).lineLimit(1).minimumScaleFactor(0.75)
         }
-        .frame(width: 74)
+        .frame(width: 64)
         .foregroundStyle(isOn ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
     }
 
     var body: some View {
         VStack(spacing: 14) {
             ScrollView(.horizontal) {
-                HStack(spacing: 6) {
+                HStack(spacing: 2) {
                     if let showsCurves {
-                        Button { withAnimation(.snappy) { model.toggleAuto() } } label: {
-                            tile("Auto", "wand.and.stars", isOn: model.isAuto, isPaused: false, isChanged: false)
+                        Button { withAnimation(.snappy) { tapAuto() } } label: {
+                            tile("Auto", "wand.and.stars", isOn: isOnAuto, isPaused: false, isChanged: model.autoAmount ?? 0 > 0)
                         }
                         .buttonStyle(.plain)
-                        .accessibilityAddTraits(model.isAuto ? .isSelected : [])
-                        .sensoryFeedback(.selection, trigger: model.isAuto)
+                        .accessibilityAddTraits(isOnAuto ? .isSelected : [])
+                        .accessibilityValue(model.autoAmount == nil ? "Off".translated : "On".translated)
+                        .sensoryFeedback(.selection, trigger: model.autoAmount == nil)
                         Button { withAnimation(.snappy) { showsCurves.wrappedValue = true } } label: {
                             tile("Curves", "point.topleft.down.to.point.bottomright.curvepath", isOn: isOnCurves, isPaused: false, isChanged: model.edit.color.curves != Curves())
                         }
@@ -494,10 +540,37 @@ private struct AdjustTool: View {
             .scrollIndicators(.hidden)
             if let channel, isOnCurves {
                 CurveChannels(edit: model.edit, channel: channel) { model.edit[keyPath: channel.wrappedValue.path] = Curve() }
+            } else if isOnAuto {
+                AutoSlider(model: model)
             } else if let setting = settings.first(where: { $0.name == chosen }) {
                 LabeledSlider(model: model, name: setting.name, path: setting.path, range: setting.range)
             }
         }
+    }
+}
+
+/// How much of Auto is used. In the middle is what it found best.
+private struct AutoSlider: View {
+    let model: EditorModel
+    @State private var isTouched = false
+
+    private static let magnet = Magnet(range: 0...2, usual: 1)
+    private var amount: Double { model.autoAmount ?? 0 }
+
+    var body: some View {
+        HStack(spacing: 14) {
+            Slider(value: Binding { Self.magnet.place(of: amount) } set: { model.setAuto(Self.magnet.value(at: $0)) }, in: 0...2) {
+                Text("Auto")
+            } onEditingChanged: { isTouched = $0 }
+            .sensoryFeedback(.selection, trigger: amount == 1) { _, isUsual in isUsual && isTouched }
+            Button(model.autoAmount == nil ? "Off".translated : (amount * 100).formatted(.number.precision(.fractionLength(0)))) { model.setAuto(1) }
+                .font(.subheadline.weight(.medium))
+                .monospacedDigit()
+                .frame(width: 48, alignment: .trailing)
+                .accessibilityLabel("Set \("Auto".translated) back")
+        }
+        .frame(height: 32)
+        .padding(.horizontal)
     }
 }
 

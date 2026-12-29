@@ -317,6 +317,8 @@ struct DownloadBar: View {
                     .glassEffect(.regular, in: .rect(cornerRadius: 30))
                     .padding(.horizontal)
                     .padding(.bottom, 4)
+                    // Work that is going on has a button to stop it instead.
+                    .modifier(SwipeAway(isOn: stage == .message) { model.notice = nil })
                     // Slides in and out like a notification.
                     .transition(reducesMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
             }

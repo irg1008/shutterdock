@@ -55,7 +55,8 @@ nonisolated struct PhotoSource: @unchecked Sendable {
     struct Change: @unchecked Sendable {
         let asset: PHAsset
         let edit: PhotoEdit
-        fileprivate let output: PHContentEditingOutput
+        /// Nil to go back to the original.
+        fileprivate let output: PHContentEditingOutput?
     }
 
     /// Changes the photo itself.
@@ -65,6 +66,7 @@ nonisolated struct PhotoSource: @unchecked Sendable {
 
     /// Draws the photo with its edit, for `apply`.
     func change(_ edit: PhotoEdit, grade: Grade, with context: CIContext) throws -> Change {
+        if edit == PhotoEdit(), isChanged { return Change(asset: asset, edit: edit, output: nil) }
         guard let original = image() else { throw CocoaError(.fileReadCorruptFile) }
         return try change(edit) { try PhotoFile.write(edit.apply(to: original, grade: grade), like: original, to: $0, with: context) }
     }
@@ -82,7 +84,10 @@ nonisolated struct PhotoSource: @unchecked Sendable {
     static func apply(_ changes: [Change]) async throws {
         guard !changes.isEmpty else { return }
         try await PHPhotoLibrary.shared().performChanges {
-            for change in changes { PHAssetChangeRequest(for: change.asset).contentEditingOutput = change.output }
+            for change in changes {
+                let request = PHAssetChangeRequest(for: change.asset)
+                if let output = change.output { request.contentEditingOutput = output } else { request.revertAssetContentToOriginal() }
+            }
         }
     }
 

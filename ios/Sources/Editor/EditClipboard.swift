@@ -36,15 +36,26 @@ final class BatchEdit {
     }
 
     func paste(_ edit: PhotoEdit, onto assets: [PHAsset], looks: LookStore, log: EditLog, library: LibraryModel) {
-        apply(EditorModel.Many(edit: edit, isForAll: true, crops: [:]), to: assets, looks: looks, log: log, library: library)
+        var copied = edit
+        var problem: String?
+        if let look = copied.look, looks.cube(look) == nil {
+            copied.look = nil
+            problem = String(localized: "The copied look was deleted, so the photos got the rest of the edit.")
+        }
+        apply(ManyEdits(pasting: copied), to: assets, looks: looks, log: log, library: library, problem: problem)
     }
 
-    func apply(_ many: EditorModel.Many, to assets: [PHAsset], looks: LookStore, log: EditLog, library: LibraryModel) {
-        let photos = assets.filter { $0.mediaType == .image && (many.isForAll || many.crops[$0.localIdentifier] != nil) }
+    /// The edits are for these photos, in this order.
+    func apply(_ many: ManyEdits, to assets: [PHAsset], looks: LookStore, log: EditLog, library: LibraryModel, problem: String? = nil) {
+        let photos = assets.enumerated().filter { place, asset in
+            guard asset.mediaType == .image else { return false }
+            // The ones that never opened in the editor get what was changed for all.
+            return many.photos[place].map { $0.edit != $0.own } ?? many.changesAll
+        }
         guard task == nil, !photos.isEmpty else { return }
         progress = (0, photos.count)
         task = Task {
-            let missed = await run(many, photos, looks, log)
+            let missed = await run(many, photos.map { ($0.offset, $0.element) }, looks, log) ?? problem
             if Task.isCancelled { message = String(localized: "Stopped. The photos that were done keep the edit.") } else if let missed { message = missed }
             progress = nil
             task = nil
@@ -53,40 +64,51 @@ final class BatchEdit {
     }
 
     /// Returns what went wrong, if anything did.
-    private func run(_ many: EditorModel.Many, _ photos: [PHAsset], _ looks: LookStore, _ log: EditLog) async -> String? {
-        var copied = many.edit
-        var problem: String?
-        let base = copied.look.flatMap(looks.cube)
-        if copied.look != nil, base == nil {
-            copied.look = nil
-            problem = String(localized: "The copied look was deleted, so the photos got the rest of the edit.")
-        }
-        let edit = copied
-        let grade = await Task.detached(priority: .userInitiated) { Grade(edit, look: base) }.value
+    private func run(_ many: ManyEdits, _ photos: [(place: Int, asset: PHAsset)], _ looks: LookStore, _ log: EditLog) async -> String? {
         let context = CIContext(options: [.cacheIntermediates: false])
         var failed = 0
+        // Many photos in a row often have the same colors.
+        var known: (color: ColorEdit, look: String?, strength: Double, value: Grade)?
         for start in stride(from: 0, to: photos.count, by: Self.groupSize) {
             var ready: [PhotoSource.Change] = []
-            for asset in photos[start..<min(start + Self.groupSize, photos.count)] {
+            for (place, asset) in photos[start..<min(start + Self.groupSize, photos.count)] {
                 guard !Task.isCancelled else { return nil }
-                let caption = await Self.caption(of: asset, for: copied)
-                let source = await Task.detached(priority: .userInitiated) { await PhotoSource.open(asset) }.value
-                var own = source?.edit ?? PhotoEdit()
-                if let crop = many.crops[asset.localIdentifier] { own.crop = crop }
-                let new = many.isForAll ? edit.pasted(onto: own, caption: caption) : own
-                let isShared = many.isForAll && !many.isAuto
-                let look = isShared ? nil : new.look.flatMap(looks.cube)
-                let change = await Task.detached(priority: .userInitiated) { () -> PhotoSource.Change? in
-                    guard !isShared else { return try? source?.change(new, grade: grade, with: context) }
-                    var new = new
-                    // The size that the editor shows, for the same result.
-                    if many.isAuto, let photo = source?.image(longestSide: 2200) { new.color = new.color.balanced(for: photo, with: context) }
-                    return try? source?.change(new, grade: Grade(new, look: look), with: context)
-                }.value
+                defer { progress?.done += 1 }
+                guard let source = await Task.detached(priority: .userInitiated, operation: { await PhotoSource.open(asset) }).value else {
+                    failed += 1
+                    continue
+                }
+                let own = source.edit ?? PhotoEdit()
+                var new: PhotoEdit
+                if let photo = many.photos[place] {
+                    new = photo.edit
+                } else {
+                    let usesAuto = many.usesAuto
+                    let balance = await Task.detached(priority: .userInitiated) { () -> ColorEdit in
+                        // The size that the editor shows, for the same result.
+                        guard usesAuto, let photo = source.image(longestSide: 2200) else { return ColorEdit() }
+                        return ColorEdit().balanced(for: photo, with: context)
+                    }.value
+                    // Reading it takes time, so only for a frame that shows it.
+                    let caption = many.usesCaption ? await PhotoLibrary.caption(of: asset.localIdentifier) : nil
+                    new = many.changed(own: own, balance: balance, caption: caption).edit
+                }
+                let look = new.look.flatMap(looks.cube)
+                if look == nil { new.look = nil }
+                guard new != own else { continue }
+                let edit = new
+                let grade: Grade
+                if let known, known.color == edit.color, known.look == edit.look, known.strength == edit.strength {
+                    grade = known.value
+                } else {
+                    grade = await Task.detached(priority: .userInitiated) { Grade(edit, look: look) }.value
+                    known = (edit.color, edit.look, edit.strength, grade)
+                }
+                let change = await Task.detached(priority: .userInitiated) { try? source.change(edit, grade: grade, with: context) }.value
                 if let change { ready.append(change) } else { failed += 1 }
-                progress?.done += 1
             }
             guard !Task.isCancelled else { return nil }
+            guard !ready.isEmpty else { continue }
             do {
                 let changes = ready
                 try await Task.detached(priority: .userInitiated) { try await PhotoSource.apply(changes) }.value
@@ -96,13 +118,7 @@ final class BatchEdit {
             }
         }
         if failed > 0 { return String(localized: "Some photos couldn't be opened (\(failed)), so they didn't change.") }
-        return problem
-    }
-
-    /// Reading it takes time, so only for a frame that shows it.
-    private static func caption(of asset: PHAsset, for edit: PhotoEdit) async -> Frame.Caption? {
-        guard edit.frame.caption != nil else { return nil }
-        return await PhotoLibrary.caption(of: asset.localIdentifier)
+        return nil
     }
 }
 

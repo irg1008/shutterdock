@@ -175,6 +175,7 @@ struct NoticeBar: View {
         .glassEffect(.regular, in: .rect(cornerRadius: 28))
         .padding(.horizontal)
         .padding(.bottom, 6)
+        .modifier(SwipeAway { if library.notice?.id == notice.id { library.notice = nil } })
         .transition(.move(edge: .bottom).combined(with: .opacity))
         .task(id: notice.id) {
             try? await Task.sleep(for: .seconds(6))

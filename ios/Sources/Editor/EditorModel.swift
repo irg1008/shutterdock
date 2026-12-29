@@ -32,28 +32,33 @@ final class EditorModel {
     var edit = PhotoEdit() {
         didSet {
             guard edit != oldValue else { return }
-            remember(oldValue)
+            if !isSyncing, phase == .ready {
+                remember()
+                edits.change(drawnFor, to: edit, all: isForAll)
+            }
             draw()
         }
     }
 
-    private struct Step { let place: Int; let edit: PhotoEdit }
+    /// How the edits were, and the photo that was on screen when they changed.
+    private struct Step { let place: Int; let edits: ManyEdits }
 
     /// Earlier edits, to step back to, and the ones stepped back from.
     private var past: [Step] = []
     private var future: [Step] = []
     /// Where the change that is still going on started. All of a slider's movement is one step.
-    private var stepStart: PhotoEdit?
+    private var stepStart: ManyEdits?
     private var stepEnd: Task<Void, Never>?
-    private var isStepping = false
+    /// While `edit` follows `edits`, and not the other way round.
+    private var isSyncing = false
 
     var canUndo: Bool { !past.isEmpty || stepStart != nil }
     var canRedo: Bool { !future.isEmpty }
 
-    private func remember(_ old: PhotoEdit) {
-        guard phase == .ready, !isStepping else { return }
+    /// Call this before a change.
+    private func remember() {
         future = []
-        if stepStart == nil { stepStart = old }
+        if stepStart == nil { stepStart = edits }
         stepEnd?.cancel()
         stepEnd = Task {
             try? await Task.sleep(for: .seconds(0.6))
@@ -63,7 +68,7 @@ final class EditorModel {
 
     private func finishStep() {
         stepEnd?.cancel()
-        if let stepStart, stepStart != edit { past.append(Step(place: drawnFor, edit: stepStart)) }
+        if let stepStart, stepStart != edits { past.append(Step(place: drawnFor, edits: stepStart)) }
         stepStart = nil
     }
 
@@ -78,27 +83,44 @@ final class EditorModel {
 
     private func step(from steps: inout [Step], to others: inout [Step]) {
         while let step = steps.popLast() {
-            // How another photo was cropped stays with that photo.
-            let new = step.place == drawnFor ? step.edit : step.edit.pasted(onto: edit, caption: caption)
-            guard new != edit else { continue }
-            others.append(Step(place: drawnFor, edit: edit))
-            replace(with: new)
+            var new = step.edits
+            // Photos that the editor opened since then stay open.
+            new.adopt(edits)
+            guard new != edits else { continue }
+            let isSeen = new.photos[drawnFor]?.edit != edits.photos[drawnFor]?.edit
+            others.append(Step(place: step.place, edits: edits))
+            edits = new
+            paused = [:]
+            sync()
+            // What changed was on another photo.
+            if !isSeen { show(step.place) }
             return
         }
     }
 
-    /// Without counting as a step of its own.
-    private func replace(with other: PhotoEdit) {
-        isStepping = true
-        paused = [:]
-        edit = other
-        isStepping = false
+    /// Brings what was changed in `edits` to the screen.
+    private func sync() {
+        guard let now = edits.photos[drawnFor]?.edit else { return }
+        isSyncing = true
+        edit = now
+        isSyncing = false
+    }
+
+    /// Changes the edits in a way that a new value of `edit` can't.
+    private func change(_ work: (inout ManyEdits) -> Void) {
+        remember()
+        work(&edits)
+        sync()
     }
 
     // MARK: - Many photos
 
-    /// All of them get the edit, except for the crop, which each has for itself.
     let assets: [PHAsset]
+    /// What to change once the editor closes.
+    private(set) var edits = ManyEdits()
+    /// Whether changes go to all photos, or only to the one on screen.
+    var changesAll = true
+    private var isForAll: Bool { isMany && changesAll }
     /// The one on screen.
     private(set) var place = 0
     /// While the next photo opens.
@@ -110,82 +132,81 @@ final class EditorModel {
         let small: CIImage
         let before: CGImage?
         let caption: Frame.Caption?
+        /// What Auto does to it.
+        let balance: ColorEdit
     }
 
     private struct Unopened: Error { let text: String }
 
     /// The last few, since each takes some 15 MB.
     private var loaded: [(place: Int, photo: Loaded)] = []
-    private var crops: [Int: Crop] = [:]
-    private var cropsBefore: [Int: Crop] = [:]
     private var switching: Task<Void, Never>?
+    /// The photos before and after this one, to swipe to.
+    private(set) var sides: [Int: CGImage] = [:]
+    private var sidesTask: Task<Void, Never>?
 
-    /// What to change once the editor closes.
-    struct Many {
-        let edit: PhotoEdit
-        /// False when only crops changed. Then every photo keeps the rest of its own edit.
-        let isForAll: Bool
-        /// Auto gives every photo its own light and color.
-        var isAuto = false
-        let crops: [String: Crop]
-    }
-
-    var many: Many {
-        var all = crops
-        if !isSwitching { all[place] = edit.crop }
-        let changed = all.filter { $0.value != cropsBefore[$0.key] }
-        let common = shared(edit)
-        return Many(
-            edit: edit, isForAll: common != PhotoEdit() || common != shared(opened), isAuto: isAuto,
-            crops: Dictionary(uniqueKeysWithValues: changed.map { (assets[$0.key].localIdentifier, $0.value) })
-        )
-    }
-
-    /// Without what belongs to one photo.
-    private func shared(_ edit: PhotoEdit) -> PhotoEdit { edit.pasted(onto: PhotoEdit(), caption: Frame.Caption(title: "", line: "")) }
+    func side(_ step: Int) -> CGImage? { sides[place + step] }
+    func canMove(_ step: Int) -> Bool { phase == .ready && assets.indices.contains(place + step) }
 
     func show(_ next: Int) {
         guard phase == .ready, assets.indices.contains(next), next != place else { return }
+        // Turned off only to compare.
+        for (path, value) in paused { edits.changeOne(drawnFor) { $0[keyPath: path] = value } }
+        paused = [:]
+        sync()
         finishStep()
-        if !isSwitching { crops[place] = edit.crop }
         place = next
         isSwitching = true
+        if let side = sides[next] { picture = side }
+        sidesTask?.cancel()
         switching?.cancel()
         switching = Task {
             let result = await load(next)
             guard !Task.isCancelled else { return }
-            defer { if !Task.isCancelled { isSwitching = false } }
+            isSwitching = false
             switch result {
-            case .success(let photo):
-                let color = isAuto ? await balanced(edit.color, photo.small) : nil
-                guard !Task.isCancelled else { return }
-                use(photo, color)
+            case .success(let photo): use(photo)
             case .failure(let failure):
                 problem = failure.text
-                // Its crop must not end up on the photo that couldn't be opened.
                 place = drawnFor
+                draw(again: true)
             }
         }
     }
 
-    private func use(_ photo: Loaded, _ balanced: ColorEdit?) {
-        // With the photo it was made on.
-        finishStep()
+    private func use(_ photo: Loaded) {
         (source, small, before, caption) = (photo.source, photo.small, photo.before, photo.caption)
-        let own = photo.source.edit?.crop ?? Crop()
-        if cropsBefore[place] == nil { cropsBefore[place] = own }
-        var other = PhotoEdit()
-        other.crop = crops[place] ?? own
+        take(photo, at: place)
         drawnFor = place
-        isStepping = true
-        var next = edit.pasted(onto: other, caption: caption)
-        if let balanced {
-            next.color = balanced
-            auto?.after = balanced
+        sync()
+        draw(again: true)
+    }
+
+    private func take(_ photo: Loaded, at place: Int) {
+        var own = photo.source.edit ?? PhotoEdit()
+        if let look = own.look, looks.cube(look) == nil { own.look = nil }
+        edits.open(place, own: own, balance: photo.balance, caption: photo.caption)
+    }
+
+    /// Draws the neighbors as they look now, once nothing changes for a moment.
+    private func prepareSides() {
+        sidesTask?.cancel()
+        guard isMany else { return }
+        let middle = place
+        sidesTask = Task {
+            try? await Task.sleep(for: .seconds(0.3))
+            let places = [middle + 1, middle - 1].filter(assets.indices.contains)
+            sides = sides.filter { places.contains($0.key) }
+            for place in places {
+                guard !Task.isCancelled, case .success(let photo) = await load(place), !Task.isCancelled else { continue }
+                take(photo, at: place)
+                guard let edit = edits.photos[place]?.edit else { continue }
+                let base = edit.look.flatMap(looks.cube)
+                let grade = await Task.detached { Grade(edit, look: base) }.value
+                let image = await Self.render(edit, photo.small.fitted(to: 1200), grade, context)
+                if !Task.isCancelled { sides[place] = image }
+            }
         }
-        edit = next
-        isStepping = false
-        draw()
     }
 
     private func load(_ place: Int) async -> Result<Loaded, Unopened> {
@@ -208,59 +229,48 @@ final class EditorModel {
         let before = await Self.render(PhotoEdit(), small, Grade(PhotoEdit(), look: nil), context)
         // Only many photos wait for it, since it reads the file a second time.
         let caption = isMany ? await PhotoLibrary.caption(of: asset.localIdentifier) : nil
-        let photo = Loaded(source: source, small: small, before: before, caption: caption)
-        if isMany { loaded = loaded.suffix(3) + [(place, photo)] }
+        let balance = await Task.detached(priority: .userInitiated) { ColorEdit().balanced(for: small, with: context) }.value
+        let photo = Loaded(source: source, small: small, before: before, caption: caption, balance: balance)
+        if isMany { loaded = loaded.filter { $0.place != place }.suffix(3) + [(place, photo)] }
         return .success(photo)
     }
 
     // MARK: - Auto
 
-    private var auto: (before: ColorEdit, after: ColorEdit)?
-    var isAuto: Bool { auto?.after == edit.color }
+    /// How much of Auto is on, where 1 is what it found best. Nil without it, or once its values were changed by hand.
+    var autoAmount: Double? { edits.photos[drawnFor]?.autoAmount }
 
-    private func balanced(_ color: ColorEdit, _ photo: CIImage) async -> ColorEdit {
-        let context = self.context
-        return await Task.detached(priority: .userInitiated) { color.balanced(for: photo, with: context) }.value
-    }
-
-    /// Balances light and color, or takes that back.
-    func toggleAuto() {
-        if let auto, isAuto {
-            paused = [:]
-            edit.color = auto.before
-            return
-        }
-        guard let small else { return }
-        Task {
-            let (before, now) = (edit.color, place)
-            let after = await balanced(before, small)
-            guard now == place, edit.color == before else { return }
-            paused = [:]
-            auto = (before, after)
-            edit.color = after
-        }
+    /// Nil takes it back.
+    func setAuto(_ amount: Double?) {
+        guard phase == .ready, amount != autoAmount else { return }
+        paused = [:]
+        change { $0.setAuto(amount, at: drawnFor, all: isForAll) }
     }
 
     func paste(_ copied: PhotoEdit) {
-        var pasted = copied.pasted(onto: edit, caption: caption)
+        var pasted = copied
         if let look = pasted.look, looks.cube(look) == nil {
             pasted.look = nil
             problem = String(localized: "The copied look was deleted, so this is the rest of the edit.")
         }
         paused = [:]
-        edit = pasted
+        change { $0.replace(drawnFor, with: pasted, all: isForAll) }
     }
 
     /// Turned off for a moment to compare, with the values to go back to.
     private(set) var paused: [WritableKeyPath<PhotoEdit, Double>: Double] = [:]
 
     func togglePause(_ path: WritableKeyPath<PhotoEdit, Double>) {
-        if let value = paused.removeValue(forKey: path) {
-            edit[keyPath: path] = value
-        } else if edit[keyPath: path] != 0 {
+        let value: Double
+        if let kept = paused.removeValue(forKey: path) {
+            value = kept
+        } else {
+            guard edit[keyPath: path] != 0 else { return }
             paused[path] = edit[keyPath: path]
-            edit[keyPath: path] = 0
+            value = 0
         }
+        // Only here, since other photos can have another value to go back to.
+        change { $0.changeOne(drawnFor) { $0[keyPath: path] = value } }
     }
 
     func set(_ path: WritableKeyPath<PhotoEdit, Double>, to value: Double) {
@@ -282,7 +292,10 @@ final class EditorModel {
 
     func clear() {
         paused = [:]
-        edit = PhotoEdit()
+        change {
+            $0.changeOne(drawnFor) { $0 = PhotoEdit() }
+            if isForAll { $0.replace(drawnFor, with: PhotoEdit(), all: true) }
+        }
     }
 
     var isCropping = false {
@@ -317,7 +330,6 @@ final class EditorModel {
         return shown
     }
 
-    private var opened = PhotoEdit()
     private var source: PhotoSource?
     private var small: CIImage?
     /// The photo that `small` belongs to.
@@ -338,11 +350,7 @@ final class EditorModel {
         return edit.crop.turns % 2 == 0 ? size : CGSize(width: size.height, height: size.width)
     }
 
-    var hasChanges: Bool {
-        guard isMany else { return edit != opened }
-        let changes = many
-        return changes.isForAll || !changes.crops.isEmpty
-    }
+    var hasChanges: Bool { edits.hasChanges(of: assets.count) }
 
     func open() async {
         guard source == nil else { return }
@@ -356,16 +364,19 @@ final class EditorModel {
         let source = photo.source
         (self.source, small, before, caption) = (source, photo.small, photo.before, photo.caption)
         isChanged = source.isChanged
-        opened = source.edit ?? PhotoEdit()
-        if let look = opened.look, looks.cube(look) == nil {
+        if let look = source.edit?.look, looks.cube(look) == nil {
             problem = String(localized: "The look used last time was deleted, so it's not shown.")
-            opened.look = nil
         }
-        cropsBefore[0] = opened.crop
-        edit = opened
+        // The list of edits is gone after installing the app again, but the photo still has its own.
+        if let edit = source.edit { log.recover(source.asset, edit) }
+        take(photo, at: 0)
+        sync()
         phase = .ready
         draw()
-        if !isMany { caption = await PhotoLibrary.caption(of: assets[0].localIdentifier) }
+        if !isMany {
+            caption = await PhotoLibrary.caption(of: assets[0].localIdentifier)
+            edits.setCaption(caption, at: 0)
+        }
         await loadSamples()
     }
 
@@ -392,23 +403,29 @@ final class EditorModel {
         }
     }
 
+    /// Counts the times a photo came back on screen, which can need a new drawing of the same edit.
+    private var turn = 0
+
     /// Draws the newest change, and skips the ones it can't keep up with.
-    private func draw() {
+    private func draw(again: Bool = false) {
+        if again { turn += 1 }
         guard drawing == nil, small != nil else { return }
         drawing = Task {
-            var drawn: Shown?
-            while drawn != shown, let small {
-                let now = shown
+            var drawn: (Shown, Int)?
+            while drawn?.0 != shown || drawn?.1 != turn, let small {
+                let (now, nowTurn) = (shown, turn)
                 let grade = await currentGrade()
                 if now.isWhole {
-                    if let image = await Self.renderWhole(now.edit, small, grade, context) { whole = image }
-                } else if let image = await Self.render(now.edit, small, grade, context) {
+                    if let image = await Self.renderWhole(now.edit, small, grade, context), now.place == place { whole = image }
+                } else if let image = await Self.render(now.edit, small, grade, context), now.place == place {
+                    // Another photo can be on screen by now.
                     picture = image
                     whole = nil
                 }
-                drawn = now
+                drawn = (now, nowTurn)
             }
             drawing = nil
+            prepareSides()
         }
     }
 
