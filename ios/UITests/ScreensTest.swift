@@ -557,7 +557,13 @@ final class ScreensTest: XCTestCase {
         for _ in 0..<4 where !make.exists || make.frame.maxY > app.searchFields.firstMatch.frame.minY { app.swipeUp(velocity: .slow) }
         make.tap()
         XCTAssert(app.alerts.textFields.firstMatch.waitForExistence(timeout: 10))
-        app.alerts.textFields.firstMatch.typeText("Mine")
+        let named = app.alerts.textFields.firstMatch
+        for _ in 0..<3 where named.value as? String != "Mine" {
+            // What is typed before the keyboard is up gets lost.
+            named.tap()
+            XCTAssert(app.keyboards.firstMatch.waitForExistence(timeout: 10))
+            named.typeText("Mine")
+        }
         app.alerts.buttons["Save"].tap()
         XCTAssert(app.alerts.firstMatch.waitForNonExistence(timeout: 10))
         // The keyboard can scroll the list back up, and buttons further down don't exist yet.
