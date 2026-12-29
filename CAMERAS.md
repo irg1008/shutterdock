@@ -30,7 +30,7 @@ A ✅ here means that at least one model of the series is confirmed above.
 | | Lumix S (full frame) | 🔜 |
 | **Canon** | EOS R, EOS, PowerShot | 🔜 |
 | **Sony** | Alpha, RX, ZV | 🔜 |
-| **OM System** | OM, PEN, Tough | 🔜 |
+| **OM System** | OM, Olympus OM-D, PEN, Tough | 🔜 |
 | **Leica** | M, Q, SL | 🔜 |
 | **GoPro** | HERO, MAX | 🔜 |
 | **DJI** | Osmo | 🔜 |
