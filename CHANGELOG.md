@@ -20,7 +20,7 @@ Versions follow [semantic versioning](https://semver.org): the last number is fo
 
 ### Fixed
 
-- The titles of Cameras and Library stay on the left while scrolling.
+- The titles of Cameras and Library start large on the page, and stay on the left of the bar while scrolling.
 - Albums are no longer cut off when you hold them, or hold a photo over them.
 - The ticks on chosen photos are always orange.
 

@@ -49,16 +49,21 @@ final class ScreensTest: XCTestCase {
         brightness(at: CGPoint(x: app.frame.midX, y: app.buttons["Cancel"].firstMatch.frame.maxY + 30))
     }
 
-    /// The title stays on the left while scrolling.
-    private func checkTitle(_ name: String) {
-        let title = app.navigationBars[name].staticTexts[name].firstMatch
+    /// The large title is part of the page. Scrolling brings a small one to the left of the bar.
+    private func checkTitle(_ name: String, scrolls: Bool) {
+        let title = app.scrollViews.staticTexts[name].firstMatch
+        let small = app.navigationBars[name].staticTexts[name].firstMatch
         XCTAssert(title.waitForExistence(timeout: 10))
-        XCTAssertLessThan(title.frame.minX, 40)
-        app.scrollViews.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7))
-            .press(forDuration: 0.05, thenDragTo: app.scrollViews.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)), withVelocity: .slow, thenHoldForDuration: 0)
-        shot("97-title-\(name)", settles: false)
-        XCTAssertLessThan(title.frame.minX, 40)
-        XCTAssertEqual(app.navigationBars[name].staticTexts.matching(NSPredicate(format: "label == %@", name)).count, 1)
+        XCTAssertLessThan(title.frame.minX, 30)
+        XCTAssertGreaterThan(title.frame.height, 30)
+        XCTAssertGreaterThanOrEqual(title.frame.minY, app.navigationBars[name].frame.maxY - 10)
+        XCTAssertFalse(small.exists)
+        shot("97-title-\(name)")
+        guard scrolls else { return }
+        app.swipeUp()
+        XCTAssert(small.waitForExistence(timeout: 10))
+        XCTAssertLessThan(small.frame.minX, 40)
+        shot("98-title-\(name)-scrolled")
     }
 
     /// The tick of a chosen photo is orange.
@@ -326,6 +331,9 @@ final class ScreensTest: XCTestCase {
         let all = app.staticTexts.matching(NSPredicate(format: "label MATCHES '(59 items saved|58 items saved, 1 left).*'")).firstMatch
         XCTAssert(all.waitForExistence(timeout: 180))
         shot("27-whole-card")
+        app.navigationBars.buttons.firstMatch.tap()
+        app.tabBars.buttons["Library"].tap()
+        checkTitle("Library", scrolls: true)
     }
 
     func testRawCameras() {
@@ -1085,10 +1093,10 @@ final class ScreensTest: XCTestCase {
 
         // A pinch puts more photos in a row, and spreading the fingers fewer.
         let usual = photo("DSCF2350").frame.width
-        app.scrollViews.firstMatch.pinch(withScale: 0.6, velocity: -1)
+        photo("DSCF2346").pinch(withScale: 0.5, velocity: -1)
         wait(for: [expectation(for: NSPredicate { _, _ in self.photo("DSCF2350").frame.width < usual - 10 }, evaluatedWith: nil)], timeout: 10)
         shot("90-more-per-row")
-        app.scrollViews.firstMatch.pinch(withScale: 2.5, velocity: 2)
+        photo("DSCF2346").pinch(withScale: 3, velocity: 2)
         wait(for: [expectation(for: NSPredicate { _, _ in self.photo("DSCF2350").frame.width > usual + 10 }, evaluatedWith: nil)], timeout: 10)
         shot("91-fewer-per-row")
         app.buttons["Filter"].tap()
@@ -1158,9 +1166,9 @@ final class ScreensTest: XCTestCase {
         // Tapping the open tab goes back to its start.
         app.tabBars.buttons["Library"].tap()
         XCTAssert(app.buttons["New album"].waitForExistence(timeout: 10))
-        checkTitle("Library")
+        checkTitle("Library", scrolls: false)
         app.tabBars.buttons["Cameras"].tap()
-        checkTitle("Cameras")
+        checkTitle("Cameras", scrolls: false)
 
         // The menu of the app's icon.
         XCUIDevice.shared.press(.home)

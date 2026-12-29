@@ -126,6 +126,7 @@ struct GalleryScreen: View {
                 ProgressView().padding(30).task(id: model.shots.count) { await model.loadMore() }
             }
         }
+        .pinchesPhotos(touch)
         .safeAreaBar(edge: .bottom) {
             DownloadBar(model: model, shots: model.selectedShots, offersNew: !model.isSelecting)
         }

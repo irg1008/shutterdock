@@ -32,7 +32,9 @@ struct LibraryScreen: View {
                             Button("Add iPhone photos", systemImage: "plus") { isPicking = true }.buttonStyle(.glassProminent)
                         }
                         .navigationTitle("Library")
-                        .leadingTitle(String(localized: "Library"))
+                        .toolbarTitleDisplayMode(.inline)
+                        .toolbar { ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1) }.sharedBackgroundVisibility(.hidden) }
+                        .safeAreaInset(edge: .top) { PageTitle(title: String(localized: "Library")).padding(.horizontal) }
                     }
                 } else if library.access != .notDetermined {
                     noAccess.navigationTitle("Library")
@@ -339,7 +341,11 @@ private struct AlbumPhotos<Header: View>: View {
     private var grid: some View {
         ScrollViewReader { scroll in
             ScrollView {
-                header.id("top")
+                VStack(spacing: 12) {
+                    if isLibrary { PageTitle(title: title).padding(.horizontal) }
+                    header
+                }
+                .id("top")
                 LazyVGrid(columns: PhotosPerRow.columns(perRow), spacing: 2) {
                     ForEach(groups) { group in
                         Section {
@@ -374,6 +380,8 @@ private struct AlbumPhotos<Header: View>: View {
                     ))
                 }
             }
+            .leadingTitle(title, isOn: isLibrary && !isSelecting)
+            .pinchesPhotos(touch)
             .noticesDraggedPhotos()
             .onChange(of: library.restarts) {
                 guard library.tab == .library else { return }
@@ -414,7 +422,7 @@ private struct AlbumPhotos<Header: View>: View {
     private var screen: some View {
         grid
             .navigationTitle(isSelecting ? String(localized: "\(selection.count) selected") : title)
-            .leadingTitle(title, isOn: !isSelecting && isDownloads && camera == nil)
+            .toolbarTitleDisplayMode(.inline)
             .navigationBarBackButtonHidden(isSelecting)
             .sensoryFeedback(.selection, trigger: selection) { _, _ in isSelecting }
             .sensoryFeedback(.success, trigger: clipboard.edit)

@@ -39,6 +39,7 @@ struct CamerasScreen: View {
             ScrollViewReader { scroll in
                 ScrollView {
                     VStack(spacing: 12) {
+                        PageTitle(title: String(localized: "Cameras"))
                         if brands.isEmpty {
                             Text("Which camera do you have?")
                                 .font(.title3.weight(.semibold))
@@ -63,6 +64,7 @@ struct CamerasScreen: View {
                     .animation(.snappy, value: brands)
                     .id("top")
                 }
+                .leadingTitle(String(localized: "Cameras"))
                 .onChange(of: library.restarts) {
                     guard library.tab == .cameras else { return }
                     opened = nil
@@ -71,7 +73,7 @@ struct CamerasScreen: View {
             }
             .onChange(of: actions.wanted, initial: true) { run() }
             .navigationTitle("Cameras")
-            .leadingTitle(String(localized: "Cameras"))
+            .toolbarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Settings", systemImage: "gearshape") { showsSettings = true }

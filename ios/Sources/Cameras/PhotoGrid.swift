@@ -47,7 +47,10 @@ extension View {
         onGeometryChange(for: CGRect.self) { $0.frame(in: .named("grid")) } action: { touch.place(id, at: $0) }
     }
 
-    /// Pinching changes the size of the photos. While selecting, dragging to the side and on chooses all on the way.
+    /// Pinching changes the size of the photos.
+    func pinchesPhotos(_ touch: GridTouch) -> some View { modifier(PinchToResize(touch: touch)) }
+
+    /// While selecting, dragging to the side and on chooses all on the way.
     func gridTouches(_ touch: GridTouch, isSelecting: Bool, selection: Binding<Set<String>>, order: @escaping () -> [String]) -> some View {
         modifier(GridTouches(touch: touch, isSelecting: isSelecting, selection: selection, order: order))
     }
@@ -96,7 +99,6 @@ private struct GridTouches: ViewModifier {
     @Binding var selection: Set<String>
     let order: () -> [String]
     @AppStorage(PhotosPerRow.key) private var perRow = PhotosPerRow.usual
-    @GestureState private var perRowBefore: Int?
 
     func body(content: Content) -> some View {
         content
@@ -104,19 +106,52 @@ private struct GridTouches: ViewModifier {
             .gesture(DragToSelect(isOn: isSelecting) { touch.start(at: $0, selected: selection) } moved: { point in
                 if let new = touch.move(to: point, in: order) { selection = new }
             })
-            .simultaneousGesture(pinch)
             .animation(.snappy, value: perRow)
             .sensoryFeedback(.selection, trigger: perRow)
     }
+}
 
-    private var pinch: some Gesture {
-        MagnifyGesture(minimumScaleDelta: 0.05)
-            .updating($perRowBefore) { _, before, _ in before = before ?? perRow }
-            .onChanged { value in
-                touch.pinch()
-                let wanted = Int((Double(perRowBefore ?? perRow) / max(0.1, value.magnification)).rounded())
-                perRow = min(max(wanted, PhotosPerRow.choices.lowerBound), PhotosPerRow.choices.upperBound)
-            }
+/// On the whole list, since fingers often start beside the photos.
+private struct PinchToResize: ViewModifier {
+    let touch: GridTouch
+    @AppStorage(PhotosPerRow.key) private var perRow = PhotosPerRow.usual
+    @State private var before = PhotosPerRow.usual
+
+    func body(content: Content) -> some View {
+        content.gesture(Pinch { before = perRow } changed: { scale in
+            touch.pinch()
+            let wanted = Int((Double(before) / max(0.1, scale)).rounded())
+            let new = min(max(wanted, PhotosPerRow.choices.lowerBound), PhotosPerRow.choices.upperBound)
+            if new != perRow { perRow = new }
+        })
+    }
+}
+
+private struct Pinch: UIGestureRecognizerRepresentable {
+    let started: () -> Void
+    let changed: (Double) -> Void
+
+    init(started: @escaping () -> Void, changed: @escaping (Double) -> Void) { (self.started, self.changed) = (started, changed) }
+
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
+
+    func makeUIGestureRecognizer(context: Context) -> UIPinchGestureRecognizer {
+        let pinch = UIPinchGestureRecognizer()
+        pinch.delegate = context.coordinator
+        return pinch
+    }
+
+    func handleUIGestureRecognizerAction(_ pinch: UIPinchGestureRecognizer, context: Context) {
+        switch pinch.state {
+        case .began: started()
+        case .changed: changed(pinch.scale)
+        default: break
+        }
+    }
+
+    @MainActor
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
     }
 }
 
