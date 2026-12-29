@@ -1,3 +1,4 @@
+import StoreKitTest
 import XCTest
 
 /// Walks through the app with the simulated cameras, and keeps a screenshot of every screen.
@@ -573,6 +574,77 @@ final class ScreensTest: XCTestCase {
             screen.withOffset(CGVector(dx: frame.minX + frame.width * share.dx, dy: frame.minY + frame.height * share.dy))
         }
         place(start).press(forDuration: 0.05, thenDragTo: place(end), withVelocity: .slow, thenHoldForDuration: 0.2)
+    }
+
+    /// Buys with Apple's pretend App Store. Nobody pays anything.
+    func testPro() throws {
+        let store = try SKTestSession(configurationFileNamed: "Pro")
+        store.resetToDefaultState()
+        store.clearTransactions()
+        store.disableDialogs = true
+        app.launchEnvironment["PRO"] = "1"
+        app.launch()
+        app.tabBars.buttons["Library"].tap()
+        allowPhotos()
+        XCTAssert(app.buttons["Add iPhone photos"].waitForExistence(timeout: 20))
+        addFromIPhone([0, 1])
+        XCTAssert(app.buttons["Edit"].waitForExistence(timeout: 30))
+        app.navigationBars.buttons.firstMatch.tap()
+        wait(for: [expectation(for: NSPredicate(format: "count == 2"), evaluatedWith: photos)], timeout: 20)
+
+        // Several photos need Pro, one doesn't.
+        app.buttons["Select"].tap()
+        photos.element(boundBy: 0).tap()
+        photos.element(boundBy: 1).tap()
+        app.buttons["Edit"].tap()
+        let buy = app.buttons["Get Pro"]
+        let price = app.descendants(matching: .any)["Pro price"].firstMatch
+        XCTAssert(price.waitForExistence(timeout: 30))
+        XCTAssert(price.label.contains("4.99"), price.label)
+        shot("110-pro-many")
+        app.buttons["Close"].tap()
+        XCTAssert(buy.waitForNonExistence(timeout: 10))
+        photos.element(boundBy: 1).tap()
+        app.buttons["Edit"].tap()
+        waitUntilEnabled(app.buttons["Look Golden"])
+
+        // A film look opens the sheet and leaves the photo alone.
+        app.buttons["All looks"].tap()
+        let harbor = app.buttons["Harbor"]
+        XCTAssert(app.buttons["Favorite Golden"].waitForExistence(timeout: 10))
+        for _ in 0..<4 where !harbor.exists || harbor.frame.maxY > app.searchFields.firstMatch.frame.minY { app.swipeUp(velocity: .slow) }
+        XCTAssertEqual(harbor.value as? String, "Needs Pro")
+        shot("111-pro-looks")
+        harbor.tap()
+        XCTAssert(price.waitForExistence(timeout: 30))
+        shot("112-pro-sheet")
+        app.buttons["Restore purchases"].tap()
+        let nothing = app.staticTexts["This Apple Account hasn't bought Pro."]
+        XCTAssert(nothing.waitForExistence(timeout: 30))
+        app.buttons["OK"].tap()
+        app.navigationBars["ShutterDock Pro"].buttons["Close"].tap()
+        XCTAssert(buy.waitForNonExistence(timeout: 10))
+        XCTAssertFalse(harbor.isSelected)
+
+        // Once bought, the look that was tapped is on the photo.
+        harbor.tap()
+        waitUntilEnabled(buy)
+        buy.tap()
+        XCTAssert(app.buttons["Look Harbor"].waitForExistence(timeout: 30))
+        XCTAssert(app.buttons["Look Harbor"].isSelected)
+        shot("113-pro-bought")
+
+        // It's still there the next time.
+        app.terminate()
+        app.launch()
+        app.tabBars.buttons["Library"].tap()
+        XCTAssert(app.buttons["Select"].waitForExistence(timeout: 30))
+        app.buttons["Select"].tap()
+        photos.element(boundBy: 0).tap()
+        photos.element(boundBy: 1).tap()
+        app.buttons["Edit"].tap()
+        XCTAssert(app.buttons["Photo 1 of 2"].waitForExistence(timeout: 30))
+        XCTAssertFalse(buy.exists)
     }
 
     func testLooks() {

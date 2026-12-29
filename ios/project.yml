@@ -57,7 +57,12 @@ targets:
   ShutterDockUITests:
     type: bundle.ui-testing
     platform: iOS
-    sources: [UITests]
+    sources:
+      - path: UITests
+        excludes: [Pro.storekit]
+      # Pretends to be the App Store while testing.
+      - path: UITests/Pro.storekit
+        buildPhase: resources
     dependencies:
       - target: ShutterDock
     settings:

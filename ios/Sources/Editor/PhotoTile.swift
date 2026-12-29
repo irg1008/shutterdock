@@ -7,6 +7,8 @@ struct PhotoTile: View {
     var sample: CGImage?
     var isOn = false
     var isFavorite = false
+    /// Needs Pro, which this person doesn't have.
+    var isPro = false
 
     var body: some View {
         VStack(spacing: 5) {
@@ -25,12 +27,22 @@ struct PhotoTile: View {
                 .overlay(alignment: .topTrailing) {
                     if isFavorite { Image(systemName: "heart.fill").font(.caption2).foregroundStyle(.white).shadow(radius: 2).padding(6) }
                 }
+                .overlay(alignment: .bottomLeading) { if isPro { ProLabel().padding(5) } }
             Text(name.translated).font(.caption.weight(isOn ? .semibold : .regular)).lineLimit(1)
         }
         // Without this, the hidden sides of a wide photo take taps meant for the next one.
         .contentShape([.interaction, .accessibility, .contextMenuPreview, .dragPreview], .rect(cornerRadius: 14))
         .accessibilityElement(children: .ignore)
         .accessibilityAddTraits(isOn ? [.isButton, .isSelected] : .isButton)
+        .accessibilityValue(isPro ? Text("Needs Pro") : Text(verbatim: ""))
+    }
+}
+
+struct ProLabel: View {
+    var body: some View {
+        Text(verbatim: "Pro").font(.caption2.bold()).foregroundStyle(.black)
+            .padding(.horizontal, 6).padding(.vertical, 2)
+            .background(.orange, in: .capsule)
     }
 }
 

@@ -11,6 +11,7 @@ struct ShutterDockApp: App {
     @State private var looks = LookStore()
     @State private var edits = EditLog()
     @State private var clipboard = EditClipboard()
+    @State private var pro = ProStore()
     @Environment(\.scenePhase) private var phase
     @UIApplicationDelegateAdaptor private var delegate: AppDelegate
 
@@ -25,6 +26,7 @@ struct ShutterDockApp: App {
             .environment(looks)
             .environment(edits)
             .environment(clipboard)
+            .environment(pro)
             .tint(.orange)
             .onChange(of: QuickActions.shared.wanted, initial: true) { _, wanted in
                 switch wanted {

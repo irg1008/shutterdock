@@ -38,13 +38,15 @@ jobs:
         run: |
           command -v xcodegen || brew install xcodegen
           xcodegen generate
+      # TRYOUT adds switches for unfinished parts to the versions of a branch. Releases never have them.
       # Unsigned on purpose: iloader signs it with the owner's Apple ID when installing.
       - name: Build
         run: |
           xcodebuild build -quiet \
             -project ShutterDock.xcodeproj -scheme ShutterDock -configuration Release \
             -destination "generic/platform=iOS" -derivedDataPath build \
-            CODE_SIGNING_ALLOWED=NO CURRENT_PROJECT_VERSION=${{ github.run_number }}
+            CODE_SIGNING_ALLOWED=NO CURRENT_PROJECT_VERSION=${{ github.run_number }} \
+            ${{ github.ref != 'refs/heads/main' && 'SWIFT_ACTIVE_COMPILATION_CONDITIONS=TRYOUT' || '' }}
       - name: Package the IPA
         run: |
           mkdir Payload
@@ -160,7 +162,7 @@ jobs:
           "testEditAndShare testLostConnection testLooks testSharedFromPhotos",
           "testX30DownloadAndLibrary testAppIcon testUnreachableCamera testIPhonePhotos testFreeCrop",
           "testGetAllNew testRawCameras testVideo testSpanish testGalleryTouches testDroppingOnAlbums",
-          "testLensEffects testCamerasOfABrand testAddingBrands testCurvesAndPasting testEditingMany"]') }}
+          "testLensEffects testCamerasOfABrand testAddingBrands testCurvesAndPasting testEditingMany testPro"]') }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7

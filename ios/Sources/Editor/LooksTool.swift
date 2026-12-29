@@ -7,6 +7,8 @@ struct LooksTool: View {
     @Bindable var model: EditorModel
     @State private var isPicking = false
     @State private var dragged: Look.ID?
+    @State private var wanted: ProRequest?
+    @Environment(ProStore.self) private var pro
     @AppStorage("lookFavorites") private var favorites = LookFavorites()
 
     private var order: Binding<[Look]> { Binding { favorites.looks(in: model.looks) } set: { favorites.ids = $0.map(\.id) } }
@@ -30,8 +32,12 @@ struct LooksTool: View {
                     }
                     .accessibilityLabel("No look")
                     ForEach(shown) { look in
-                        Button { model.pick(look.id) } label: {
-                            PhotoTile(name: look.name, sample: model.samples[look.id], isOn: model.edit.look == look.id).frame(width: 72)
+                        let isLocked = pro.locks(look, in: model)
+                        Button {
+                            if isLocked { wanted = ProRequest(look: look) { model.pick(look.id) } } else { model.pick(look.id) }
+                        } label: {
+                            PhotoTile(name: look.name, sample: model.samples[look.id], isOn: model.edit.look == look.id, isPro: isLocked)
+                                .frame(width: 72)
                         }
                         .modifier(LookOptions(model: model, look: look))
                         .modifier(FavoriteDrag(item: look, name: look.name.translated, items: order, dragged: $dragged))
@@ -49,6 +55,7 @@ struct LooksTool: View {
             }
         }
         .sheet(isPresented: $isPicking) { LookPicker(model: model) }
+        .proSheet($wanted)
         .sensoryFeedback(.selection, trigger: favorites)
     }
 }
@@ -63,6 +70,8 @@ private struct LookPicker: View {
     @State private var problem: String?
     @State private var search = ""
     @State private var dragged: Look.ID?
+    @State private var wanted: ProRequest?
+    @Environment(ProStore.self) private var pro
 
     private var order: Binding<[Look]> { Binding { favorites.looks(in: model.looks) } set: { favorites.ids = $0.map(\.id) } }
     private var found: [Look] { model.looks.looks.filter { $0.name.translated.localizedStandardContains(search) } }
@@ -107,6 +116,7 @@ private struct LookPicker: View {
         .fileImporter(isPresented: $isImporting, allowedContentTypes: [UTType(filenameExtension: "cube") ?? .data, .data]) {
             if case .success(let file) = $0 { open(file) }
         }
+        .proSheet($wanted)
         // Not an alert: over a list with a search field, iOS closes it as soon as the keyboard comes up.
         .sheet(isPresented: $isNaming) { LookNaming(save: save) }
         .alert("Looks", isPresented: Binding { problem != nil } set: { _ in problem = nil }) {
@@ -134,16 +144,22 @@ private struct LookPicker: View {
     }
 
     private func tile(_ look: Look, inFavorites: Bool = false) -> some View {
-        Button {
-            model.pick(look.id)
-            dismiss()
+        let isLocked = pro.locks(look, in: model)
+        return Button {
+            if isLocked { wanted = ProRequest(look: look) { choose(look) } } else { choose(look) }
         } label: {
             PhotoTile(
-                name: look.name, sample: model.samples[look.id], isOn: model.edit.look == look.id, isFavorite: favorites.ids.contains(look.id))
+                name: look.name, sample: model.samples[look.id], isOn: model.edit.look == look.id,
+                isFavorite: favorites.ids.contains(look.id), isPro: isLocked)
         }
         .buttonStyle(.plain)
         .modifier(LookOptions(model: model, look: look))
         .accessibilityLabel(inFavorites ? "Favorite \(look.name.translated)" : LocalizedStringKey(look.name.translated))
+    }
+
+    private func choose(_ look: Look) {
+        model.pick(look.id)
+        dismiss()
     }
 
     private func open(_ file: URL) {
@@ -256,5 +272,12 @@ private struct LookFavorites: RawRepresentable, Equatable {
 
     mutating func toggle(_ id: String) {
         if let index = ids.firstIndex(of: id) { ids.remove(at: index) } else { ids.append(id) }
+    }
+}
+
+private extension ProStore {
+    /// A look that the photo already had stays free to use on it.
+    func locks(_ look: Look, in model: EditorModel) -> Bool {
+        locks(look) && model.edit.look != look.id && !model.tried.contains(look.id)
     }
 }

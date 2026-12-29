@@ -1,0 +1,74 @@
+import Foundation
+import Observation
+import StoreKit
+
+/// Whether this person has Pro. Apple keeps that with their Apple account, so the app needs no accounts of its own.
+@MainActor @Observable
+final class ProStore {
+    /// Apple never lets these change once they were used.
+    private static let foreverID = "shutterdock.pro.forever"
+    private static let yearlyID = "shutterdock.pro.yearly"
+    private static let ownedKey = "ownsPro"
+    private static let lockKey = "testsPro"
+
+    /// The launch offer, paid once. Gone when Apple no longer sells it, and then the yearly one takes over by itself.
+    private(set) var forever: Product?
+    private(set) var yearly: Product?
+    /// From last time until Apple answers, so that nothing looks locked for a moment.
+    private(set) var isOwned = UserDefaults.standard.bool(forKey: ProStore.ownedKey)
+    /// Off until Pro can be bought in the App Store. Tryout versions, which are never released, can turn it on in Settings.
+    var isLocking: Bool {
+        didSet { UserDefaults.standard.set(isLocking, forKey: Self.lockKey) }
+    }
+    /// The last day of the launch offer, once it's decided.
+    let offerEnds: Date? = nil
+
+    var offered: Product? { forever ?? yearly }
+    var isLocked: Bool { isLocking && !isOwned }
+
+    init() {
+        var locks = false
+        #if DEBUG
+        locks = ProcessInfo.processInfo.environment["PRO"] != nil
+        #elseif TRYOUT
+        locks = UserDefaults.standard.bool(forKey: Self.lockKey)
+        #endif
+        isLocking = locks
+        // Also what was bought on another device, approved by a parent, or refunded.
+        Task { [weak self] in
+            for await update in Transaction.updates {
+                if case .verified(let transaction) = update { await transaction.finish() }
+                await self?.refresh()
+            }
+        }
+        Task { await refresh() }
+    }
+
+    func locks(_ look: Look) -> Bool { look.group == .film && isLocked }
+
+    func load() async {
+        let products = (try? await Product.products(for: [Self.foreverID, Self.yearlyID])) ?? []
+        forever = products.first { $0.id == Self.foreverID }
+        yearly = products.first { $0.id == Self.yearlyID }
+    }
+
+    /// Throws when Apple's signature on the purchase isn't right.
+    func finish(_ purchase: VerificationResult<Transaction>) async throws {
+        try await purchase.payloadValue.finish()
+        await refresh()
+    }
+
+    func restore() async throws {
+        try await AppStore.sync()
+        await refresh()
+    }
+
+    private func refresh() async {
+        var owns = false
+        for await entitlement in Transaction.currentEntitlements {
+            if case .verified(let transaction) = entitlement, [Self.foreverID, Self.yearlyID].contains(transaction.productID) { owns = true }
+        }
+        isOwned = owns
+        UserDefaults.standard.set(owns, forKey: Self.ownedKey)
+    }
+}

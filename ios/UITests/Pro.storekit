@@ -1,0 +1,59 @@
+{
+  "identifier": "5A1C0D11",
+  "nonRenewingSubscriptions": [],
+  "products": [
+    {
+      "displayPrice": "4.99",
+      "internalID": "6E0A0001",
+      "localizations": [
+        {
+          "description": "Every film look, and editing many photos at once",
+          "displayName": "ShutterDock Pro",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "shutterdock.pro.forever",
+      "referenceName": "ShutterDock Pro",
+      "familyShareable": false,
+      "type": "NonConsumable"
+    }
+  ],
+  "settings": {
+    "_locale": "en_US",
+    "_storefront": "USA"
+  },
+  "subscriptionGroups": [
+    {
+      "id": "21500001",
+      "localizations": [],
+      "name": "Pro",
+      "subscriptions": [
+        {
+          "displayPrice": "9.99",
+          "internalID": "6E0A0002",
+          "localizations": [
+            {
+              "description": "Every film look, and editing many photos at once",
+              "displayName": "ShutterDock Pro for a year",
+              "locale": "en_US"
+            }
+          ],
+          "productID": "shutterdock.pro.yearly",
+          "referenceName": "ShutterDock Pro for a year",
+          "adHocOffers": [],
+          "codeOffers": [],
+          "familyShareable": false,
+          "groupNumber": 1,
+          "introductoryOffer": null,
+          "recurringSubscriptionPeriod": "P1Y",
+          "subscriptionGroupID": "21500001",
+          "type": "RecurringSubscription"
+        }
+      ]
+    }
+  ],
+  "version": {
+    "major": 3,
+    "minor": 0
+  }
+}

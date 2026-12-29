@@ -346,6 +346,8 @@ private struct AlbumPhotos<Header: View>: View {
     @State private var linking: LinkOffer.Sent?
     @State private var versionBefore = 0
     @State private var editing: EditedPhotos?
+    @State private var wanted: ProRequest?
+    @Environment(ProStore.self) private var pro
     @State private var editsNext: PHAsset?
     @Environment(LookStore.self) private var looks
     @State private var isBackingUp = false
@@ -510,6 +512,7 @@ private struct AlbumPhotos<Header: View>: View {
                     finish()
                 })
             }
+            .proSheet($wanted)
             .fullScreenCover(item: $editing) { photo in
                 if photo.assets.count > 1 {
                     EditorScreen(assets: photo.assets, looks: looks, log: edits) { many in
@@ -763,7 +766,13 @@ private struct AlbumPhotos<Header: View>: View {
         ToolbarSpacer(.flexible, placement: .bottomBar)
         ToolbarItemGroup(placement: .bottomBar) {
             let photos = selected.filter { $0.mediaType == .image }
-            Button("Edit", systemImage: "slider.horizontal.3") { editing = EditedPhotos(assets: photos) }
+            Button("Edit", systemImage: "slider.horizontal.3") {
+                if photos.count > 1, pro.isLocked {
+                    wanted = ProRequest { editing = EditedPhotos(assets: photos) }
+                } else {
+                    editing = EditedPhotos(assets: photos)
+                }
+            }
                 .disabled(photos.isEmpty || batch.progress != nil)
             Button("Add to album", systemImage: "rectangle.stack.badge.plus") { isAdding = true }.disabled(selection.isEmpty)
             Menu("More", systemImage: "ellipsis") {

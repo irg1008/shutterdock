@@ -7,6 +7,8 @@ struct SettingsScreen: View {
     @Environment(\.openURL) private var openURL
     @Environment(LibraryModel.self) private var library
     @Environment(LookStore.self) private var looks
+    @Environment(ProStore.self) private var pro
+    @State private var wanted: ProRequest?
     /// Of the version. Enough of them open a secret look.
     @State private var taps = 0
 
@@ -15,6 +17,18 @@ struct SettingsScreen: View {
     var body: some View {
         NavigationStack {
             Form {
+                #if TRYOUT
+                Section { Toggle(isOn: Bindable(pro).isLocking) { Text(verbatim: "Try the Pro lock") } }
+                #endif
+                if pro.isLocking {
+                    Section {
+                        if pro.isOwned {
+                            Label("You have Pro", systemImage: "checkmark.seal.fill")
+                        } else {
+                            Button("Get Pro", systemImage: "sparkles") { wanted = ProRequest {} }
+                        }
+                    }
+                }
                 Section("App icon") { AppIconPicker() }
                 Section {
                     LabeledContent("Photos") { Text(photos) }
@@ -62,6 +76,7 @@ struct SettingsScreen: View {
                 }
                 .sensoryFeedback(trigger: taps) { _, taps in taps == Self.tapsToUnlock ? .success : taps > 3 && taps < Self.tapsToUnlock ? .selection : nil }
             }
+            .proSheet($wanted)
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done", role: .close) { dismiss() } } }
