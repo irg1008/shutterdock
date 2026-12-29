@@ -1359,8 +1359,14 @@ final class ScreensTest: XCTestCase {
         Thread.sleep(forTimeInterval: 1)
         checkTick(on: photos.element(boundBy: 1))
         let shelf = app.windows.firstMatch.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 147, dy: 690))
-        photos.element(boundBy: 1).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-            .press(forDuration: 1, thenDragTo: shelf, withVelocity: .slow, thenHoldForDuration: 2)
+        for hold in [0.7, 1, 1.5] where album("1 photo").exists {
+            photos.element(boundBy: 1).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+                .press(forDuration: hold, thenDragTo: shelf, withVelocity: .slow, thenHoldForDuration: 2)
+            guard !album("3 photos").waitForExistence(timeout: 10) else { break }
+            // As above, the press opened the menu instead.
+            if app.buttons["Deselect photo"].exists { app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.15)).tap() }
+            _ = app.buttons["Deselect photo"].waitForNonExistence(timeout: 5)
+        }
         XCTAssert(album("3 photos").waitForExistence(timeout: 15))
 
         // Removing can be taken back.
