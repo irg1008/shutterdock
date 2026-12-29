@@ -84,6 +84,12 @@ The bundle identifier still says `wificam`. Don't change it, or iOS will treat t
 
 More brands, Bluetooth, more lens effects, then the App Store and Google Play.
 
+## License
+
+[PolyForm Noncommercial 1.0.0](LICENSE.md). You can use, change, fork and share the code for anything that doesn't make money. Selling it, or an app made from it, isn't allowed. The ShutterDock name, logo and app icons aren't part of the license, so give your version its own.
+
+Before sending a change, open an issue first, since ShutterDock itself may be sold later.
+
 ## Credits
 
 The camera protocols build on work by [libfuji](https://github.com/petabyt/libfuji), [fujikit](https://github.com/maam00/fujikit), [ptpip-d5300](https://github.com/DethCount/ptpip-d5300), [airnef](https://github.com/horshack-dpreview/airnef) and [lumix-upnp-dump](https://github.com/klausweiss/lumix-upnp-dump). Brand logo shapes come from [Simple Icons](https://simpleicons.org).
