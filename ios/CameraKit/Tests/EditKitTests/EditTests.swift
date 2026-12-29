@@ -116,6 +116,14 @@ struct EditTests {
         #expect(isClose(half, (cube.sample([0.5, 0.5, 0.5]) + 0.5) / 2))
     }
 
+    @Test func theRainbowGoesFromDarkToLight() {
+        func color(_ light: Float) -> SIMD3<Float> { Cube.rainbow.sample(SIMD3(repeating: light)) }
+        #expect(isClose(color(0), .zero, by: 0.001) && isClose(color(1), .one, by: 0.001))
+        #expect(color(0.15).max() == color(0.15).z)
+        #expect(color(0.5).max() == color(0.5).y)
+        #expect(color(0.85).max() == color(0.85).x)
+    }
+
     @Test func aBlackAndWhiteLookTakesTheColorOutOfEffects() throws {
         let grey = CIImage(color: CIColor(red: 0.3, green: 0.3, blue: 0.3)).cropped(to: CGRect(x: 0, y: 0, width: 90, height: 60))
         var edit = PhotoEdit()

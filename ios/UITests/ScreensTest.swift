@@ -1048,6 +1048,12 @@ final class ScreensTest: XCTestCase {
             wait(for: [selected], timeout: 10)
         }
         shot("14-app-icon")
+        // The version hides something.
+        let version = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'ShutterDock '")).firstMatch
+        for _ in 0..<5 where !version.exists || !version.isHittable { app.swipeUp() }
+        for _ in 0..<7 { version.tap() }
+        XCTAssert(version.label.contains("Rainbow"))
+        shot("15-secret")
     }
 
     func testUnreachableCamera() {

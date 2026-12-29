@@ -19,6 +19,7 @@ Versions follow [semantic versioning](https://semver.org): the last number is fo
 - Drag anywhere to move a lens effect, also far outside the photo.
 - Sliders hold for a moment at their starting value, with a light tap you can feel.
 - Settings, with the app icon, access, help and privacy.
+- Something is hidden in the app. Keep tapping.
 - The app speaks Spanish when the iPhone does.
 
 ### Fixed

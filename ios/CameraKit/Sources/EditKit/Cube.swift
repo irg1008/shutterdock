@@ -42,6 +42,27 @@ public struct Cube: Equatable, Sendable {
         self.values = values
     }
 
+    private init(size: Int, _ change: (SIMD3<Float>) -> SIMD3<Float>) {
+        self.size = size
+        let step = 1 / Float(size - 1)
+        values = (0..<size * size * size).map { index in
+            change(SIMD3(Float(index % size), Float(index / size % size), Float(index / size / size)) * step)
+        }
+    }
+
+    /// Violet shadows, green in the middle, then orange and pink lights. Everything stays as bright as it was, so the photo still reads well.
+    public static let rainbow = Cube(size: 33) { color in
+        let light = (color * SIMD3(0.2126, 0.7152, 0.0722)).sum()
+        let turn = 0.85 - 0.95 * min(1, max(0, (light - 0.06) / 0.8))
+        let hue = (turn < 0 ? turn + 1 : turn) * 6
+        let pure = SIMD3(abs(hue - 3) - 1, 2 - abs(hue - 2), 2 - abs(hue - 4)).clamped(lowerBound: .zero, upperBound: .one)
+        let tint = pure - (pure * SIMD3(0.2126, 0.7152, 0.0722)).sum()
+        // As colorful as this brightness allows.
+        let room = min((1 - light) / max(tint.max(), 0.001), light / max(-tint.min(), 0.001))
+        let painted = light + tint * min(0.8, room)
+        return (color + (painted - color) * 0.65).clamped(lowerBound: .zero, upperBound: .one)
+    }
+
     public init(text: String) throws {
         var size = 0
         var values: [SIMD3<Float>] = []

@@ -83,9 +83,9 @@ private struct LookPicker: View {
                             }
                         }
                         ForEach(Look.Group.allCases, id: \.self) { group in
-                            TileSection(title: group.rawValue) {
-                                ForEach(model.looks.looks.filter { $0.group == group }) { look in tile(look) }
-                            }
+                            let looks = model.looks.looks.filter { $0.group == group }
+                            // Nothing gives a secret away before it's found.
+                            if !looks.isEmpty { TileSection(title: group.rawValue) { ForEach(looks) { look in tile(look) } } }
                         }
                         own
                     } else if found.isEmpty {

@@ -6,6 +6,9 @@ struct SettingsScreen: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     @Environment(LibraryModel.self) private var library
+    @Environment(LookStore.self) private var looks
+    /// Of the version. Enough of them open a secret look.
+    @State private var taps = 0
 
     private static let repository = "https://github.com/irg1008/shutterdock"
 
@@ -41,13 +44,35 @@ struct SettingsScreen: View {
                 } header: {
                     Text("About")
                 } footer: {
-                    Text("Camera and brand names belong to their owners, who have no part in this app.\n\n\(version)")
+                    Text("Camera and brand names belong to their owners, who have no part in this app.")
                 }
+                Section {
+                    Button(action: tapVersion) {
+                        VStack(spacing: 6) {
+                            Text(version)
+                            if taps >= Self.tapsToUnlock { Text("🌈 You found a secret look: Rainbow. It's in All looks.").multilineTextAlignment(.center) }
+                        }
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity)
+                        .contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
+                    .listRowBackground(Color.clear)
+                }
+                .sensoryFeedback(trigger: taps) { _, taps in taps == Self.tapsToUnlock ? .success : taps > 3 && taps < Self.tapsToUnlock ? .selection : nil }
             }
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done", role: .close) { dismiss() } } }
         }
+    }
+
+    private static let tapsToUnlock = 7
+
+    private func tapVersion() {
+        withAnimation(.bouncy) { taps += 1 }
+        if taps == Self.tapsToUnlock { looks.unlock(.rainbow) }
     }
 
     private var photos: LocalizedStringKey {

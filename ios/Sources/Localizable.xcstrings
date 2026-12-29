@@ -3441,6 +3441,16 @@
         }
       }
     },
+    "Rainbow" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arcoíris"
+          }
+        }
+      }
+    },
     "Reaching the camera…" : {
       "localizations" : {
         "es" : {
@@ -3687,6 +3697,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Buscar filtros"
+          }
+        }
+      }
+    },
+    "Secret" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Secreto"
           }
         }
       }
@@ -5057,6 +5077,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "con nota"
+          }
+        }
+      }
+    },
+    "🌈 You found a secret look: Rainbow. It's in All looks." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "🌈 Has encontrado un filtro secreto: Arcoíris. Está en Todos los filtros."
           }
         }
       }

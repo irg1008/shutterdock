@@ -11,7 +11,7 @@ struct Look: Identifiable, Hashable {
     /// Nil for the user's own.
     var group: Group?
 
-    enum Group: String, CaseIterable { case color = "Color", blackAndWhite = "Black and white" }
+    enum Group: String, CaseIterable { case color = "Color", blackAndWhite = "Black and white", secret = "Secret" }
 }
 
 /// The looks to choose from. Imported and saved ones are plain .cube files, so other programs can use them.
@@ -30,6 +30,27 @@ final class LookStore {
         ("Noir", { $0.saturation = -1; $0.contrast = 0.8; $0.shadows = -0.3 }),
     ]
 
+    /// Hidden until found. More can join, each with its own hiding place.
+    enum Secret: String, CaseIterable {
+        case rainbow = "Rainbow"
+
+        var id: String { "secret:" + rawValue }
+        var cube: Cube {
+            switch self {
+            case .rainbow: .rainbow
+            }
+        }
+    }
+
+    private static let foundKey = "foundSecrets"
+
+    func unlock(_ secret: Secret) {
+        let found = UserDefaults.standard.stringArray(forKey: Self.foundKey) ?? []
+        guard !found.contains(secret.rawValue) else { return }
+        UserDefaults.standard.set(found + [secret.rawValue], forKey: Self.foundKey)
+        reload()
+    }
+
     init() { reload() }
 
     private func reload() {
@@ -40,10 +61,14 @@ final class LookStore {
         looks = own + Self.included.map {
             Look(id: "app:" + $0.name, name: $0.name, group: ["Mono", "Noir"].contains($0.name) ? .blackAndWhite : .color)
         }
+        let found = UserDefaults.standard.stringArray(forKey: Self.foundKey) ?? []
+        looks += Secret.allCases.filter { found.contains($0.rawValue) }.map { Look(id: $0.id, name: $0.rawValue, group: .secret) }
     }
 
     func cube(_ id: String) -> Cube? {
         if let known = cubes[id] { return known }
+        // Also while hidden, since a photo edited with it can come from another iPhone.
+        if let secret = Secret.allCases.first(where: { $0.id == id }) { return secret.cube }
         guard let look = looks.first(where: { $0.id == id }) else { return nil }
         if let file = look.file {
             cubes[id] = (try? String(contentsOf: file, encoding: .utf8)).flatMap { try? Cube(text: $0) }
