@@ -5,6 +5,12 @@ import StoreKit
 /// Whether this person has Pro. Apple keeps that with their Apple account, so the app needs no accounts of its own.
 @MainActor @Observable
 final class ProStore {
+    /// The install file on GitHub can't sell anything, so it comes without what is part of Pro.
+    #if FREE
+    static let isIncluded = false
+    #else
+    static let isIncluded = true
+    #endif
     /// Apple never lets these change once they were used.
     private static let foreverID = "shutterdock.pro.forever"
     private static let yearlyID = "shutterdock.pro.yearly"

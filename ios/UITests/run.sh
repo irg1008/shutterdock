@@ -9,6 +9,8 @@ xcrun simctl launch "$clean" com.apple.mobileslideshow
 sleep 10
 xcrun simctl shutdown "$clean"
 
+xcrun simctl list runtimes
+older=
 failed=()
 run() {
   local test=$1
@@ -18,7 +20,11 @@ run() {
   /tmp/venv/bin/python Tests/fake_cameras.py > /tmp/fakes.log 2>&1 &
   fakes=$!
   for _ in $(seq 60); do grep -q ready /tmp/fakes.log && break; sleep 1; done
-  device=$(xcrun simctl clone "$clean" "$test")
+  if [ -n "$older" ] && [ "$test" = testPro ]; then
+    device=$(xcrun simctl create "$test" "iPhone 13 mini" "$older")
+  else
+    device=$(xcrun simctl clone "$clean" "$test")
+  fi
   xcrun simctl bootstatus "$device" -b > /dev/null
   # Where the app is stuck, if it is: what each of its threads does, once a minute.
   mkdir -p "screenshots/$test"
@@ -50,6 +56,8 @@ for test in "$@"; do run "$test"; done
 
 # A simulated finger sometimes gets lost. What fails twice on fresh simulators is a real problem.
 again=("${failed[@]}")
+# iOS 26.5 can ignore the pretend App Store.
+older=$(xcrun simctl list runtimes | grep -oE 'com.apple.CoreSimulator.SimRuntime.iOS-26-[0-4]$' | tail -1)
 failed=()
 for test in "${again[@]}"; do
   echo "::warning::$test failed the first time and runs once more"

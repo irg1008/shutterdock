@@ -30,6 +30,10 @@ targets:
         CURRENT_PROJECT_VERSION: "1"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES: AppIconDark AppIconLight AppIconOcean
+      configs:
+        Debug:
+          # Without it, the simulator of iOS 26.5 ignores the pretend App Store of the tests.
+          CODE_SIGN_ENTITLEMENTS: UITests/Debug.entitlements
     info:
       path: Sources/Info.plist
       properties:
@@ -59,7 +63,7 @@ targets:
     platform: iOS
     sources:
       - path: UITests
-        excludes: [Pro.storekit]
+        excludes: [Pro.storekit, Debug.entitlements]
       # Pretends to be the App Store while testing.
       - path: UITests/Pro.storekit
         buildPhase: resources

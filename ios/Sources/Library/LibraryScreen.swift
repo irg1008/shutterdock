@@ -773,7 +773,7 @@ private struct AlbumPhotos<Header: View>: View {
                     editing = EditedPhotos(assets: photos)
                 }
             }
-                .disabled(photos.isEmpty || batch.progress != nil)
+                .disabled(photos.isEmpty || photos.count > 1 && !ProStore.isIncluded || batch.progress != nil)
             Button("Add to album", systemImage: "rectangle.stack.badge.plus") { isAdding = true }.disabled(selection.isEmpty)
             Menu("More", systemImage: "ellipsis") {
                 if selection.count == 1, let photo = selected.first, edits.text(for: photo) != nil {
