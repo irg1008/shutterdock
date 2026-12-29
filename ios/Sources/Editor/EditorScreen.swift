@@ -57,6 +57,7 @@ struct EditorScreen: View {
             Text(model.problem ?? "")
         }
         .sensoryFeedback(.selection, trigger: tool)
+        .sensoryFeedback(.impact, trigger: model.paused)
         .onChange(of: tool) { model.isCropping = tool == .crop }
     }
 
@@ -70,12 +71,12 @@ struct EditorScreen: View {
         }
         ToolbarItem(placement: .primaryAction) {
             Menu("Reset", systemImage: "arrow.uturn.backward") {
-                Button("Clear all changes") { withAnimation { model.edit = PhotoEdit() } }
+                Button("Clear all changes") { withAnimation { model.clear() } }
                 if model.isChanged {
                     Button("Go back to the original", role: .destructive) { finish { await model.revert() } }
                 }
             }
-            .disabled(model.phase != .ready || (model.edit == PhotoEdit() && !model.isChanged))
+            .disabled(model.phase != .ready || (model.edit == PhotoEdit() && model.paused.isEmpty && !model.isChanged))
         }
         ToolbarSpacer(.fixed, placement: .primaryAction)
         ToolbarItem(placement: .confirmationAction) {
@@ -140,9 +141,9 @@ struct EditorScreen: View {
             Group {
                 switch tool {
                 case .looks: LooksTool(model: model)
-                case .adjust: AdjustTool(edit: $model.edit, settings: Setting.adjust).id(tool)
-                case .effects: AdjustTool(edit: $model.edit, settings: Setting.effects).id(tool)
-                case .crop: CropTool(crop: $model.edit.crop)
+                case .adjust: AdjustTool(model: model, settings: Setting.adjust).id(tool)
+                case .effects: AdjustTool(model: model, settings: Setting.effects).id(tool)
+                case .crop: CropTool(model: model, crop: $model.edit.crop)
                 case .frame: FrameTool(frame: $model.edit.frame, caption: model.caption)
                 }
             }
@@ -377,7 +378,7 @@ private struct LooksTool: View {
                     } label: {
                         tile("Add", isOn: false) { Image(systemName: "plus").font(.title2) }
                     }
-                    Button { model.edit.look = nil } label: {
+                    Button { model.pick(nil) } label: {
                         tile("None", isOn: model.edit.look == nil) {
                             if let before = model.before { Image(decorative: before, scale: 1).resizable().scaledToFill() }
                         }
@@ -389,7 +390,7 @@ private struct LooksTool: View {
             }
             .scrollIndicators(.hidden)
             if model.edit.look != nil {
-                LabeledSlider(name: "Strength", value: $model.edit.strength, range: 0...1)
+                LabeledSlider(model: model, name: "Strength", path: \.strength, range: 0...1, usual: 1)
             } else {
                 Text("Hold the photo to see the original").font(.footnote).foregroundStyle(.secondary).frame(height: 32)
             }
@@ -407,7 +408,7 @@ private struct LooksTool: View {
         .confirmationDialog("Delete this look?", isPresented: Binding { deleting != nil } set: { _ in deleting = nil }, titleVisibility: .visible) {
             Button("Delete look", role: .destructive) {
                 guard let look = deleting else { return }
-                if model.edit.look == look.id { model.edit.look = nil }
+                if model.edit.look == look.id { model.pick(nil) }
                 do { try model.looks.delete(look) } catch { model.problem = error.localizedDescription }
             }
         } message: {
@@ -416,7 +417,7 @@ private struct LooksTool: View {
     }
 
     private func button(_ look: Look) -> some View {
-        Button { model.edit.look = look.id } label: {
+        Button { model.pick(look.id) } label: {
             tile(look.name, isOn: model.edit.look == look.id) {
                 if let sample = model.samples[look.id] { Image(decorative: sample, scale: 1).resizable().scaledToFill() }
             }
@@ -450,7 +451,7 @@ private struct LooksTool: View {
     private func open(_ file: URL) {
         Task {
             do {
-                model.edit.look = try await model.looks.importLook(from: file)
+                model.pick(try await model.looks.importLook(from: file))
                 model.edit.strength = 1
                 await model.loadSamples()
             } catch {
@@ -504,7 +505,7 @@ private struct Setting: Identifiable {
 }
 
 private struct AdjustTool: View {
-    @Binding var edit: PhotoEdit
+    let model: EditorModel
     let settings: [Setting]
     @State private var picked: String?
 
@@ -516,14 +517,20 @@ private struct AdjustTool: View {
                 HStack(spacing: 6) {
                     ForEach(settings) { setting in
                         let isOn = chosen == setting.name
+                        let isPaused = model.paused[setting.path] != nil
                         Button { picked = setting.name } label: {
                             VStack(spacing: 5) {
                                 Image(systemName: setting.symbol)
                                     .font(.title3)
+                                    .opacity(isPaused ? 0.35 : 1)
                                     .frame(width: 46, height: 46)
                                     .background(isOn ? AnyShapeStyle(.tint.opacity(0.25)) : AnyShapeStyle(.fill.tertiary), in: .circle)
                                     .overlay(alignment: .topTrailing) {
-                                        if edit[keyPath: setting.path] != 0 { Circle().fill(.tint).frame(width: 8, height: 8) }
+                                        if isPaused {
+                                            Circle().strokeBorder(.tint, lineWidth: 1.5).frame(width: 8, height: 8)
+                                        } else if model.edit[keyPath: setting.path] != 0 {
+                                            Circle().fill(.tint).frame(width: 8, height: 8)
+                                        }
                                     }
                                 Text(setting.name).font(.caption).lineLimit(1)
                             }
@@ -531,6 +538,7 @@ private struct AdjustTool: View {
                             .foregroundStyle(isOn ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
                         }
                         .buttonStyle(.plain)
+                        .simultaneousGesture(TapGesture(count: 2).onEnded { model.togglePause(setting.path) })
                         .accessibilityAddTraits(isOn ? .isSelected : [])
                     }
                 }
@@ -538,13 +546,14 @@ private struct AdjustTool: View {
             }
             .scrollIndicators(.hidden)
             if let setting = settings.first(where: { $0.name == chosen }) {
-                LabeledSlider(name: setting.name, value: Binding { edit[keyPath: setting.path] } set: { edit[keyPath: setting.path] = $0 }, range: setting.range)
+                LabeledSlider(model: model, name: setting.name, path: setting.path, range: setting.range)
             }
         }
     }
 }
 
 private struct CropTool: View {
+    let model: EditorModel
     @Binding var crop: Crop
     @State private var slant = Slant.straighten
 
@@ -559,11 +568,11 @@ private struct CropTool: View {
             }
         }
 
-        var path: WritableKeyPath<Crop, Double> {
+        var path: WritableKeyPath<PhotoEdit, Double> {
             switch self {
-            case .straighten: \.angle
-            case .vertical: \.vertical
-            case .horizontal: \.horizontal
+            case .straighten: \.crop.angle
+            case .vertical: \.crop.vertical
+            case .horizontal: \.crop.horizontal
             }
         }
     }
@@ -603,9 +612,9 @@ private struct CropTool: View {
             .buttonStyle(.glass)
             .controlSize(.small)
             if slant == .straighten {
-                LabeledSlider(name: slant.rawValue, value: $crop.angle, range: -20...20, unit: "°")
+                LabeledSlider(model: model, name: slant.rawValue, path: slant.path, range: -20...20, unit: "°")
             } else {
-                LabeledSlider(name: slant.rawValue, value: $crop[dynamicMember: slant.path], range: -1...1)
+                LabeledSlider(model: model, name: slant.rawValue, path: slant.path, range: -1...1)
             }
         }
     }
@@ -646,26 +655,34 @@ private struct FrameTool: View {
     }
 }
 
-/// A slider with its name and number. Tapping the number sets it back.
+/// A slider with its name and number. Tapping the number sets it back, and a double tap on the slider turns it off and on.
 private struct LabeledSlider: View {
+    let model: EditorModel
     let name: String
-    @Binding var value: Double
+    let path: WritableKeyPath<PhotoEdit, Double>
     let range: ClosedRange<Double>
     var unit = ""
+    /// Where it starts, and goes back to.
+    var usual = 0.0
+
+    private var isPaused: Bool { model.paused[path] != nil }
 
     private var number: String {
+        if isPaused { return "Off" }
+        let value = model.edit[keyPath: path]
         let shown = unit.isEmpty ? value * 100 : value
         return (shown > 0.5 && range.lowerBound < 0 ? "+" : "") + shown.formatted(.number.precision(.fractionLength(0))) + unit
     }
 
     var body: some View {
         HStack(spacing: 14) {
-            Slider(value: $value, in: range) { Text(name) }
-            Button(number) { value = name == "Strength" ? 1 : 0 }
+            Slider(value: Binding { model.edit[keyPath: path] } set: { model.set(path, to: $0) }, in: range) { Text(name) }
+                .simultaneousGesture(TapGesture(count: 2).onEnded { model.togglePause(path) })
+            Button(number) { if isPaused { model.togglePause(path) } else { model.set(path, to: usual) } }
                 .font(.subheadline.weight(.medium))
                 .monospacedDigit()
                 .frame(width: 48, alignment: .trailing)
-                .accessibilityLabel("Set \(name) back")
+                .accessibilityLabel(isPaused ? "Turn \(name) on" : "Set \(name) back")
         }
         .frame(height: 32)
         .padding(.horizontal)

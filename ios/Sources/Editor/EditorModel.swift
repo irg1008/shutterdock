@@ -21,6 +21,35 @@ final class EditorModel {
         didSet { if edit != oldValue { draw() } }
     }
 
+    /// Turned off for a moment to compare, with the values to go back to.
+    private(set) var paused: [WritableKeyPath<PhotoEdit, Double>: Double] = [:]
+
+    func togglePause(_ path: WritableKeyPath<PhotoEdit, Double>) {
+        if let value = paused.removeValue(forKey: path) {
+            edit[keyPath: path] = value
+        } else if edit[keyPath: path] != 0 {
+            paused[path] = edit[keyPath: path]
+            edit[keyPath: path] = 0
+        }
+    }
+
+    func set(_ path: WritableKeyPath<PhotoEdit, Double>, to value: Double) {
+        // A slider can report the same number again while it is being tapped.
+        guard value != edit[keyPath: path] else { return }
+        paused[path] = nil
+        edit[keyPath: path] = value
+    }
+
+    func pick(_ look: String?) {
+        if let strength = paused.removeValue(forKey: \.strength) { edit.strength = strength }
+        edit.look = look
+    }
+
+    func clear() {
+        paused = [:]
+        edit = PhotoEdit()
+    }
+
     /// The frame goes around what is kept, so it's hidden while choosing that.
     var isCropping = false {
         didSet { if edit.frame != Frame() { draw() } }

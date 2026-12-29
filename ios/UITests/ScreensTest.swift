@@ -406,6 +406,13 @@ final class ScreensTest: XCTestCase {
         app.buttons["Adjust"].tap()
         app.sliders.firstMatch.adjust(toNormalizedSliderPosition: 0.7)
         shot("37-adjust")
+        // A double tap on the button or the slider turns it off, and another one brings it back.
+        app.buttons["Exposure"].doubleTap()
+        XCTAssert(app.buttons["Turn Exposure on"].waitForExistence(timeout: 10))
+        shot("66-exposure-off")
+        app.sliders.firstMatch.doubleTap()
+        XCTAssert(app.buttons["Set Exposure back"].waitForExistence(timeout: 10))
+        XCTAssertNotEqual(app.sliders.firstMatch.normalizedSliderPosition, 0.5, accuracy: 0.05)
         let picture = app.descendants(matching: .any)["Edited photo"].firstMatch
         XCTAssertLessThan(brightnessAbovePhoto(), 0.2)
         picture.pinch(withScale: 2.5, velocity: 2)
