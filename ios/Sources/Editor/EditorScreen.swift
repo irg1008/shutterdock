@@ -561,7 +561,28 @@ private struct LabeledSlider: View {
     /// Where it starts, and goes back to.
     var usual = 0.0
 
+    /// Tapping nudges a slider a little. These undo that when it was a double tap.
+    @State private var touched: (value: Double, at: Date)?
+    @State private var quietUntil = Date.distantPast
+    @State private var toggles = 0
+
     private var isPaused: Bool { model.paused[path] != nil }
+
+    private func slide(to value: Double) {
+        guard Date.now > quietUntil else { return }
+        let nudge = 0.03 * (range.upperBound - range.lowerBound)
+        if isPaused, abs(value - model.edit[keyPath: path]) < nudge { return }
+        model.set(path, to: value)
+    }
+
+    private func toggle() {
+        if !isPaused, let touched, Date.now.timeIntervalSince(touched.at) < 1 { model.set(path, to: touched.value) }
+        model.togglePause(path)
+        touched = nil
+        quietUntil = .now + 0.3
+        // A slider ignores a new value while it's being touched, so a new one takes its place.
+        toggles += 1
+    }
 
     private var number: String {
         if isPaused { return "Off" }
@@ -572,8 +593,16 @@ private struct LabeledSlider: View {
 
     var body: some View {
         HStack(spacing: 14) {
-            Slider(value: Binding { model.edit[keyPath: path] } set: { model.set(path, to: $0) }, in: range) { Text(name) }
-                .simultaneousGesture(TapGesture(count: 2).onEnded { model.togglePause(path) })
+            Slider(value: Binding { model.edit[keyPath: path] } set: { slide(to: $0) }, in: range) {
+                Text(name)
+            } onEditingChanged: { isTouched in
+                guard isTouched else { return }
+                // The first of two taps has the value from before both.
+                if let touched, Date.now.timeIntervalSince(touched.at) < 0.6 { return }
+                touched = (model.edit[keyPath: path], .now)
+            }
+            .id(toggles)
+            .simultaneousGesture(TapGesture(count: 2).onEnded(toggle))
             Button(number) { if isPaused { model.togglePause(path) } else { model.set(path, to: usual) } }
                 .font(.subheadline.weight(.medium))
                 .monospacedDigit()
