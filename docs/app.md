@@ -32,7 +32,7 @@ What isn't obvious from the code. For the cameras and their protocols, see [came
 
 ## Languages
 
-The app is in English and Spanish. `ios/Sources/Localizable.xcstrings` holds the texts, and `ios/Tests/translations.py` fails when one has no Spanish. For another language, add it to that file and to `InfoPlist.xcstrings`. Names from lists, such as the effects, need `.translated`.
+The app is in English and Spanish. `ios/Sources/Localizable.xcstrings` holds the texts, and `ios/Tests/translations.py` fails when one has no Spanish. For another language, add it to that file, to `InfoPlist.xcstrings` and to `CFBundleLocalizations` in `ios/project.yml`. Names from lists, such as the effects, need `.translated`.
 
 ## App icons
 
