@@ -1,3 +1,5 @@
+import CoreImage
+import CoreImage.CIFilterBuiltins
 import Foundation
 
 /// A 3D LUT: a table that turns every color into another one, as saved in .cube files.
@@ -90,8 +92,17 @@ public struct Cube: Equatable, Sendable {
         return near + (far - near) * part.z
     }
 
+    func apply(to image: CIImage) -> CIImage {
+        let filter = CIFilter.colorCubeWithColorSpace()
+        filter.inputImage = image
+        filter.cubeDimension = Float(size)
+        filter.cubeData = data
+        filter.colorSpace = CGColorSpace(name: CGColorSpace.sRGB)
+        return filter.outputImage ?? image
+    }
+
     /// As Core Image wants it.
-    var data: Data {
+    private var data: Data {
         var floats: [Float] = []
         floats.reserveCapacity(values.count * 4)
         for value in values { floats += [value.x, value.y, value.z, 1] }

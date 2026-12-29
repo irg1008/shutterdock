@@ -161,7 +161,7 @@ final class EditorModel {
     private var source: PhotoSource?
     private var small: CIImage?
     private var drawing: Task<Void, Never>?
-    private var cube: (color: ColorEdit, look: String?, strength: Double, value: Cube)?
+    private var grade: (color: ColorEdit, look: String?, strength: Double, value: Grade)?
     private let context = CIContext()
 
     init(looks: LookStore, log: EditLog) {
@@ -198,7 +198,7 @@ final class EditorModel {
             opened.look = nil
         }
         edit = opened
-        before = await Self.render(PhotoEdit(), small, Cube(ColorEdit()), context)
+        before = await Self.render(PhotoEdit(), small, Grade(PhotoEdit(), look: nil), context)
         phase = .ready
         draw()
         caption = await PhotoLibrary.caption(of: asset.localIdentifier)
@@ -210,14 +210,14 @@ final class EditorModel {
         let tiny = small.fitted(to: 200)
         for look in looks.looks where samples[look.id] == nil {
             guard let cube = looks.cube(look.id) else { continue }
-            samples[look.id] = await Self.render(PhotoEdit(), tiny, cube, context)
+            samples[look.id] = await Self.render(PhotoEdit(), tiny, Grade(PhotoEdit(), look: cube), context)
         }
     }
 
     func loadLensSamples(first: [LensLayer.Kind] = []) async {
         guard let small else { return }
         let tiny = small.fitted(to: 300)
-        let plain = Cube(ColorEdit())
+        let plain = Grade(PhotoEdit(), look: nil)
         for kind in first + LensLayer.Kind.allCases where lensSamples[kind] == nil {
             guard !Task.isCancelled else { return }
             var edit = PhotoEdit()
@@ -235,10 +235,10 @@ final class EditorModel {
             var drawn: Shown?
             while drawn != shown {
                 let now = shown
-                let cube = await currentCube()
+                let grade = await currentGrade()
                 if now.isWhole {
-                    if let image = await Self.renderWhole(now.edit, small, cube, context) { whole = image }
-                } else if let image = await Self.render(now.edit, small, cube, context) {
+                    if let image = await Self.renderWhole(now.edit, small, grade, context) { whole = image }
+                } else if let image = await Self.render(now.edit, small, grade, context) {
                     picture = image
                     whole = nil
                 }
@@ -248,30 +248,36 @@ final class EditorModel {
         }
     }
 
-    /// The colors of this edit as one table.
-    func currentCube() async -> Cube {
-        let (color, look, strength) = (edit.color, edit.look, edit.strength)
-        if let cube, cube.color == color, cube.look == look, cube.strength == strength { return cube.value }
-        let base = look.flatMap(looks.cube)
-        let value = await Task.detached(priority: .userInitiated) { Cube(color, look: base, strength: strength) }.value
-        cube = (color, look, strength, value)
+    private func currentGrade() async -> Grade {
+        let edit = self.edit
+        if let grade, grade.color == edit.color, grade.look == edit.look, grade.strength == edit.strength { return grade.value }
+        let base = edit.look.flatMap(looks.cube)
+        let value = await Task.detached(priority: .userInitiated) { Grade(edit, look: base) }.value
+        grade = (edit.color, edit.look, edit.strength, value)
         return value
     }
 
+    /// The colors and the look of this edit as one table, to save as a new look.
+    func combinedCube() async -> Cube {
+        let edit = self.edit
+        let base = edit.look.flatMap(looks.cube)
+        return await Task.detached(priority: .userInitiated) { Cube(edit.color, look: base, strength: edit.strength) }.value
+    }
+
     nonisolated private static func render(
-        _ edit: PhotoEdit, _ image: CIImage, _ cube: Cube, _ context: CIContext
+        _ edit: PhotoEdit, _ image: CIImage, _ grade: Grade, _ context: CIContext
     ) async -> CGImage? {
         await Task.detached(priority: .userInitiated) {
-            let result = edit.apply(to: image, cube: cube)
+            let result = edit.apply(to: image, grade: grade)
             return context.createCGImage(result, from: result.extent)
         }.value
     }
 
     nonisolated private static func renderWhole(
-        _ edit: PhotoEdit, _ image: CIImage, _ cube: Cube, _ context: CIContext
+        _ edit: PhotoEdit, _ image: CIImage, _ grade: Grade, _ context: CIContext
     ) async -> Whole? {
         await Task.detached(priority: .userInitiated) { () -> Whole? in
-            let result = edit.apply(to: image, cube: cube)
+            let result = edit.apply(to: image, grade: grade)
             guard let sharp = context.createCGImage(result, from: result.extent) else { return nil }
             // Small, since a blur hides that, and it moves with every touch.
             let tiny = CIImage(cgImage: sharp).fitted(to: 400)
@@ -284,16 +290,16 @@ final class EditorModel {
     /// Returns whether it worked.
     func save(asCopy: Bool) async -> Bool {
         guard let source else { return false }
-        let (edit, cube, context) = (self.edit, await currentCube(), self.context)
+        let (edit, grade, context) = (self.edit, await currentGrade(), self.context)
         return await run {
             if asCopy {
-                let copy = try await source.saveCopy(edit, cube: cube, with: context)
+                let copy = try await source.saveCopy(edit, grade: grade, with: context)
                 await self.log.add(copy, edit.summary)
                 await MainActor.run { self.copy = copy }
             } else if edit == PhotoEdit(), source.isChanged {
                 try await source.revert()
             } else {
-                try await source.save(edit, cube: cube, with: context)
+                try await source.save(edit, grade: grade, with: context)
                 await self.log.add(source.asset.localIdentifier, edit.summary)
             }
         }

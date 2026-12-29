@@ -52,14 +52,14 @@ nonisolated struct PhotoSource: @unchecked Sendable {
     }
 
     /// Changes the photo itself.
-    func save(_ edit: PhotoEdit, cube: Cube, with context: CIContext) async throws {
-        try await Self.apply([change(edit, cube: cube, with: context)])
+    func save(_ edit: PhotoEdit, grade: Grade, with context: CIContext) async throws {
+        try await Self.apply([change(edit, grade: grade, with: context)])
     }
 
     /// Draws the photo with its edit, for `apply`.
-    func change(_ edit: PhotoEdit, cube: Cube, with context: CIContext) throws -> Change {
+    func change(_ edit: PhotoEdit, grade: Grade, with context: CIContext) throws -> Change {
         guard let original = image() else { throw CocoaError(.fileReadCorruptFile) }
-        return try change(edit) { try PhotoFile.write(edit.apply(to: original, cube: cube), like: original, to: $0, with: context) }
+        return try change(edit) { try PhotoFile.write(edit.apply(to: original, grade: grade), like: original, to: $0, with: context) }
     }
 
     private func change(_ edit: PhotoEdit, picture: (URL) throws -> Void) throws -> Change {
@@ -80,7 +80,7 @@ nonisolated struct PhotoSource: @unchecked Sendable {
     }
 
     /// Leaves the photo alone and adds a second one with the edit on it. Returns the new one's id.
-    func saveCopy(_ edit: PhotoEdit, cube: Cube, with context: CIContext) async throws -> String {
+    func saveCopy(_ edit: PhotoEdit, grade: Grade, with context: CIContext) async throws -> String {
         guard let file = input.fullSizeImageURL, let original = image() else { throw CocoaError(.fileReadCorruptFile) }
         let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -89,7 +89,7 @@ nonisolated struct PhotoSource: @unchecked Sendable {
         let copy = folder.appending(path: "\(name)-edited").appendingPathExtension(file.pathExtension)
         try FileManager.default.copyItem(at: file, to: copy)
         let picture = folder.appending(path: "picture.jpg")
-        if edit != PhotoEdit() { try PhotoFile.write(edit.apply(to: original, cube: cube), like: original, to: picture, with: context) }
+        if edit != PhotoEdit() { try PhotoFile.write(edit.apply(to: original, grade: grade), like: original, to: picture, with: context) }
         Self.log.notice("copy: drawn")
         let id = asset.localIdentifier
         let camera = await PhotoLibrary.cameras(of: [id])[id] ?? "Other cameras"

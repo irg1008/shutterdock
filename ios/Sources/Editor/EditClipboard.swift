@@ -57,8 +57,8 @@ final class BatchEdit {
             copied.look = nil
             problem = String(localized: "The copied look was deleted, so the photos got the rest of the edit.")
         }
-        let (color, strength) = (copied.color, copied.strength)
-        let cube = await Task.detached(priority: .userInitiated) { Cube(color, look: base, strength: strength) }.value
+        let edit = copied
+        let grade = await Task.detached(priority: .userInitiated) { Grade(edit, look: base) }.value
         let context = CIContext(options: [.cacheIntermediates: false])
         var failed = 0
         for start in stride(from: 0, to: photos.count, by: Self.groupSize) {
@@ -66,10 +66,9 @@ final class BatchEdit {
             for asset in photos[start..<min(start + Self.groupSize, photos.count)] {
                 guard !Task.isCancelled else { return nil }
                 let caption = await Self.caption(of: asset, for: copied)
-                let edit = copied
                 let change = await Task.detached(priority: .userInitiated) { () -> PhotoSource.Change? in
                     guard let source = await PhotoSource.open(asset) else { return nil }
-                    return try? source.change(edit.pasted(onto: source.edit ?? PhotoEdit(), caption: caption), cube: cube, with: context)
+                    return try? source.change(edit.pasted(onto: source.edit ?? PhotoEdit(), caption: caption), grade: grade, with: context)
                 }.value
                 if let change { ready.append(change) } else { failed += 1 }
                 progress?.done += 1

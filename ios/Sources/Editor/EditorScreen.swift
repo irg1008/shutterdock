@@ -434,7 +434,7 @@ private struct LooksTool: View {
         guard !title.isEmpty else { return }
         Task {
             do {
-                try model.looks.save(await model.currentCube(), named: title)
+                try model.looks.save(await model.combinedCube(), named: title)
                 await model.loadSamples()
             } catch {
                 model.problem = error.localizedDescription

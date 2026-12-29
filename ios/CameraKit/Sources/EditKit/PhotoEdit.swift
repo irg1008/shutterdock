@@ -80,16 +80,9 @@ public struct PhotoEdit: Codable, Equatable, Sendable {
         return edit
     }
 
-    /// The cube must be the one for this edit's colors and look.
-    public func apply(to image: CIImage, cube: Cube) -> CIImage {
-        var result = image
-        let filter = CIFilter.colorCubeWithColorSpace()
-        filter.inputImage = result
-        filter.cubeDimension = Float(cube.size)
-        filter.cubeData = cube.data
-        filter.colorSpace = CGColorSpace(name: CGColorSpace.sRGB)
-        result = filter.outputImage ?? result
-        result = crop.apply(to: result)
+    /// The grade must be the one for this edit.
+    public func apply(to image: CIImage, grade: Grade) -> CIImage {
+        var result = crop.apply(to: grade.colors.apply(to: image))
         let extent = result.extent
         if clarity != 0 { result = clarified(result) }
         if sharpness > 0 {
@@ -101,6 +94,8 @@ public struct PhotoEdit: Codable, Equatable, Sendable {
             result = filter.outputImage?.cropped(to: extent) ?? result
         }
         result = effects.apply(to: lens.apply(to: result))
+        // On top, so that a black and white look also takes the color out of flares and light leaks.
+        if let look = grade.look { result = look.apply(to: result).cropped(to: extent) }
         if vignette > 0 {
             let filter = CIFilter.vignetteEffect()
             filter.inputImage = result
@@ -121,6 +116,18 @@ public struct PhotoEdit: Codable, Equatable, Sendable {
             result = filter.outputImage?.composited(over: result).cropped(to: extent) ?? result
         }
         return frame.apply(to: result)
+    }
+}
+
+/// The colors of an edit as tables: its own changes, which come first, and its look, which comes after the effects.
+public struct Grade: Sendable {
+    let colors: Cube
+    let look: Cube?
+
+    /// The look at its full strength, or nil without one.
+    public init(_ edit: PhotoEdit, look: Cube?) {
+        colors = Cube(edit.color)
+        self.look = edit.strength > 0 ? look.map { Cube(ColorEdit(), look: $0, strength: edit.strength) } : nil
     }
 }
 

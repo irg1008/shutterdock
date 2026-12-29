@@ -23,14 +23,15 @@ ShutterDock is the app I wanted instead. It talks to the camera directly over it
 ## What it does
 
 - **Transfer** full-size JPEG, RAW and video, or get all new photos with one tap.
-- **Edit** light, color and crop. The original stays safe.
+- **Edit** light, color, curves and crop, step by step. The original stays safe.
+- **Copy an edit** and paste it onto as many photos as you like.
 - **Add light** with 21 lens effects in layers: sun rays, flares, window light, fog and more.
 - **Use LUTs**: import them, make your own and export them.
 - **Frame** a photo with its camera and settings.
 - **Keep track** of where you posted each photo, with notes.
 - **Import** from your iPhone, an SD card or Files.
 
-No account, no ads and no cloud.
+In English and Spanish. No account, no ads and no cloud.
 
 It replaces Fujifilm Camera Remote, Nikon Wireless Mobile Utility and Panasonic Image App for getting your photos. It doesn't control the camera, so keep the brand's app if you shoot from your phone.
 

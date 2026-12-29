@@ -116,6 +116,25 @@ struct EditTests {
         #expect(isClose(half, (cube.sample([0.5, 0.5, 0.5]) + 0.5) / 2))
     }
 
+    @Test func aBlackAndWhiteLookTakesTheColorOutOfEffects() throws {
+        let grey = CIImage(color: CIColor(red: 0.3, green: 0.3, blue: 0.3)).cropped(to: CGRect(x: 0, y: 0, width: 90, height: 60))
+        var edit = PhotoEdit()
+        edit.effects.leak = 1
+        var layer = LensLayer(.flare)
+        (layer.strength, layer.tint) = (1, [1, 0.2, 0.1])
+        edit.lens.layers = [layer]
+        let mono = Cube(change { $0.saturation = -1 })
+        /// How far apart the colors of any pixel are.
+        func color(_ look: Cube?) throws -> Int {
+            let result = edit.apply(to: grey, grade: Grade(edit, look: look))
+            var pixels = [UInt8](repeating: 0, count: 90 * 60 * 4)
+            CIContext().render(result, toBitmap: &pixels, rowBytes: 90 * 4, bounds: result.extent, format: .RGBA8, colorSpace: CGColorSpace(name: CGColorSpace.sRGB))
+            return stride(from: 0, to: pixels.count, by: 4).map { Int(pixels[$0..<($0 + 3)].max()!) - Int(pixels[$0..<($0 + 3)].min()!) }.max()!
+        }
+        #expect(try color(nil) > 40)
+        #expect(try color(mono) < 5)
+    }
+
     @Test func otherProgramsFilesOpen() throws {
         let swap = "# a comment\r\nTITLE \"Swap\"\r\nLUT_3D_SIZE 2\r\nDOMAIN_MIN 0 0 0\r\nDOMAIN_MAX 1 1 1\r\n\r\n"
             + "0 0 0\r\n0 0 1\r\n0 1 0\r\n0 1 1\r\n1 0 0\r\n1 0 1\r\n1 1 0\r\n1 1 1\r\n"
@@ -130,7 +149,7 @@ struct EditTests {
         let context = CIContext()
         let noise = try #require(CIFilter.randomGenerator().outputImage).cropped(to: CGRect(x: 0, y: 0, width: 2200, height: 1467))
         let photo = CIImage(cgImage: try #require(context.createCGImage(noise, from: noise.extent)))
-        let cube = Cube(ColorEdit())
+        let grade = Grade(PhotoEdit(), look: Cube(ColorEdit()))
         let changes: [(String, (inout PhotoEdit) -> Void)] = [
             ("nothing", { _ in }), ("tilt", { $0.crop.vertical = 0.9 }), ("angle", { $0.crop.angle = 8 }), ("square", { $0.crop.aspect = 1 }),
             ("clarity", { $0.clarity = 0.6 }), ("no clarity", { $0.clarity = -0.6 }),
@@ -147,7 +166,7 @@ struct EditTests {
             var times: [Duration] = []
             for _ in 0..<3 {
                 times.append(try ContinuousClock().measure {
-                    let result = edit.apply(to: photo, cube: cube)
+                    let result = edit.apply(to: photo, grade: grade)
                     let drawn = try #require(context.createCGImage(result, from: result.extent))
                     // Makes sure that it is really drawn.
                     #expect(drawn.dataProvider?.data != nil)
@@ -279,7 +298,7 @@ struct EditTests {
         func light(_ amount: Double, _ x: Double, _ y: Double) -> Float {
             var edit = PhotoEdit()
             edit.vignette = amount
-            let result = edit.apply(to: photo, cube: Cube(ColorEdit()))
+            let result = edit.apply(to: photo, grade: Grade(PhotoEdit(), look: nil))
             #expect(result.extent == frame)
             return pixel(of: result, at: CGPoint(x: x, y: y)).x
         }
@@ -324,13 +343,14 @@ struct EditTests {
         edit.color.warmth = 0.8
         edit.color.exposure = 0.2
         let cube = Cube(edit.color)
+        let grade = Grade(edit, look: nil)
         let photo = CIImage(color: CIColor(red: 0.5, green: 0.4, blue: 0.3, colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!)!)
             .cropped(to: CGRect(x: 0, y: 0, width: 20, height: 20))
-        let result = pixel(of: edit.apply(to: photo, cube: cube), at: CGPoint(x: 10, y: 10))
+        let result = pixel(of: edit.apply(to: photo, grade: grade), at: CGPoint(x: 10, y: 10))
         #expect(isClose(result, cube.sample([0.5, 0.4, 0.3]), by: 0.02))
         edit.sharpness = 1
         edit.vignette = 1
-        #expect(edit.apply(to: photo, cube: cube).extent == photo.extent)
+        #expect(edit.apply(to: photo, grade: grade).extent == photo.extent)
     }
 
     @Test func effectsChangeLightTheRightWay() {
@@ -338,7 +358,7 @@ struct EditTests {
         func average(_ change: (inout PhotoEdit) -> Void) -> SIMD3<Float> {
             var edit = PhotoEdit()
             change(&edit)
-            let result = edit.apply(to: grey, cube: Cube(ColorEdit()))
+            let result = edit.apply(to: grey, grade: Grade(PhotoEdit(), look: nil))
             #expect(result.extent == grey.extent)
             let filter = CIFilter(name: "CIAreaAverage", parameters: [
                 kCIInputImageKey: result, kCIInputExtentKey: CIVector(cgRect: result.extent),
@@ -443,7 +463,7 @@ struct EditTests {
     private func through(_ image: CIImage, _ change: (inout Lens) -> Void) -> CIImage {
         var edit = PhotoEdit()
         change(&edit.lens)
-        return edit.apply(to: image, cube: Cube(ColorEdit()))
+        return edit.apply(to: image, grade: Grade(PhotoEdit(), look: nil))
     }
 
     @Test func lensEffectsKeepTheFrameAndThePlainParts() {
@@ -570,7 +590,7 @@ struct EditTests {
         let photo = dark.composited(over: CIImage(color: CIColor(red: 0.65, green: 0.65, blue: 0.65)).cropped(to: frame))
         var edit = PhotoEdit()
         edit.effects.haze = -1
-        let result = edit.apply(to: photo, cube: Cube(ColorEdit()))
+        let result = edit.apply(to: photo, grade: Grade(PhotoEdit(), look: nil))
         func gap(_ image: CIImage) -> Float { pixel(of: image, at: CGPoint(x: 155, y: 100)).x - pixel(of: image, at: CGPoint(x: 144, y: 100)).x }
         #expect(gap(result) > gap(photo) + 0.03)
     }

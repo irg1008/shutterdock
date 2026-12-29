@@ -14,6 +14,10 @@ Versions follow [semantic versioning](https://semver.org): the last number is fo
 - Settings, with the app icon, access, help and privacy.
 - The app speaks Spanish when the iPhone does.
 
+### Fixed
+
+- A look now goes on top of the effects, so a black and white look also takes the color out of flares and light leaks.
+
 ## 0.4.0
 
 ### New
