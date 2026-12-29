@@ -426,7 +426,9 @@ final class ScreensTest: XCTestCase {
         remove.tap()
         wait(for: [expectation(for: NSPredicate(format: "count == 2"), evaluatedWith: photos)], timeout: 20)
         app.tabBars.buttons["Cameras"].tap()
-        XCTAssert(app.staticTexts["In your Library"].waitForExistence(timeout: 20))
+        // The photo that was removed was the iPhone's, and the others are from a Nikon.
+        XCTAssert(app.staticTexts["D800E"].waitForExistence(timeout: 20))
+        XCTAssertFalse(app.staticTexts["In your Library"].exists)
         shot("88-iphone-on-home")
         XCTAssert(found, "The details of an iPhone photo name its camera")
     }
@@ -469,6 +471,10 @@ final class ScreensTest: XCTestCase {
 
     func testLensEffects() {
         openDownloadedPhoto()
+        app.buttons["Photo details"].tap()
+        XCTAssert(app.staticTexts.matching(NSPredicate(format: "label IN {'Exposure', 'Camera and lens'}")).firstMatch.waitForExistence(timeout: 20))
+        shot("67-library-details")
+        for _ in 0..<4 where app.navigationBars["Details"].exists { app.swipeDown(velocity: .fast) }
         app.buttons["Edit"].tap()
         waitUntilEnabled(app.buttons["Look Mono"])
         let picture = app.descendants(matching: .any)["Edited photo"].firstMatch

@@ -290,7 +290,6 @@ nonisolated enum PhotoLibrary {
                 if let data = start.add(part) { continuation.resume(returning: data) }
             } completionHandler: { _ in
                 if let data = start.finish() {
-                    log.notice("details: \(data.count) bytes, HEIC \(isHEIC), found \(ShotDetails(data) != nil)")
                     continuation.resume(returning: data)
                 }
             }

@@ -7,10 +7,6 @@ clean=$(xcrun simctl create clean "iPhone 13 mini")
 xcrun simctl bootstatus "$clean" -b > /dev/null
 xcrun simctl launch "$clean" com.apple.mobileslideshow
 sleep 10
-for file in ~/Library/Developer/CoreSimulator/Devices/"$clean"/data/Media/DCIM/*/*; do
-  sips -g make -g model "$file" | tail -2 | tr '\n' ' '
-  python3 -c "import re,sys; d=open(sys.argv[1],'rb').read(); print('PHOTO', sys.argv[1][-12:], len(d), [(m.start(), d[m.start():m.start()+14]) for m in re.finditer(b'Exif', d)][:5])" "$file"
-done
 xcrun simctl shutdown "$clean"
 
 failed=()

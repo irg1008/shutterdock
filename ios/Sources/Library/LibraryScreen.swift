@@ -719,6 +719,8 @@ private struct AssetViewer: View {
     }
 
     var body: some View {
+        // Read here, since a sheet doesn't notice a change that only it reads.
+        let found = details?.photo == current ? details?.found : nil
         PagedPhotos(ids: assets.map(\.localIdentifier), current: $current) { id in
             if let asset = assets.first(where: { $0.localIdentifier == id }) { AssetPage(asset: asset) { showsInfo = true } }
         }
@@ -775,7 +777,7 @@ private struct AssetViewer: View {
         }
         .toolbarVisibility(.hidden, for: .tabBar)
         .sheet(isPresented: $showsInfo) {
-            if let asset { DetailsSheet(photo: asset.localIdentifier, file: rows(of: PhotoLibrary.latest([asset])[0]), details: details?.photo == current ? details?.found : nil) }
+            if let asset { DetailsSheet(photo: asset.localIdentifier, file: rows(of: PhotoLibrary.latest([asset])[0]), details: found) }
         }
         .task(id: current) {
             guard let current else { return }

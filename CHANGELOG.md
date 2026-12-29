@@ -16,6 +16,8 @@ Versions follow [semantic versioning](https://semver.org): the last number is fo
 ### Fixed
 
 - The photos of one camera no longer show its name twice.
+- How a photo was taken shows in its details in the Library again.
+- The photo you tap is the one that opens. Another one could show instead, which made a saved copy look unedited.
 - The add button is in the top right corner on both screens.
 
 ## 0.3.0
