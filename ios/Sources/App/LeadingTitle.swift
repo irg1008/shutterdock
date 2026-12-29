@@ -30,10 +30,11 @@ private struct LeadingTitle: ViewModifier {
             }
             .toolbar {
                 if isOn {
-                    ToolbarItem(placement: .topBarLeading) {
-                        Text(title).font(.headline).fixedSize().opacity(isScrolled ? 1 : 0).accessibilityHidden(!isScrolled)
+                    // Gone rather than see-through, since VoiceOver would still read it.
+                    if isScrolled {
+                        ToolbarItem(placement: .topBarLeading) { Text(title).font(.headline).fixedSize() }
+                            .sharedBackgroundVisibility(.hidden)
                     }
-                    .sharedBackgroundVisibility(.hidden)
                     // Takes the place of the title in the middle.
                     ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1).accessibilityHidden(true) }
                         .sharedBackgroundVisibility(.hidden)

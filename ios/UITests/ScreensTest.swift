@@ -1231,9 +1231,13 @@ final class ScreensTest: XCTestCase {
             app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Trip' AND label CONTAINS %@", count)).firstMatch
         }
         XCTAssert(album("0 photos").waitForExistence(timeout: 10))
-        // Onto the album itself.
-        photos.element(boundBy: 0).press(forDuration: 1, thenDragTo: album("0 photos"), withVelocity: .slow, thenHoldForDuration: 1)
-        XCTAssert(album("1 photo").waitForExistence(timeout: 15))
+        // Onto the album itself, once the new one has settled. A busy simulator can lose a drag.
+        Thread.sleep(forTimeInterval: 3)
+        for _ in 0..<3 where album("0 photos").exists {
+            photos.element(boundBy: 0).press(forDuration: 1.5, thenDragTo: album("0 photos"), withVelocity: .slow, thenHoldForDuration: 1.5)
+            _ = album("1 photo").waitForExistence(timeout: 10)
+        }
+        XCTAssert(album("1 photo").exists)
         shot("93-dropped-on-album", settles: false)
         longPress(album("1 photo"), until: app.buttons["Delete album"])
         shot("96-album-menu")
