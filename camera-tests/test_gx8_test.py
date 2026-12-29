@@ -34,9 +34,16 @@ class FakeCamera(BaseHTTPRequestHandler):
             if "accctrl" in self.path:
                 return self.reply(f"ok,GX8-TEST,{camera.function},encrypted".encode())
             return self.reply(b"<camrply><result>ok</result></camrply>")
+        if self.path.endswith(".RAW"):
+            return self.reply(RAW)
         if self.path.endswith(".RW2"):
             return self.reply(RAW) if camera.has_raw else self.reply(b"", 404)
         self.reply(JPEG, length=len(JPEG) + 10 if camera.truncate else None)
+
+    def do_HEAD(self):
+        self.send_response(200)
+        self.send_header("X-REC_DATE_TIME", "2026-12-28T12:00:00")
+        self.end_headers()
 
     def do_POST(self):
         self.rfile.read(int(self.headers["Content-Length"]))
@@ -44,6 +51,8 @@ class FakeCamera(BaseHTTPRequestHandler):
         names = ["DT0001.JPG", "DL0001.JPG", "DO0001.JPG"]
         if self.server.list_raw:
             names.append("DO0001.RW2")
+        if self.server.raw_only:
+            names.append("DO0002.RAW")
         res = "".join(f'<res protocolInfo="http-get:*:x:*">{base}/{name}</res>' for name in names)
         didl = f'<DIDL-Lite xmlns="urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/"><item id="1">{res}</item></DIDL-Lite>'
         self.reply(
@@ -53,10 +62,11 @@ class FakeCamera(BaseHTTPRequestHandler):
 
 class Gx8Test(unittest.TestCase):
     def run_camera(
-        self, pending=0, has_raw=True, list_raw=True, truncate=False, function="remote"
+        self, pending=0, has_raw=True, list_raw=True, truncate=False, function="remote", raw_only=False
     ):
         server = ThreadingHTTPServer(("127.0.0.1", 0), FakeCamera)
         server.commands, server.pending, server.function = [], pending, function
+        server.raw_only = raw_only
         server.has_raw, server.list_raw, server.truncate = has_raw, list_raw, truncate
         threading.Thread(target=server.serve_forever, daemon=True).start()
         self.addCleanup(server.server_close)
@@ -78,6 +88,11 @@ class Gx8Test(unittest.TestCase):
         worked, text = self.run_camera()
         self.assertTrue(worked)
         self.assertEqual(text.count(" OK, "), 4)
+
+    def test_downloads_raw_only_photo_and_reads_dates(self):
+        text = self.run_camera(raw_only=True)[1]
+        self.assertIn("RAW-only: OK", text)
+        self.assertEqual(text.count("Date: 2026-12-28T12:00:00"), 2)
 
     def test_waits_for_approval(self):
         self.assertTrue(self.run_camera(pending=2)[0])

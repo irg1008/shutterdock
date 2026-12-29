@@ -1,0 +1,320 @@
+import CameraKit
+import Photos
+import SwiftUI
+
+struct CamerasScreen: View {
+    @Environment(LibraryModel.self) private var library
+    @AppStorage("lastCamera") private var lastBrand = Brand.fujifilm
+    /// Set once something was added or removed. Before that, it follows what earlier versions left.
+    @AppStorage("brands") private var chosen: String?
+    @State private var path: [Brand] = []
+    @State private var gallery: GalleryModel?
+    @State private var opened: OwnedCamera?
+    @State private var showsSettings = false
+    @State private var isAdding = false
+    @State private var next: ImportSource?
+    @State private var isPicking = false
+    @State private var isPickingFiles = false
+    @State private var files = FileImport()
+
+    private var brands: [Brand] {
+        let added = chosen.map { $0.split(separator: ",").compactMap { Brand(rawValue: String($0)) } } ?? used
+        return added.filter { $0 == lastBrand } + added.filter { $0 != lastBrand }
+    }
+
+    private var used: [Brand] {
+        Brand.allCases.filter { brand in
+            UserDefaults.standard.object(forKey: "downloaded-\(brand.rawValue)") != nil
+                || library.cameras.contains { $0.name.hasPrefix("\(brand.name) ") }
+        }
+    }
+
+    private var otherCameras: [OwnedCamera] {
+        library.cameras.filter { camera in !brands.contains { camera.name.hasPrefix("\($0.name) ") } }
+    }
+
+    var body: some View {
+        NavigationStack(path: $path) {
+            ScrollView {
+                VStack(spacing: 12) {
+                    if brands.isEmpty {
+                        Text("Which camera do you have?")
+                            .font(.title3.weight(.semibold))
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        BrandGrid(add: add)
+                        importButtons.padding(.top, 8)
+                    } else {
+                        ForEach(brands) { brand in
+                            BrandCard(
+                                brand: brand, gallery: gallery?.brand == brand ? gallery : nil,
+                                connect: { connect(brand) }, disconnect: disconnect, open: { opened = $0 }
+                            ) { remove(brand) }
+                        }
+                        Label("Join the camera's wifi in Settings first, with any VPN off.", systemImage: "wifi")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                            .padding(.top, 8)
+                    }
+                    if !otherCameras.isEmpty { others }
+                }
+                .padding(.horizontal)
+                .animation(.snappy, value: brands)
+            }
+            .navigationTitle("Cameras")
+            // On the left, at the top and while scrolling, as in the Library.
+            .toolbarTitleDisplayMode(.inlineLarge)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Settings", systemImage: "gearshape") { showsSettings = true }
+                }
+                // Without cameras, the screen itself offers them.
+                if !brands.isEmpty {
+                    ToolbarSpacer(.fixed, placement: .topBarTrailing)
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button("Add", systemImage: "plus") { isAdding = true }
+                    }
+                }
+            }
+            .safeAreaBar(edge: .bottom) { importProgress }
+            .sheet(isPresented: $showsSettings) { SettingsScreen() }
+            .sheet(isPresented: $isAdding) {
+                // These can only open once this sheet is gone.
+                if let next { open(next) }
+                next = nil
+            } content: {
+                AddScreen(added: brands, add: add) { next = $0 }
+            }
+            .iPhonePhotosPicker(isPresented: $isPicking)
+            .fileImporter(isPresented: $isPickingFiles, allowedContentTypes: FileImport.types, allowsMultipleSelection: true) {
+                switch $0 {
+                case .success(let picked): files.start(picked, library: library, added: showImported)
+                case .failure(let error): files.message = error.localizedDescription
+                }
+            }
+            .alert("Import", isPresented: Binding { files.message != nil } set: { _ in files.message = nil }) {
+                Button("OK") {}
+            } message: {
+                Text(files.message ?? "")
+            }
+            .navigationDestination(for: Brand.self) { _ in
+                if let gallery { GalleryScreen(model: gallery) }
+            }
+            .navigationDestination(item: $opened) { CameraPhotos(camera: $0) }
+        }
+        .onChange(of: path) {
+            guard path.isEmpty else { return }
+            // Going back keeps the camera connected, unless it hadn't answered yet.
+            if gallery?.phase != .ready { disconnect() }
+            library.reload()
+        }
+        .task { library.reload() }
+    }
+
+    /// A long import can end while something else is open, which stays.
+    private func showImported(_ photos: [String]) {
+        guard library.tab == .cameras, path.isEmpty, opened == nil, !showsSettings, !isAdding, !isPicking, !isPickingFiles else { return }
+        library.show(photos)
+    }
+
+    private func open(_ source: ImportSource) {
+        if source == .files { isPickingFiles = true } else { isPicking = true }
+    }
+
+    private var importButtons: some View {
+        VStack(spacing: 10) {
+            ForEach(ImportSource.allCases, id: \.self) { source in
+                Button { open(source) } label: {
+                    Label(source.rawValue.translated, systemImage: source.symbol).font(.headline).frame(maxWidth: .infinity)
+                }
+            }
+        }
+        .buttonStyle(.glass)
+        .controlSize(.large)
+    }
+
+    /// Imported photos can come from brands that aren't added, or from any other camera.
+    private var others: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("In your Library").font(.headline)
+            ForEach(otherCameras) { camera in
+                Button { opened = camera } label: { OwnedCameraRow(camera: camera, title: camera.name) }.buttonStyle(.plain)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding()
+        .background(.background.secondary, in: .rect(cornerRadius: 26))
+    }
+
+    @ViewBuilder private var importProgress: some View {
+        if let progress = files.progress {
+            WorkProgress(
+                title: "Importing \(progress.done) of \(progress.count)", stopTitle: "Stop importing",
+                done: progress.done, count: progress.count, stop: files.cancel
+            )
+        }
+    }
+
+    private func add(_ brand: Brand) { save(brands + [brand]) }
+    private func remove(_ brand: Brand) {
+        if gallery?.brand == brand { disconnect() }
+        save(brands.filter { $0 != brand })
+    }
+    private func save(_ brands: [Brand]) { chosen = brands.map(\.rawValue).joined(separator: ",") }
+
+    private func disconnect() {
+        guard let model = gallery else { return }
+        gallery = nil
+        Task { await model.disconnect() }
+    }
+
+    /// Opens the photos of the camera that is still connected, or connects.
+    private func connect(_ brand: Brand) {
+        if gallery?.brand != brand || gallery?.phase != .ready {
+            disconnect()
+            gallery = GalleryModel(brand: brand)
+        }
+        path = [brand]
+        lastBrand = brand
+        if chosen == nil { save(brands) }
+    }
+}
+
+private struct BrandCard: View {
+    @Environment(LibraryModel.self) private var library
+    let brand: Brand
+    /// Nil unless this brand's camera is in use.
+    let gallery: GalleryModel?
+    let connect: () -> Void
+    let disconnect: () -> Void
+    let open: (OwnedCamera) -> Void
+    let remove: () -> Void
+    @State private var showsHelp = false
+    @AppStorage("getsNew") private var getsNew = false
+
+    private var isConnected: Bool { gallery?.phase == .ready }
+
+    private var status: String {
+        guard let transfer = gallery?.transfer else { return String(localized: "Connected to \(gallery?.title ?? brand.name)") }
+        return String(localized: "Downloading \(transfer.number) of \(transfer.count)")
+    }
+
+    private var cameras: [OwnedCamera] { library.cameras.filter { $0.name.hasPrefix("\(brand.name) ") } }
+
+    var body: some View {
+        VStack(spacing: 12) {
+            HStack(spacing: 4) {
+                BrandLogo(name: brand.name, width: 124, height: 58)
+                Spacer()
+                Group {
+                    if isConnected {
+                        Button("Open gallery", action: connect)
+                            .buttonStyle(.glassProminent)
+                            .accessibilityLabel("Open \(brand.name) gallery")
+                    } else {
+                        Button("Connect", systemImage: "wifi", action: connect)
+                            .buttonStyle(.glass)
+                            .accessibilityLabel("Connect to \(brand.name)")
+                    }
+                }
+                .font(.subheadline.weight(.semibold))
+                .controlSize(.large)
+                Menu {
+                    Button("How to connect", systemImage: "questionmark.circle") { showsHelp = true }
+                    Toggle("Get new photos on connecting", systemImage: "arrow.down.circle", isOn: $getsNew)
+                    let timings = Timings.shared.text
+                    if !timings.isEmpty {
+                        ShareLink(item: timings) { Label("Send speed report", systemImage: "speedometer") }
+                    }
+                    if isConnected { Button("Disconnect", systemImage: "wifi.slash", action: disconnect) }
+                    Button("Remove \(brand.name)", systemImage: "minus.circle", role: .destructive, action: remove)
+                } label: {
+                    Image(systemName: "ellipsis").font(.title3).foregroundStyle(.secondary).frame(width: 44, height: 44)
+                }
+                .accessibilityLabel("\(brand.name) options")
+            }
+            if isConnected {
+                Label(status, systemImage: "checkmark.circle.fill")
+                    .font(.footnote.weight(.medium))
+                    .foregroundStyle(.green)
+                    .monospacedDigit()
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            ForEach(cameras) { camera in
+                Button { open(camera) } label: { OwnedCameraRow(camera: camera, title: String(camera.name.dropFirst(brand.name.count + 1))) }.buttonStyle(.plain)
+            }
+        }
+        .padding(12)
+        .background(.background.secondary, in: .rect(cornerRadius: 28))
+        .sheet(isPresented: $showsHelp) { ConnectionHelp(brand: brand) }
+    }
+}
+
+/// A camera with photos in the Library, with its newest one.
+private struct OwnedCameraRow: View {
+    let camera: OwnedCamera
+    let title: String
+    @State private var cover: PHAsset?
+
+    var body: some View {
+        HStack(spacing: 14) {
+            ZStack {
+                Rectangle().fill(.fill.tertiary)
+                if let cover { AssetTile(asset: cover, showsLength: false) }
+            }
+            .frame(width: 48, height: 48)
+            .clipShape(.rect(cornerRadius: 12))
+            .accessibilityHidden(true)
+            Text(title.translated).font(.body.weight(.medium))
+            Spacer()
+            Text(countText(camera.count, videos: camera.videos)).foregroundStyle(.secondary)
+            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+                .accessibilityHidden(true)
+        }
+        .contentShape(.rect)
+        .accessibilityElement(children: .combine)
+        .task(id: camera.newest) {
+            cover = PHAsset.fetchAssets(withLocalIdentifiers: [camera.newest], options: nil).firstObject
+        }
+    }
+}
+
+struct ConnectionHelp: View {
+    let brand: Brand
+    @Environment(\.dismiss) private var dismiss
+
+    private var steps: [String] {
+        let start = switch brand {
+        case .fujifilm: String(localized: "On the camera, start WIRELESS COMMUNICATION. To get full-size photos, turn off RESIZE IMAGE FOR SMARTPHONE in its wireless settings.")
+        case .nikon: String(localized: "On the camera, open the setup menu and turn on the wifi connection.")
+        case .panasonic: String(localized: "On the camera, start a new wifi connection for Remote Shooting & View.")
+        }
+        return [
+            start,
+            String(localized: "On this iPhone, open Settings > Wi-Fi and join the camera's network. If iOS says there is no internet, stay connected."),
+            String(localized: "Turn off any VPN."),
+            String(localized: "Come back here and tap Connect. If the camera asks to allow the connection, accept on the camera."),
+        ]
+    }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    ForEach(Array(steps.enumerated()), id: \.offset) { index, step in
+                        Label {
+                            Text(step)
+                        } icon: {
+                            Image(systemName: "\(index + 1).circle.fill").foregroundStyle(.tint)
+                        }
+                    }
+                } footer: {
+                    Text("Tested with \(brand.tested.formatted(.list(type: .and))). Other models may work too.")
+                }
+            }
+            .navigationTitle(brand.name)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done", role: .close) { dismiss() } } }
+        }
+        .presentationDetents([.medium, .large])
+    }
+}

@@ -1,0 +1,56 @@
+name: Bug report
+description: Something in ShutterDock doesn't work as it should.
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: And what did you expect? Screenshots or a screen recording help.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we see it too?
+      placeholder: |
+        1. Open a photo in the Library
+        2. Tap Edit
+        3. ...
+    validations:
+      required: true
+  - type: dropdown
+    id: often
+    attributes:
+      label: How often does it happen?
+      options: ["Every time", "Sometimes", "Only once"]
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: ShutterDock version
+      description: It's below the app icons.
+      placeholder: 0.5.0 (165)
+    validations:
+      required: true
+  - type: input
+    id: phone
+    attributes:
+      label: iPhone and iOS version
+      placeholder: iPhone 13 mini, iOS 26.5
+    validations:
+      required: true
+  - type: input
+    id: camera
+    attributes:
+      label: Camera
+      description: Only if the bug has to do with one.
+      placeholder: Fujifilm X30
+  - type: checkboxes
+    id: private
+    attributes:
+      label: Before you send it
+      options:
+        - label: There is nothing private here, such as a wifi password or a photo I don't want to show.
+          required: true

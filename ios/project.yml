@@ -1,0 +1,65 @@
+# XcodeGen turns this into an Xcode project, so nobody has to edit one by hand on Windows.
+name: ShutterDock
+options:
+  deploymentTarget:
+    iOS: "26.0"
+packages:
+  CameraKit:
+    path: CameraKit
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    TARGETED_DEVICE_FAMILY: "1"
+targets:
+  ShutterDock:
+    type: application
+    platform: iOS
+    sources: [Sources]
+    dependencies:
+      - package: CameraKit
+        product: CameraKit
+      - package: CameraKit
+        product: EditKit
+      - package: CameraKit
+        product: PostKit
+    settings:
+      base:
+        # Never change this: iOS would treat a new value as a different app and lose its data.
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.irg1008.wificam
+        MARKETING_VERSION: "0.5.0"
+        CURRENT_PROJECT_VERSION: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES: AppIconDark AppIconLight AppIconOcean
+    info:
+      path: Sources/Info.plist
+      properties:
+        CFBundleDisplayName: ShutterDock
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleLocalizations: [en, es]
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        NSLocalNetworkUsageDescription: ShutterDock talks to your camera over the camera's own wifi.
+        BGTaskSchedulerPermittedIdentifiers: [$(PRODUCT_BUNDLE_IDENTIFIER).download]
+        NSPhotoLibraryUsageDescription: ShutterDock saves your camera's photos to Photos and sorts them into albums.
+        # The GX8 only speaks plain HTTP. The app contacts nothing but the cameras.
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoads: true
+  ShutterDockUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    dependencies:
+      - target: ShutterDock
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.irg1008.wificam.uitests
+schemes:
+  ShutterDock:
+    build:
+      targets:
+        ShutterDock: all
+        ShutterDockUITests: [test]
+    test:
+      targets: [ShutterDockUITests]

@@ -1,0 +1,165 @@
+name: Camera report
+description: Test your camera with ShutterDock, in about 10 minutes. Good news counts too.
+title: "[Camera] Brand and model"
+labels: ["camera report"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks! Your camera goes on the [compatibility list](https://github.com/irg1008/shutterdock/blob/main/CAMERAS.md) with your GitHub name.
+
+        ### The test
+        **Prepare:** charge the battery. In the camera's wifi settings, turn off any option that makes photos smaller. Turn off any VPN on the iPhone.
+
+        1. **Take 12 photos and a short video.** Hold the camera on its side for one photo. If it shoots RAW, take one as RAW + JPEG and one as RAW only.
+        2. **Connect.** Join the camera's wifi in iOS Settings, then tap Connect in ShutterDock.
+        3. **Look at the list.** Compare the newest photos, their dates and the sideways one with the camera's screen.
+        4. **Download one JPEG, one RAW and the video.** Time the RAW, or the JPEG if there is no RAW.
+        5. **Check the size.** In the Library, open the JPEG and tap ⓘ. The dimensions should match the camera's largest size.
+        6. **Download 10 photos at once.**
+        7. **Disconnect, then connect again.**
+
+        No need to finish if a step fails. That is just as useful, so tell us which one.
+  - type: input
+    id: camera
+    attributes:
+      label: Camera
+      description: Brand and exact model, as written on the camera.
+      placeholder: Nikon D7200
+    validations:
+      required: true
+  - type: input
+    id: firmware
+    attributes:
+      label: Camera firmware
+      description: Usually in the setup menu, under Firmware or Version.
+      placeholder: C 1.04
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: ShutterDock version
+      description: It's below the app icons.
+      placeholder: 0.3.0 (70)
+    validations:
+      required: true
+  - type: input
+    id: phone
+    attributes:
+      label: iPhone and iOS version
+      placeholder: iPhone 13 mini, iOS 26.5
+    validations:
+      required: true
+  - type: dropdown
+    id: brand
+    attributes:
+      label: Which brand did you tap in the app?
+      options: [Fujifilm, Nikon, Panasonic]
+    validations:
+      required: true
+  - type: input
+    id: mode
+    attributes:
+      label: How did you turn on the camera's wifi?
+      description: The menu names, in order.
+      placeholder: Setup menu > Wi-Fi > Network connection > Enable
+    validations:
+      required: true
+  - type: dropdown
+    id: connects
+    attributes:
+      label: Does it connect?
+      options:
+        - "Yes, the first time"
+        - "Yes, after a few tries"
+        - "It connects, but shows no photos"
+        - "No"
+    validations:
+      required: true
+  - type: checkboxes
+    id: list
+    attributes:
+      label: What is right in the list of photos?
+      options:
+        - label: The newest photos are there
+        - label: The dates match the camera
+        - label: Every photo has a small picture
+        - label: The photo taken on its side shows upright
+  - type: dropdown
+    id: jpeg
+    attributes:
+      label: JPEG
+      options:
+        - "Works, at full size"
+        - "Downloads, but smaller than on the camera"
+        - "Shows in the list, but the download fails"
+        - "Doesn't show in the list"
+        - "The camera doesn't shoot it"
+        - "Not tested"
+    validations:
+      required: true
+  - type: dropdown
+    id: raw
+    attributes:
+      label: RAW
+      options:
+        - "Works, at full size"
+        - "Downloads, but smaller than on the camera"
+        - "Shows in the list, but the download fails"
+        - "Doesn't show in the list"
+        - "The camera doesn't shoot it"
+        - "Not tested"
+    validations:
+      required: true
+  - type: dropdown
+    id: video
+    attributes:
+      label: Video
+      options:
+        - "Works, at full size"
+        - "Downloads, but smaller than on the camera"
+        - "Shows in the list, but the download fails"
+        - "Doesn't show in the list"
+        - "The camera doesn't shoot it"
+        - "Not tested"
+    validations:
+      required: true
+  - type: input
+    id: size
+    attributes:
+      label: Dimensions of the downloaded JPEG
+      description: From ⓘ in the Library.
+      placeholder: 6000 × 4000
+  - type: input
+    id: speed
+    attributes:
+      label: Speed
+      description: The kind of file, its size on the camera, and how many seconds it took.
+      placeholder: RAW, 24 MB, 12 seconds
+  - type: checkboxes
+    id: reliable
+    attributes:
+      label: Does it keep working?
+      options:
+        - label: 10 photos downloaded in one go
+        - label: It connected again after disconnecting
+        - label: The camera never froze or needed a restart
+  - type: textarea
+    id: problems
+    attributes:
+      label: What went wrong?
+      description: The step, the exact message in the app, and what the camera's screen said. Screenshots help. Leave it empty if all went well.
+  - type: textarea
+    id: report
+    attributes:
+      label: Speed report (Nikon)
+      description: In the app, tap the three dots next to Nikon, then "Send speed report". It holds only sizes and times.
+      render: text
+  - type: checkboxes
+    id: private
+    attributes:
+      label: Before you send it
+      options:
+        - label: I tested this on the real camera, and there is nothing private here, such as a wifi password or a photo I don't want to show.
+          required: true

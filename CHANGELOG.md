@@ -1,0 +1,69 @@
+# What's new
+
+Versions follow [semantic versioning](https://semver.org): the last number is for fixes, the middle one for new features. 1.0.0 will be the first App Store version. The number in brackets inside the app is the build.
+
+## 0.5.0
+
+The first version to download. It moves photos from a Fujifilm X30, Nikon D5300, Nikon 1 V3 or Panasonic GX8 to your iPhone over wifi, edits them, and keeps track of where you posted them. The versions below were test builds.
+
+### New
+
+- Curves for light, red, green and blue, drawn over the photo.
+- Whites, blacks and clarity.
+- Free crop: drag any edge or corner, and see the ratio while it changes.
+- Undo and redo every step of an edit.
+- Copy an edit and paste it onto one photo or many. Each photo keeps its own crop.
+- Looks work like Lens: hold one to make it a favorite, see them all in groups, and hold and drag your favorites into your own order. Search finds a look by name. Favorite effects can be reordered too.
+- "Save my edit as a look" and "Import a LUT" are together under My looks.
+- The Add screen shows the camera series of each brand, with a tick on the ones that were tested.
+- Photos added from the Cameras tab open right away, and so does the newest of several.
+- Lights of the Lens tool stay on their place in the photo when you crop, turn or flip it, and show while you do.
+- Drag anywhere to move a lens effect, also far outside the photo.
+- Sliders hold for a moment at their starting value, with a light tap you can feel.
+- Settings, with the app icon, access, help and privacy.
+- Something is hidden in the app. Keep tapping.
+- The app speaks Spanish when the iPhone does.
+
+### Fixed
+
+- A look now goes on top of the effects, so a black and white look also takes the color out of flares and light leaks.
+- The choices in Lens, Crop and Frame look the same.
+- A black frame no longer blends into the editor.
+- After "Save as a copy", the viewer no longer stays on the first photo.
+
+## 0.4.0
+
+### New
+
+- Lens layers: put up to ten effects on top of each other, each with its own strength, size, turn, softness and color. Double tap a layer to hide it.
+- 21 lens effects, among them beams, window light, sunstar, cinema flare, halo, prism, star filter, fog, bokeh, snow and rain. Pick them from pictures of your own photo, and hold one to make it a favorite.
+- The light can sit outside the photo, and two fingers move, scale and turn an effect.
+- After "Save as a copy", the copy shows.
+- Add photos from this iPhone, and edit, share and note them like the others. They aren't copied, and they show under the camera that took them.
+- "Remove from ShutterDock" takes a photo out of the app and leaves it in Apple Photos.
+
+### Fixed
+
+- The photos of one camera no longer show its name twice.
+- How a photo was taken shows in its details in the Library again.
+- The photo you tap is the one that opens. Another one could show instead, which made a saved copy look unedited.
+- The add button is in the top right corner on both screens.
+
+## 0.3.0
+
+The first numbered release.
+
+### New
+
+- Lens effects: sun rays, flare, streaks, swirl, soft edges and color edges, with a light you drag over the photo.
+- A new logo, a boat at sunset, with four app icons: Orange, Light, Dark and Ocean.
+- The version number, below the app icons.
+
+### Fixed
+
+- A photo saved as a copy shows its edit when you open it, not only in the grid.
+- The editor's tools no longer darken the bottom of tall photos.
+
+## Before 0.3.0
+
+Test builds, without releases: connecting to the Fujifilm X30, Nikon D5300, Nikon 1 V3 and Panasonic GX8, downloading in the background, the Library with albums, the editor with looks and LUTs, sharing, posts and notes, and importing from an SD card or Files.
