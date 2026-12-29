@@ -302,9 +302,10 @@ struct EditTests {
 
     /// A wood with small lights in front of a bright sky, in any size.
     private func wood(_ size: CGSize) throws -> CIImage {
+        let space = try #require(CGColorSpace(name: CGColorSpace.sRGB))
         let context = try #require(CGContext(
             data: nil, width: Int(size.width), height: Int(size.height), bitsPerComponent: 8, bytesPerRow: 0,
-            space: try #require(CGColorSpace(name: CGColorSpace.sRGB)), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+            space: space, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
         ))
         context.scaleBy(x: size.width / 300, y: size.height / 200)
         for y in 0..<200 {
