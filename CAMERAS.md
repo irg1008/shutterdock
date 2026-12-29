@@ -28,9 +28,12 @@ A ✅ here means that at least one model of the series is confirmed above.
 | | Z series (mirrorless) | 🔜 |
 | **Panasonic** | Lumix G (mirrorless) | ✅ GX8 · 🧪 others with wifi |
 | | Lumix S (full frame) | 🔜 |
-| **Canon** | EOS, EOS R, PowerShot | 🔜 |
+| **Canon** | EOS R, EOS, PowerShot | 🔜 |
 | **Sony** | Alpha, RX, ZV | 🔜 |
-| **OM System, Leica, GoPro, DJI** | All | 🔜 |
+| **OM System** | OM, PEN, Tough | 🔜 |
+| **Leica** | M, Q, SL | 🔜 |
+| **GoPro** | HERO, MAX | 🔜 |
+| **DJI** | Osmo | 🔜 |
 
 ## How a camera gets on the list
 

@@ -151,16 +151,6 @@
         }
       }
     },
-    "%@ soon" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ pronto"
-          }
-        }
-      }
-    },
     "%@, %lld left. %@" : {
       "localizations" : {
         "es" : {
@@ -1187,6 +1177,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Personalizado"
+          }
+        }
+      }
+    },
+    "D series" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Serie D"
           }
         }
       }
@@ -2841,6 +2841,16 @@
         }
       }
     },
+    "Not tried yet" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin probar"
+          }
+        }
+      }
+    },
     "Note" : {
       "localizations" : {
         "es" : {
@@ -4191,12 +4201,32 @@
         }
       }
     },
+    "Tested means that it worked with that model. Others of the same series with wifi may work too." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Probada quiere decir que funcionó con ese modelo. Otras de la misma serie con wifi también pueden funcionar."
+          }
+        }
+      }
+    },
     "Tested with %@. Other models may work too." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Probada con %@. Otros modelos también pueden funcionar."
+          }
+        }
+      }
+    },
+    "Tested: %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Probada: %@"
           }
         }
       }
@@ -4801,6 +4831,26 @@
         }
       }
     },
+    "X compacts" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compactas X"
+          }
+        }
+      }
+    },
+    "X mirrorless" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin espejo X"
+          }
+        }
+      }
+    },
     "Yesterday" : {
       "localizations" : {
         "es" : {
@@ -4847,6 +4897,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ahora mismo no se pueden leer tus publicaciones y notas. Cierra la app y vuelve a abrirla."
+          }
+        }
+      }
+    },
+    "Z series" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Serie Z"
           }
         }
       }

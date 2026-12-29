@@ -10,7 +10,7 @@ enum ImportSource: String, CaseIterable {
     var symbol: String { self == .iPhone ? "photo.on.rectangle" : "sdcard" }
 }
 
-/// Every brand, with the ways it connects, and importing from a card.
+/// Every brand, with its series of cameras, and importing from a card.
 struct AddScreen: View {
     let added: [Brand]
     let add: (Brand) -> Void
@@ -31,8 +31,12 @@ struct AddScreen: View {
                 } footer: {
                     Text("Cards work with photos from any camera. Connect a card reader to this iPhone first.")
                 }
-                Section("Connect a camera") {
+                Section {
                     ForEach(Offer.all) { offer in row(offer) }
+                } header: {
+                    Text("Connect a camera")
+                } footer: {
+                    Text("Tested means that it worked with that model. Others of the same series with wifi may work too.")
                 }
             }
             .navigationTitle("Add")
@@ -44,20 +48,9 @@ struct AddScreen: View {
     private func row(_ offer: Offer) -> some View {
         HStack(spacing: 12) {
             BrandLogo(name: offer.name, width: 64, height: 44).opacity(offer.brand == nil ? 0.45 : 1)
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: 3) {
                 Text(offer.name).font(.body.weight(.medium))
-                HStack(spacing: 6) {
-                    ForEach(Connection.allCases) { connection in
-                        let works = offer.works(with: connection)
-                        Text(works ? connection.rawValue : String(localized: "\(connection.rawValue) soon"))
-                            .font(.caption2.weight(.medium))
-                            .fixedSize()
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 3)
-                            .foregroundStyle(works ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
-                            .background(works ? AnyShapeStyle(.tint.opacity(0.15)) : AnyShapeStyle(.fill.tertiary), in: .capsule)
-                    }
-                }
+                ForEach(offer.series) { series in line(series) }
             }
             Spacer(minLength: 0)
             if let brand = offer.brand {
@@ -75,6 +68,21 @@ struct AddScreen: View {
             }
         }
         .padding(.vertical, 2)
+    }
+
+    private func line(_ series: Series) -> some View {
+        HStack(spacing: 5) {
+            Text(series.name.translated)
+            switch series.status {
+            case .tested(let model):
+                Label("Tested: \(model)", systemImage: "checkmark.seal.fill").labelStyle(.titleAndIcon).foregroundStyle(.tint)
+            case .untried: Text("Not tried yet").foregroundStyle(.secondary)
+            case .soon: Text("Soon").foregroundStyle(.secondary)
+            }
+        }
+        .font(.footnote)
+        .foregroundStyle(series.status == .soon ? .secondary : .primary)
+        .accessibilityElement(children: .combine)
     }
 }
 
