@@ -334,6 +334,10 @@ struct EditTests {
         }
         try time("nothing") { _ in }
         for kind in LensLayer.Kind.allCases { try time(kind.rawValue) { $0 = Self.lens([kind], 0.8) } }
+        for kinds: [LensLayer.Kind] in [
+            [.swirl, .softEdges], [.softEdges, .flare], [.swirl, .flare], [.rays, .rays], [.streaks, .cross], [.flare, .prism, .fog, .bokeh],
+            [.rays, .rays, .streaks, .cross, .flare, .prism, .fog, .bokeh], [.swirl, .softEdges, .rays], [.swirl, .softEdges, .rays],
+        ] { try time(kinds.map(\.rawValue).joined(separator: "+")) { $0 = Self.lens(kinds, 0.8) } }
         try time("ten lens layers") {
             $0 = Self.lens([.swirl, .softEdges, .rays, .rays, .streaks, .cross, .flare, .prism, .fog, .bokeh], 0.8)
         }
