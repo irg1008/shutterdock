@@ -113,7 +113,7 @@ Downloads go to Apple Photos, into a folder named ShutterDock with one album for
 - `ios/CameraKit` is a package with two parts: `CameraKit` talks to the cameras, and `EditKit` changes photos and reads LUTs.
 - `ios/Sources` holds the screens, in five folders: `App`, `Cameras` (connecting, browsing, downloading and importing), `Library`, `Editor` and `Sharing`.
 - `ios/Tests/fake_cameras.py` simulates all four cameras, with generated pictures. GitHub runs the camera tests and a walk through every screen against it, and keeps the screenshots as artifacts.
-- `design/` makes the three app icons in Blender. The app lets you pick one.
+- `design/` draws the three app icons. The app lets you pick one.
 - The bundle identifier still says `wificam`. Don't change it, or iOS will treat the update as a different app.
 
 GitHub builds it on a Mac whenever `ios/` or `camera-tests/` changes on any pushed branch. To install it from Windows:
