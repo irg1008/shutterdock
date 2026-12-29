@@ -30,6 +30,9 @@ Versions follow [semantic versioning](https://semver.org): the last number is fo
 
 ### Fixed
 
+- In light mode, the Library no longer turns black for a moment when the editor opens.
+- A photo let go over an album always goes into it.
+
 - Only photos that ShutterDock changed count as edited, not portraits straight from the iPhone's camera.
 - The titles of Cameras and Library start large on the page, and stay on the left of the bar while scrolling.
 - Albums are no longer cut off when you hold them, or hold a photo over them.

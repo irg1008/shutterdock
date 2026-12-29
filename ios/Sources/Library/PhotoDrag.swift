@@ -9,7 +9,7 @@ struct DraggedPhotos {
     /// A long press picks photos up too, before it's clear that they will move.
     var isMoving = false
     /// The album under the finger.
-    fileprivate(set) var target: Target?
+    fileprivate var target: Target?
 
     fileprivate struct Target {
         let id: UUID
