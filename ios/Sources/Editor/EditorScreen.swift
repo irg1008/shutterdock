@@ -145,9 +145,8 @@ struct EditorScreen: View {
         .padding(.bottom, 4)
         .frame(maxWidth: .infinity)
         .background {
-            // Keeps the tools readable over a zoomed photo.
-            LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black.opacity(0.75), location: 0.2), .init(color: .black.opacity(0.9), location: 1)], startPoint: .top, endPoint: .bottom)
-                .padding(.top, -30)
+            // Keeps the tools readable over a zoomed photo. It starts where a photo that isn't zoomed ends.
+            LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black.opacity(0.75), location: 0.1), .init(color: .black.opacity(0.9), location: 1)], startPoint: .top, endPoint: .bottom)
                 .ignoresSafeArea()
                 .allowsHitTesting(false)
         }
