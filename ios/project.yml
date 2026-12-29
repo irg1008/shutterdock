@@ -38,6 +38,8 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleLocalizations: [en, es]
         UILaunchScreen: {}
+        # Nothing is encrypted beyond what iOS does itself, so the App Store needs no export papers.
+        ITSAppUsesNonExemptEncryption: false
         # Puts the app in the Share menu of Photos and Files.
         CFBundleDocumentTypes:
           - CFBundleTypeName: Photo or video

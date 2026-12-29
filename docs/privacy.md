@@ -1,0 +1,36 @@
+# Privacy
+
+Last changed on 29 December 2026.
+
+**ShutterDock collects nothing about you.** There is no account, no advertising and no tracking.
+
+| What | Where it goes |
+| --- | --- |
+| Photos and videos | From your camera to your iPhone, over the camera's own wifi. They leave your iPhone only when you share them. |
+| Edits, looks, notes and links to posts | They stay on your iPhone. |
+| Settings | They stay on your iPhone. |
+
+If you use iCloud Photos or iPhone backups, Apple keeps copies there under your own Apple account, as with any other app. We never see them.
+
+## What the app asks for
+
+- **Photos**: to save what you download, sort it into albums, and save your edits.
+- **Local network**: to reach your camera.
+
+You can change these at any time in iOS Settings.
+
+## If you delete the app
+
+Your photos stay in Apple Photos. Settings, looks, notes and links are deleted with the app.
+
+## Other places
+
+Links in the app's Settings open GitHub, and a link you saved to a post opens the site of that post. Those sites have their own privacy rules.
+
+## If this changes
+
+Any change is listed here, with its date, before the version that needs it comes out.
+
+## Questions
+
+[Open an issue](https://github.com/irg1008/shutterdock/issues). Issues are public, so leave out private details.
