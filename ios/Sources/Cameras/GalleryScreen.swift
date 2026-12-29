@@ -3,6 +3,26 @@ import SwiftUI
 
 let photoColumns = Array(repeating: GridItem(.flexible(), spacing: 2), count: 3)
 
+extension View {
+    /// A chosen photo looks as in Apple's photo picker, which adds photos from the iPhone.
+    func ticked(_ isSelected: Bool) -> some View {
+        overlay { if isSelected { Color.white.opacity(0.2) } }
+            .overlay(alignment: .bottomTrailing) {
+                if isSelected {
+                    Image(systemName: "checkmark")
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(.white)
+                        .frame(width: 22, height: 22)
+                        .background(Color.accentColor, in: .circle)
+                        .overlay { Circle().strokeBorder(.white, lineWidth: 1.5) }
+                        .padding(6)
+                        .transition(.scale.combined(with: .opacity))
+                }
+            }
+            .animation(.snappy(duration: 0.2), value: isSelected)
+    }
+}
+
 struct GalleryScreen: View {
     @Bindable var model: GalleryModel
     @State private var opened: Shot?
@@ -177,12 +197,11 @@ private struct ShotTile: View {
                 }
             }
             .clipped()
-            .overlay { if isSelected { Color.black.opacity(0.3) } }
             .overlay(alignment: .topLeading) {
                 if shot.raw != nil { rawBadge } else if shot.video != nil { VideoBadge(text: "Video".translated) }
             }
             .overlay(alignment: .bottomLeading) { if model.downloaded.contains(shot.id) { savedBadge } }
-            .overlay(alignment: .bottomTrailing) { if model.isSelecting { checkmark } }
+            .ticked(model.isSelecting && isSelected)
             .contentShape(.rect)
             .accessibilityElement()
             .accessibilityLabel(label)
@@ -213,15 +232,6 @@ private struct ShotTile: View {
         Image(systemName: "arrow.down.circle.fill")
             .symbolRenderingMode(.palette)
             .foregroundStyle(.white, .black.opacity(0.55))
-            .padding(5)
-    }
-
-    private var checkmark: some View {
-        Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-            .font(.title3)
-            .symbolRenderingMode(.palette)
-            .foregroundStyle(.white, isSelected ? Color.accentColor : .white)
-            .shadow(radius: 2)
             .padding(5)
     }
 }

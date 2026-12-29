@@ -467,16 +467,7 @@ private struct AlbumPhotos<Header: View>: View {
                 .padding(5)
                 .opacity(isEdited || isPosted || hasNote ? 1 : 0)
             }
-            .overlay(alignment: .bottomTrailing) {
-                if isSelecting {
-                    Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-                        .font(.title3)
-                        .symbolRenderingMode(.palette)
-                        .foregroundStyle(.white, isSelected ? Color.accentColor : .white)
-                        .shadow(radius: 2)
-                        .padding(5)
-                }
-            }
+            .ticked(isSelected)
             .accessibilityElement()
             .accessibilityLabel(label(of: asset, isEdited: isEdited, isPosted: isPosted, hasNote: hasNote))
             .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
