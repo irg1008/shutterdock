@@ -8,7 +8,7 @@ struct LensTool: View {
     @Binding var control: LensLayer.Control
     let chosen: LensLayer?
     @State private var isAdding = false
-    @State private var isOrdering = false
+    @State private var dragged: LensLayer.Kind.ID?
     @AppStorage("lensFavorites") private var favorites = LensFavorites()
 
     private var layers: [LensLayer] { model.edit.lens.layers }
@@ -25,7 +25,7 @@ struct LensTool: View {
                 setting(of: chosen)
             } else {
                 starters
-                Text(favorites.kinds.isEmpty ? "Hold an effect in the list to keep it here" : "Hold an effect to change your favorites")
+                Text(favorites.kinds.isEmpty ? "Hold an effect in the list to keep it here" : "Hold an effect to move or remove it")
                     .font(.footnote).foregroundStyle(.secondary).frame(height: 32)
             }
         }
@@ -43,7 +43,8 @@ struct LensTool: View {
                     Button { add(kind) } label: {
                         PhotoTile(name: kind.name, symbol: kind.symbol, sample: model.lensSamples[kind]).frame(width: 72)
                     }
-                    .contextMenu { FavoriteButton(isFavorite: true, toggle: { favorites.toggle(kind) }, reorder: { isOrdering = true }) }
+                    .contextMenu { FavoriteButton(isFavorite: true) { favorites.toggle(kind) } }
+                    .modifier(FavoriteDrag(item: kind, name: kind.name.translated, items: $favorites.kinds, dragged: $dragged))
                     .accessibilityLabel("Favorite \(kind.name.translated)")
                 }
             }
@@ -52,9 +53,6 @@ struct LensTool: View {
         }
         .scrollIndicators(.hidden)
         .task(id: model.phase) { await model.loadLensSamples(first: favorites.kinds) }
-        .sheet(isPresented: $isOrdering) {
-            FavoritesOrderSheet(items: $favorites.kinds) { $0.name } sample: { model.lensSamples[$0] }
-        }
     }
 
     private var row: some View {
@@ -214,13 +212,19 @@ private struct LensPicker: View {
     let picked: (LensLayer.Kind) -> Void
     @Environment(\.dismiss) private var dismiss
     @AppStorage("lensFavorites") private var favorites = LensFavorites()
+    @State private var dragged: LensLayer.Kind.ID?
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
                     if !favorites.kinds.isEmpty {
-                        TileSection(title: "Favorites") { ForEach(favorites.kinds) { kind in tile(kind, inFavorites: true) } }
+                        TileSection(title: "Favorites") {
+                            ForEach(favorites.kinds) { kind in
+                                tile(kind, inFavorites: true)
+                                    .modifier(FavoriteDrag(item: kind, name: kind.name.translated, items: $favorites.kinds, dragged: $dragged))
+                            }
+                        }
                     }
                     ForEach(LensLayer.Group.allCases) { group in
                         TileSection(title: group.rawValue) { ForEach(group.kinds) { kind in tile(kind) } }
@@ -232,10 +236,6 @@ private struct LensPicker: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Close", role: .close) { dismiss() } }
-                ToolbarItem(placement: .primaryAction) {
-                    NavigationLink("Reorder") { FavoritesOrder(items: $favorites.kinds) { $0.name } sample: { model.lensSamples[$0] } }
-                        .disabled(favorites.kinds.isEmpty)
-                }
             }
         }
         .presentationDetents([.medium, .large])

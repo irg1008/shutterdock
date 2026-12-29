@@ -527,24 +527,18 @@ final class ScreensTest: XCTestCase {
         longPress(app.buttons["Look Vivid"], until: app.buttons["Remove from favorites"])
         app.buttons["Remove from favorites"].tap()
         XCTAssert(app.buttons["Look Vivid"].waitForNonExistence(timeout: 10))
-        longPress(app.buttons["Look Golden"], until: app.buttons["Reorder favorites"])
-        app.buttons["Reorder favorites"].tap()
-        XCTAssert(app.navigationBars["Your favorites"].waitForExistence(timeout: 10))
-        app.buttons["Done"].tap()
-        XCTAssert(app.navigationBars["Your favorites"].waitForNonExistence(timeout: 10))
+        // Hold and drag, as on the Home Screen.
+        let (golden, soft) = (app.buttons["Look Golden"], app.buttons["Look Soft"])
+        for _ in 0..<3 where golden.frame.minX < app.buttons["Look Cool"].frame.minX {
+            golden.press(forDuration: 1, thenDragTo: soft, withVelocity: .slow, thenHoldForDuration: 1)
+            Thread.sleep(forTimeInterval: 2)
+        }
+        shot("54-look-moved")
+        XCTAssertGreaterThan(golden.frame.minX, app.buttons["Look Cool"].frame.minX)
 
         app.buttons["All looks"].tap()
-        XCTAssert(app.buttons["Reorder"].waitForExistence(timeout: 10))
+        XCTAssert(app.buttons["Favorite Golden"].waitForExistence(timeout: 10))
         shot("53-looks")
-        app.buttons["Reorder"].tap()
-        XCTAssert(app.navigationBars["Your favorites"].waitForExistence(timeout: 10))
-        shot("54-look-order")
-        let handles = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Reorder '"))
-        XCTAssertEqual(handles.count, 5)
-        // Moves Golden, the first one, below Cool.
-        handles.element(boundBy: 0).press(forDuration: 1, thenDragTo: handles.element(boundBy: 2))
-        Thread.sleep(forTimeInterval: 1)
-        app.navigationBars["Your favorites"].buttons.firstMatch.tap()
 
         // A look that isn't a favorite still shows in the row while it's in use.
         XCTAssert(app.buttons["Vivid"].waitForExistence(timeout: 10))
@@ -555,7 +549,7 @@ final class ScreensTest: XCTestCase {
         XCTAssertGreaterThan(app.buttons["Look Golden"].frame.minX, app.buttons["Look Cool"].frame.minX)
 
         app.buttons["All looks"].tap()
-        XCTAssert(app.buttons["Reorder"].waitForExistence(timeout: 10))
+        XCTAssert(app.buttons["Favorite Golden"].waitForExistence(timeout: 10))
         let make = app.buttons["Save my edit as a look"]
         for _ in 0..<4 where !make.isHittable { app.swipeUp() }
         make.tap()
@@ -724,7 +718,7 @@ final class ScreensTest: XCTestCase {
         Thread.sleep(forTimeInterval: 15)
         shot("78-lens-favorites")
         longPress(app.buttons["Favorite Flare"], until: app.buttons["Remove from favorites"])
-        XCTAssert(app.buttons["Reorder favorites"].exists)
+        XCTAssert(app.buttons["Remove from favorites"].exists)
         app.buttons["Remove from favorites"].tap()
         XCTAssert(app.buttons["Favorite Flare"].waitForNonExistence(timeout: 10))
         app.buttons["Add an effect"].tap()

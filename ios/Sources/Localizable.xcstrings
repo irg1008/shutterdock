@@ -2101,12 +2101,12 @@
         }
       }
     },
-    "Hold a look to change your favorites" : {
+    "Hold a look to move or remove it" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mantén pulsado un filtro para cambiar tus favoritos"
+            "value" : "Mantén pulsado un filtro para moverlo o quitarlo"
           }
         }
       }
@@ -2121,12 +2121,12 @@
         }
       }
     },
-    "Hold an effect to change your favorites" : {
+    "Hold an effect to move or remove it" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mantén pulsado un efecto para cambiar tus favoritos"
+            "value" : "Mantén pulsado un efecto para moverlo o quitarlo"
           }
         }
       }
@@ -2587,6 +2587,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Más"
+          }
+        }
+      }
+    },
+    "Move left" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mover a la izquierda"
+          }
+        }
+      }
+    },
+    "Move right" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mover a la derecha"
           }
         }
       }
@@ -3537,26 +3557,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Renombrar álbum"
-          }
-        }
-      }
-    },
-    "Reorder" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ordenar"
-          }
-        }
-      }
-    },
-    "Reorder favorites" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ordenar favoritos"
           }
         }
       }
@@ -4857,16 +4857,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Copiaste un enlace"
-          }
-        }
-      }
-    },
-    "Your favorites" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tus favoritos"
           }
         }
       }

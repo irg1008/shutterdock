@@ -6,8 +6,10 @@ import UniformTypeIdentifiers
 struct LooksTool: View {
     @Bindable var model: EditorModel
     @State private var isPicking = false
-    @State private var isOrdering = false
+    @State private var dragged: Look.ID?
     @AppStorage("lookFavorites") private var favorites = LookFavorites()
+
+    private var order: Binding<[Look]> { Binding { favorites.looks(in: model.looks) } set: { favorites.ids = $0.map(\.id) } }
 
     /// The look in use shows even when it's not a favorite.
     private var shown: [Look] {
@@ -31,7 +33,8 @@ struct LooksTool: View {
                         Button { model.pick(look.id) } label: {
                             PhotoTile(name: look.name, sample: model.samples[look.id], isOn: model.edit.look == look.id).frame(width: 72)
                         }
-                        .modifier(LookOptions(model: model, look: look) { isOrdering = true })
+                        .modifier(LookOptions(model: model, look: look))
+                        .modifier(FavoriteDrag(item: look, name: look.name.translated, items: order, dragged: $dragged))
                         .accessibilityLabel("Look \(look.name.translated)")
                     }
                 }
@@ -39,17 +42,10 @@ struct LooksTool: View {
                 .buttonStyle(.plain)
             }
             .scrollIndicators(.hidden)
-            .sheet(isPresented: $isOrdering) {
-                FavoritesOrderSheet(items: Binding { favorites.looks(in: model.looks) } set: { favorites.ids = $0.map(\.id) }) {
-                    $0.name
-                } sample: {
-                    model.samples[$0.id]
-                }
-            }
             if model.edit.look != nil {
                 LabeledSlider(model: model, name: "Strength", path: \.strength, range: 0...1, usual: 1)
             } else {
-                Text("Hold a look to change your favorites").font(.footnote).foregroundStyle(.secondary).frame(height: 32)
+                Text("Hold a look to move or remove it").font(.footnote).foregroundStyle(.secondary).frame(height: 32)
             }
         }
         .sheet(isPresented: $isPicking) { LookPicker(model: model) }
@@ -66,7 +62,9 @@ private struct LookPicker: View {
     @State private var name = ""
     @State private var problem: String?
     @State private var search = ""
+    @State private var dragged: Look.ID?
 
+    private var order: Binding<[Look]> { Binding { favorites.looks(in: model.looks) } set: { favorites.ids = $0.map(\.id) } }
     private var found: [Look] { model.looks.looks.filter { $0.name.translated.localizedStandardContains(search) } }
     private var canSave: Bool { model.edit.color != ColorEdit() || model.edit.look != nil }
 
@@ -77,7 +75,12 @@ private struct LookPicker: View {
                 VStack(alignment: .leading, spacing: 22) {
                     if search.isEmpty {
                         if !kept.isEmpty {
-                            TileSection(title: "Favorites") { ForEach(kept) { look in tile(look, inFavorites: true) } }
+                            TileSection(title: "Favorites") {
+                                ForEach(kept) { look in
+                                    tile(look, inFavorites: true)
+                                        .modifier(FavoriteDrag(item: look, name: look.name.translated, items: order, dragged: $dragged))
+                                }
+                            }
                         }
                         ForEach(Look.Group.allCases, id: \.self) { group in
                             TileSection(title: group.rawValue) {
@@ -98,16 +101,6 @@ private struct LookPicker: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Close", role: .close) { dismiss() } }
-                ToolbarItem(placement: .primaryAction) {
-                    NavigationLink("Reorder") {
-                        FavoritesOrder(items: Binding { favorites.looks(in: model.looks) } set: { favorites.ids = $0.map(\.id) }) {
-                            $0.name
-                        } sample: {
-                            model.samples[$0.id]
-                        }
-                    }
-                    .disabled(kept.isEmpty)
-                }
             }
         }
         .presentationDetents([.medium, .large])
@@ -192,14 +185,13 @@ private struct LookPicker: View {
 private struct LookOptions: ViewModifier {
     let model: EditorModel
     let look: Look
-    var reorder: (() -> Void)?
     @AppStorage("lookFavorites") private var favorites = LookFavorites()
     @State private var isDeleting = false
 
     func body(content: Content) -> some View {
         content
             .contextMenu {
-                FavoriteButton(isFavorite: favorites.ids.contains(look.id), toggle: { favorites.toggle(look.id) }, reorder: reorder)
+                FavoriteButton(isFavorite: favorites.ids.contains(look.id)) { favorites.toggle(look.id) }
                 if let file = look.file {
                     ShareLink("Export LUT", item: file)
                     Button("Delete", systemImage: "trash", role: .destructive) { isDeleting = true }

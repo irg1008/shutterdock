@@ -28,7 +28,7 @@ struct PhotoTile: View {
             Text(name.translated).font(.caption.weight(isOn ? .semibold : .regular)).lineLimit(1)
         }
         // Without this, the hidden sides of a wide photo take taps meant for the next one.
-        .contentShape([.interaction, .accessibility, .contextMenuPreview], .rect(cornerRadius: 14))
+        .contentShape([.interaction, .accessibility, .contextMenuPreview, .dragPreview], .rect(cornerRadius: 14))
         .accessibilityElement(children: .ignore)
         .accessibilityAddTraits(isOn ? [.isButton, .isSelected] : .isButton)
     }
@@ -50,54 +50,65 @@ struct TileSection<Tiles: View>: View {
 struct FavoriteButton: View {
     let isFavorite: Bool
     let toggle: () -> Void
-    /// Only in the row, since the full list has its own button for it.
-    var reorder: (() -> Void)?
 
     var body: some View {
-        if let reorder, isFavorite { Button("Reorder favorites", systemImage: "arrow.left.arrow.right", action: reorder) }
         Button(isFavorite ? "Remove from favorites" : "Add to favorites", systemImage: isFavorite ? "heart.slash" : "heart") {
             withAnimation(.snappy) { toggle() }
         }
     }
 }
 
-/// Drag the favorites into the order they have in the row.
-struct FavoritesOrder<Item: Identifiable>: View {
+/// Hold a favorite and drag it to its new place, as with the apps on the Home Screen. Holding it still opens its menu.
+struct FavoriteDrag<Item: Identifiable>: ViewModifier {
+    let item: Item
+    let name: String
     @Binding var items: [Item]
-    let name: (Item) -> String
-    let sample: (Item) -> CGImage?
+    @Binding var dragged: Item.ID?
 
-    var body: some View {
-        List {
-            ForEach(items) { item in
-                HStack(spacing: 12) {
-                    if let sample = sample(item) {
-                        Image(decorative: sample, scale: 1).resizable().scaledToFill().frame(width: 40, height: 40).clipShape(.rect(cornerRadius: 8))
-                    }
-                    Text(name(item).translated)
+    private var index: Int? { items.firstIndex { $0.id == item.id } }
+
+    @ViewBuilder func body(content: Content) -> some View {
+        if let index {
+            content
+                .onDrag {
+                    dragged = item.id
+                    return NSItemProvider(object: name as NSString)
                 }
-            }
-            .onMove { items.move(fromOffsets: $0, toOffset: $1) }
-            .onDelete { items.remove(atOffsets: $0) }
+                .onDrop(of: [.text], delegate: FavoriteDrop(item: item.id, items: $items, dragged: $dragged))
+                // VoiceOver has no dragging.
+                .accessibilityActions {
+                    if index > 0 { Button("Move left") { move(to: index - 1) } }
+                    if index < items.count - 1 { Button("Move right") { move(to: index + 1) } }
+                }
+        } else {
+            content
         }
-        .environment(\.editMode, .constant(.active))
-        .navigationTitle("Your favorites")
-        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func move(to place: Int) {
+        guard let index else { return }
+        withAnimation(.snappy) { items.move(fromOffsets: [index], toOffset: place > index ? place + 1 : place) }
     }
 }
 
-/// The same list, opened from the row.
-struct FavoritesOrderSheet<Item: Identifiable>: View {
+/// The others make room while the finger is still down.
+private struct FavoriteDrop<Item: Identifiable>: DropDelegate {
+    let item: Item.ID
     @Binding var items: [Item]
-    let name: (Item) -> String
-    let sample: (Item) -> CGImage?
-    @Environment(\.dismiss) private var dismiss
+    @Binding var dragged: Item.ID?
 
-    var body: some View {
-        NavigationStack {
-            FavoritesOrder(items: $items, name: name, sample: sample)
-                .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done", role: .confirm) { dismiss() } } }
-        }
-        .presentationDetents([.medium, .large])
+    func validateDrop(info: DropInfo) -> Bool { dragged != nil }
+    func dropUpdated(info: DropInfo) -> DropProposal? { DropProposal(operation: .move) }
+
+    func dropEntered(info: DropInfo) {
+        guard let dragged, dragged != item, let start = items.firstIndex(where: { $0.id == dragged }),
+              let end = items.firstIndex(where: { $0.id == item })
+        else { return }
+        withAnimation(.snappy) { items.move(fromOffsets: [start], toOffset: end > start ? end + 1 : end) }
+    }
+
+    func performDrop(info: DropInfo) -> Bool {
+        dragged = nil
+        return true
     }
 }
