@@ -76,6 +76,9 @@ public struct GridMap: Equatable, Sendable {
         return Place(group: group, item: min(counts[group] - 1, row * columns + column))
     }
 
+    /// Whether most of a group's title is above this height.
+    public func hasTitle(of group: Int, above y: Double) -> Bool { starts[group] + title / 2 < y }
+
     /// Nil on a title or an empty spot.
     public func photo(at point: CGPoint) -> Place? {
         nearest(to: point).flatMap { frame(of: $0).insetBy(dx: -Self.gap, dy: -Self.gap).contains(point) ? $0 : nil }

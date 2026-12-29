@@ -155,6 +155,12 @@ struct PhotoGrid<Item, Cell: View>: View {
     }
 }
 
+struct GridSection: Equatable {
+    let name: String
+    /// Its own title is on screen.
+    let showsTitle: Bool
+}
+
 /// Where the photos of a grid are, and what the fingers do there. Views don't follow its changes.
 @MainActor
 final class GridTouch {
@@ -179,11 +185,12 @@ final class GridTouch {
     /// Where the grid starts in the list.
     var top: Double? { scroll.flatMap { scroll in mark.map { $0.convert(CGPoint.zero, to: scroll).y } } }
 
-    /// What the photos at the top of the screen are part of.
-    var place: String? {
+    /// What the photos at this height of the screen are part of, below the bar. Nil above the grid.
+    func section(beside height: Double) -> GridSection? {
         guard let scroll, let top else { return nil }
-        let y = scroll.contentOffset.y + scroll.adjustedContentInset.top - top + map.title / 2
-        return map.nearest(to: CGPoint(x: 0, y: max(0, y))).flatMap(label)
+        let seen = scroll.contentOffset.y + scroll.adjustedContentInset.top - top
+        guard seen + height >= 0, let place = map.nearest(to: CGPoint(x: 0, y: seen + height)), let name = label(place) else { return nil }
+        return GridSection(name: name, showsTitle: map.title > 0 && !map.hasTitle(of: place.group, above: seen))
     }
 
     fileprivate func pinch() { pinched = .now }

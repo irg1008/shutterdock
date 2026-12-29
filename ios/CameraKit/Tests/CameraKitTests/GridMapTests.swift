@@ -26,6 +26,14 @@ import Testing
         #expect(map.nearest(to: CGPoint(x: 370, y: 99_999)) == .init(group: 2, item: 299))
     }
 
+    @Test func knowsWhenATitleIsOutOfSight() {
+        #expect(!map.hasTitle(of: 2, above: map.starts[2]))
+        #expect(!map.hasTitle(of: 2, above: map.starts[2] + 20))
+        #expect(map.hasTitle(of: 2, above: map.starts[2] + 24))
+        // Beside the handle, a title already counts as its own group.
+        #expect(map.nearest(to: CGPoint(x: 0, y: map.starts[1] + 5))?.group == 1)
+    }
+
     @Test func showsOnlyWhatIsInSight() {
         let places = map.places(from: 5000, to: 5800)
         #expect(places.allSatisfy { map.frame(of: $0).maxY >= 4998 && map.frame(of: $0).minY <= 5800 })

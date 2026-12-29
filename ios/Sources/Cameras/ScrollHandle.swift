@@ -66,7 +66,7 @@ final class GridScroll {
     }
 }
 
-/// Shows while the grid scrolls. Dragging it goes through all photos fast, with the day or group beside it.
+/// Shows while the grid scrolls. Dragging it goes through all photos fast, with the day or group beside it, unless its title shows.
 struct ScrollHandle: ViewModifier {
     let touch: GridTouch
     @State private var state = GridScroll()
@@ -83,7 +83,7 @@ struct ScrollHandle: ViewModifier {
         let state: GridScroll
         let touch: GridTouch
         @State private var grabbed: Double?
-        @State private var place: String?
+        @State private var section: GridSection?
 
         private static let height = 56.0
 
@@ -92,8 +92,8 @@ struct ScrollHandle: ViewModifier {
                 let way = max(1, space.size.height - Self.height)
                 if state.isLong, state.isShown {
                     HStack(spacing: 14) {
-                        if state.isHeld, let place {
-                            Text(place)
+                        if state.isHeld, let section, !section.showsTitle {
+                            Text(section.name)
                                 .font(.subheadline.weight(.semibold))
                                 .lineLimit(1)
                                 .padding(.horizontal, 14)
@@ -116,7 +116,7 @@ struct ScrollHandle: ViewModifier {
                                         grabbed = start
                                         state.hold()
                                         state.drag(to: (drag.location.y - start) / way, touch.scroll)
-                                        place = touch.place
+                                        section = touch.section(beside: state.share * way + Self.height / 2)
                                     }
                                     .onEnded { _ in
                                         grabbed = nil
@@ -125,20 +125,21 @@ struct ScrollHandle: ViewModifier {
                             )
                             .accessibilityElement()
                             .accessibilityLabel("Scroll handle")
-                            .accessibilityValue(place ?? state.share.formatted(.percent.precision(.fractionLength(0))))
+                            .accessibilityValue(section?.name ?? state.share.formatted(.percent.precision(.fractionLength(0))))
                             .accessibilityAdjustableAction { direction in
                                 state.drag(to: state.share + (direction == .increment ? 0.1 : -0.1), touch.scroll)
-                                place = touch.place
+                                section = touch.section(beside: state.share * way + Self.height / 2)
                             }
                     }
                     .frame(width: space.size.width, height: Self.height, alignment: .trailing)
+                    .animation(.easeOut(duration: 0.15), value: section?.showsTitle)
                     .offset(y: state.share * way)
                     .transition(.opacity)
                 }
             }
             .coordinateSpace(.named("handle"))
             .sensoryFeedback(.impact(weight: .light), trigger: state.isHeld) { _, new in new }
-            .sensoryFeedback(.selection, trigger: place)
+            .sensoryFeedback(.selection, trigger: section?.name)
         }
     }
 }
