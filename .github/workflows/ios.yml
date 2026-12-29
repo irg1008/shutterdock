@@ -115,7 +115,7 @@ jobs:
           ${{ fromJSON(inputs.tests && format('["{0}"]', inputs.tests) || '[
           "testEditAndShare testLostConnection",
           "testX30DownloadAndLibrary testAppIcon testUnreachableCamera testIPhonePhotos",
-          "testGetAllNew testRawCameras testVideo",
+          "testGetAllNew testRawCameras testVideo testCurvesAndPasting",
           "testLensEffects testCamerasOfABrand testAddingBrands"]') }}
     timeout-minutes: 45
     steps:

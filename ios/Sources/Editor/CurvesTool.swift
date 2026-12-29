@@ -1,0 +1,178 @@
+import EditKit
+import SwiftUI
+
+/// Which curve is being changed.
+enum CurveChannel: String, CaseIterable, Identifiable {
+    case all = "Light", red = "Red", green = "Green", blue = "Blue"
+
+    var id: Self { self }
+
+    var path: WritableKeyPath<PhotoEdit, Curve> {
+        switch self {
+        case .all: \.color.curves.all
+        case .red: \.color.curves.red
+        case .green: \.color.curves.green
+        case .blue: \.color.curves.blue
+        }
+    }
+
+    var color: Color {
+        switch self {
+        case .all: .white
+        case .red: .red
+        case .green: .green
+        case .blue: Color(red: 0.35, green: 0.6, blue: 1)
+        }
+    }
+}
+
+/// The curve over the photo. Touching the line adds a point, dragging moves it, and a double tap takes it away.
+struct CurveGraph: View {
+    @Binding var curve: Curve
+    let channel: CurveChannel
+    @State private var held: Int?
+    /// A finger rarely lands exactly on a point, which must not jump under it.
+    @State private var offset = CGSize.zero
+    @State private var lastTap: (index: Int, at: Date)?
+    @State private var removals = 0
+
+    private static let reach = 30.0
+
+    var body: some View {
+        GeometryReader { space in
+            let size = space.size
+            ZStack {
+                Grid(parts: 4).stroke(.white.opacity(0.25), lineWidth: 0.5)
+                Path { path in
+                    path.move(to: CGPoint(x: 0, y: size.height))
+                    path.addLine(to: CGPoint(x: size.width, y: 0))
+                }
+                .stroke(.white.opacity(0.35), style: StrokeStyle(lineWidth: 1, dash: [4, 4]))
+                line(in: size).stroke(channel.color, style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
+                ForEach(Array(curve.points.enumerated()), id: \.offset) { index, point in
+                    Circle()
+                        .fill(held == index ? AnyShapeStyle(channel.color) : AnyShapeStyle(.black))
+                        .strokeBorder(channel.color, lineWidth: 2)
+                        .frame(width: held == index ? 20 : 14, height: held == index ? 20 : 14)
+                        .position(place(point, in: size))
+                }
+            }
+            .shadow(color: .black.opacity(0.5), radius: 1)
+            .contentShape(.rect.inset(by: -14))
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .onChanged { drag($0, in: size) }
+                    .onEnded { end($0) }
+            )
+        }
+        .padding(14)
+        .background(.black.opacity(0.4), in: .rect(cornerRadius: 20))
+        .sensoryFeedback(.selection, trigger: held)
+        .sensoryFeedback(.impact, trigger: removals)
+        .accessibilityElement()
+        .accessibilityLabel("\(channel.rawValue) curve")
+        .accessibilityValue("\(curve.points.count) points")
+        // Without seeing the line, brighter and darker middle tones are what most curves are for.
+        .accessibilityAdjustableAction { direction in
+            guard let index = curve.points.firstIndex(where: { abs($0.x - 0.5) < 0.03 }) ?? curve.add(at: 0.5) else { return }
+            let point = curve.points[index]
+            curve.move(index, to: .init(point.x, point.y + (direction == .increment ? 0.05 : -0.05)))
+        }
+    }
+
+    private struct Grid: Shape {
+        let parts: Int
+
+        func path(in frame: CGRect) -> Path {
+            Path { path in
+                for part in 0...parts {
+                    let share = Double(part) / Double(parts)
+                    path.move(to: CGPoint(x: frame.width * share, y: 0))
+                    path.addLine(to: CGPoint(x: frame.width * share, y: frame.height))
+                    path.move(to: CGPoint(x: 0, y: frame.height * share))
+                    path.addLine(to: CGPoint(x: frame.width, y: frame.height * share))
+                }
+            }
+        }
+    }
+
+    private func line(in size: CGSize) -> Path {
+        let places = (0...100).map { Double($0) / 100 }
+        return Path { path in
+            path.addLines(zip(places, curve.values(at: places)).map { place(.init($0, $1), in: size) })
+        }
+    }
+
+    private func place(_ point: Curve.Point, in size: CGSize) -> CGPoint {
+        CGPoint(x: point.x * size.width, y: (1 - point.y) * size.height)
+    }
+
+    private func nearest(to finger: CGPoint, in size: CGSize) -> Int? {
+        let distances = curve.points.map { point -> Double in
+            let place = place(point, in: size)
+            return hypot(place.x - finger.x, place.y - finger.y)
+        }
+        guard let closest = distances.min(), closest < Self.reach else { return nil }
+        return distances.firstIndex(of: closest)
+    }
+
+    private func drag(_ touch: DragGesture.Value, in size: CGSize) {
+        guard size.width > 0, size.height > 0 else { return }
+        if held == nil {
+            guard let index = nearest(to: touch.startLocation, in: size) ?? curve.add(at: touch.startLocation.x / size.width) else { return }
+            let place = place(curve.points[index], in: size)
+            // A new point goes to the finger, and one that was there stays until the finger moves.
+            offset = CGSize(width: place.x - touch.startLocation.x, height: place.y - touch.startLocation.y)
+            if abs(offset.height) > Self.reach { offset = .zero }
+            held = index
+        }
+        guard let held, touch.translation != .zero || offset == .zero else { return }
+        curve.move(held, to: .init((touch.location.x + offset.width) / size.width, 1 - (touch.location.y + offset.height) / size.height))
+    }
+
+    private func end(_ touch: DragGesture.Value) {
+        defer { held = nil }
+        guard let held, hypot(touch.translation.width, touch.translation.height) < 8 else { return lastTap = nil }
+        if let lastTap, lastTap.index == held, Date.now.timeIntervalSince(lastTap.at) < 0.45, curve.canRemove(held) {
+            curve.remove(held)
+            self.lastTap = nil
+            removals += 1
+        } else {
+            lastTap = (held, .now)
+        }
+    }
+}
+
+/// Picks the curve, below the photo.
+struct CurveChannels: View {
+    let edit: PhotoEdit
+    @Binding var channel: CurveChannel
+    let reset: () -> Void
+
+    var body: some View {
+        HStack(spacing: 10) {
+            ForEach(CurveChannel.allCases) { item in
+                let isChanged = edit[keyPath: item.path] != Curve()
+                Button { channel = item } label: {
+                    Circle()
+                        .fill(item.color.gradient)
+                        .frame(width: 24, height: 24)
+                        .padding(4)
+                        .overlay { Circle().strokeBorder(.white, lineWidth: 2).opacity(channel == item ? 1 : 0) }
+                        .overlay(alignment: .topTrailing) { Circle().fill(.tint).frame(width: 8, height: 8).opacity(isChanged ? 1 : 0) }
+                        .frame(width: 40, height: 32)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(item.rawValue)
+                .accessibilityAddTraits(channel == item ? .isSelected : [])
+            }
+            Spacer()
+            Button("Reset curve", action: reset)
+                .font(.subheadline.weight(.medium))
+                .disabled(edit[keyPath: channel.path] == Curve())
+        }
+        .frame(height: 32)
+        .padding(.horizontal)
+    }
+}

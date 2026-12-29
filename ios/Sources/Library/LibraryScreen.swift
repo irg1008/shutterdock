@@ -1,5 +1,6 @@
 import AVKit
 import CameraKit
+import EditKit
 import Photos
 import PostKit
 import SwiftUI
@@ -267,6 +268,8 @@ private struct AlbumPhotos<Header: View>: View {
     @State private var isRestoring = false
     @Environment(PhotoLog.self) private var log
     @Environment(EditLog.self) private var edits
+    @Environment(EditClipboard.self) private var clipboard
+    @State private var batch = BatchEdit()
     @Namespace private var zoom
 
     private struct OpenedPhoto: Identifiable, Hashable { let id: String }
@@ -344,9 +347,22 @@ private struct AlbumPhotos<Header: View>: View {
                 if isSelecting { selectionBar } else { browsingBar }
             }
             .safeAreaBar(edge: .bottom) {
-                if let sent, !isSelecting { LinkOffer(sent: sent) { linking = sent } close: { self.sent = nil } }
+                if let progress = batch.progress {
+                    WorkProgress(
+                        title: "Editing \(min(progress.done + 1, progress.count)) of \(progress.count)", stopTitle: "Stop editing",
+                        done: progress.done, count: progress.count, stop: batch.cancel
+                    )
+                } else if let sent, !isSelecting {
+                    LinkOffer(sent: sent) { linking = sent } close: { self.sent = nil }
+                }
             }
             .animation(.snappy, value: sent)
+            .animation(.snappy, value: batch.progress?.count)
+            .alert("Edit", isPresented: Binding { batch.message != nil } set: { _ in batch.message = nil }) {
+                Button("OK") {}
+            } message: {
+                Text(batch.message ?? "")
+            }
             .navigationDestination(item: $opened) { photo in
                 AssetViewer(assets: assets, start: photo.id).navigationTransition(.zoom(sourceID: photo.id, in: zoom))
             }
@@ -517,6 +533,12 @@ private struct AlbumPhotos<Header: View>: View {
             Button("Share", systemImage: "square.and.arrow.up") { sharing = SharedPhotos(assets: [asset]) }
             if asset.mediaType == .image {
                 Button("Edit", systemImage: "slider.horizontal.3") { editing = EditedPhoto(asset: asset) }
+                if edits.text(for: asset) != nil {
+                    Button("Copy edit", systemImage: "doc.on.doc") { batch.copy(from: asset, to: clipboard) }
+                }
+                if let edit = clipboard.edit, batch.progress == nil {
+                    Button("Paste edit", systemImage: "doc.on.clipboard") { paste(edit, onto: [asset]) }
+                }
             }
             // These work on the selection, which is this one here.
             Button("Add to album", systemImage: "rectangle.stack.badge.plus") { (selection, isAdding) = ([id], true) }
@@ -532,6 +554,10 @@ private struct AlbumPhotos<Header: View>: View {
                 deleteSelected()
             }
         }
+    }
+
+    private func paste(_ edit: PhotoEdit, onto photos: [PHAsset]) {
+        batch.paste(edit, onto: photos, looks: looks, log: edits, library: library)
     }
 
     /// The editor can only open once Share is gone.
@@ -563,6 +589,23 @@ private struct AlbumPhotos<Header: View>: View {
         ToolbarItemGroup(placement: .bottomBar) {
             Button("Add to album", systemImage: "rectangle.stack.badge.plus") { isAdding = true }.disabled(selection.isEmpty)
             Menu("More", systemImage: "ellipsis") {
+                if selection.count == 1, let photo = selected.first, edits.text(for: photo) != nil {
+                    Button("Copy edit", systemImage: "doc.on.doc") {
+                        batch.copy(from: photo, to: clipboard)
+                        finish()
+                    }
+                }
+                Button("Paste edit", systemImage: "doc.on.clipboard") {
+                    if let edit = clipboard.edit { paste(edit, onto: selected) }
+                    finish()
+                }
+                .disabled(clipboard.edit == nil || batch.progress != nil)
+                Button("Go back to the originals", systemImage: "arrow.counterclockwise") {
+                    batch.revert(selected, library: library)
+                    finish()
+                }
+                .disabled(batch.progress != nil)
+                Divider()
                 Button("Add post", systemImage: "link") { (versionBefore, isPosting) = (log.version, true) }
                 if selection.count == 1 { Button("Write a note", systemImage: "square.and.pencil") { (versionBefore, isWriting) = (log.version, true) } }
             }

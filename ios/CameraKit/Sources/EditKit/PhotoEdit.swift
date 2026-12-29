@@ -15,6 +15,8 @@ public struct PhotoEdit: Codable, Equatable, Sendable {
     public var lens = Lens()
     /// From 0 to 1.
     public var sharpness = 0.0
+    /// The contrast between neighboring areas, from -1, soft, to 1.
+    public var clarity = 0.0
     /// From -1, white edges, to 1, dark edges.
     public var vignette = 0.0
     public var frame = Frame()
@@ -31,6 +33,7 @@ public struct PhotoEdit: Codable, Equatable, Sendable {
         effects = try saved.decodeIfPresent(Effects.self, forKey: .effects) ?? effects
         lens = try saved.decodeIfPresent(Lens.self, forKey: .lens) ?? lens
         sharpness = try saved.decodeIfPresent(Double.self, forKey: .sharpness) ?? sharpness
+        clarity = try saved.decodeIfPresent(Double.self, forKey: .clarity) ?? clarity
         vignette = try saved.decodeIfPresent(Double.self, forKey: .vignette) ?? vignette
         frame = try saved.decodeIfPresent(Frame.self, forKey: .frame) ?? frame
     }
@@ -42,11 +45,36 @@ public struct PhotoEdit: Codable, Equatable, Sendable {
         if color != ColorEdit() { parts.append("light and color") }
         if effects != Effects() || vignette != 0 { parts.append("effects") }
         if lens.isOn { parts.append("lens") }
-        if sharpness > 0 { parts.append("sharpness") }
+        if sharpness > 0 || clarity != 0 { parts.append("sharpness") }
         if crop != Crop() { parts.append("crop") }
         if frame.color != nil { parts.append("frame") }
         let text = parts.joined(separator: ", ")
         return text.prefix(1).uppercased() + text.dropFirst()
+    }
+
+    private func clarified(_ image: CIImage) -> CIImage {
+        let frame = image.extent
+        let radius = max(frame.width, frame.height) * 0.012
+        if clarity > 0 {
+            let filter = CIFilter.unsharpMask()
+            filter.inputImage = image.clampedToExtent()
+            filter.radius = Float(radius)
+            filter.intensity = Float(0.7 * clarity)
+            return filter.outputImage?.cropped(to: frame) ?? image
+        }
+        let filter = CIFilter.dissolveTransition()
+        filter.inputImage = image
+        filter.targetImage = image.clampedToExtent().applyingGaussianBlur(sigma: radius / 2).cropped(to: frame)
+        filter.time = Float(-0.55 * clarity)
+        return filter.outputImage?.cropped(to: frame) ?? image
+    }
+
+    /// What can be used on another photo. How a photo is cropped and what its file says belong to that photo.
+    public func pasted(onto other: PhotoEdit, caption: Frame.Caption?) -> PhotoEdit {
+        var edit = self
+        edit.crop = other.crop
+        if edit.frame.caption != nil { edit.frame.caption = caption }
+        return edit
     }
 
     /// The cube must be the one for this edit's colors and look.
@@ -60,6 +88,7 @@ public struct PhotoEdit: Codable, Equatable, Sendable {
         result = filter.outputImage ?? result
         result = crop.apply(to: result)
         let extent = result.extent
+        if clarity != 0 { result = clarified(result) }
         if sharpness > 0 {
             let filter = CIFilter.sharpenLuminance()
             filter.inputImage = result.clampedToExtent()

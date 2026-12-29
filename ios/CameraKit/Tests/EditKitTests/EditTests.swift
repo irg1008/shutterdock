@@ -31,6 +31,9 @@ struct EditTests {
         #expect(change { $0.exposure = 0.5 }.apply(grey).x > 0.5)
         #expect(change { $0.shadows = 1 }.apply([0.1, 0.1, 0.1]).x > 0.13)
         #expect(change { $0.highlights = -1 }.apply([0.8, 0.8, 0.8]).x < 0.75)
+        // The ends move, and the middle hardly does.
+        #expect(change { $0.blacks = 1 }.apply([0, 0, 0]).x > 0.1 && change { $0.blacks = 1 }.apply([0.5, 0.5, 0.5]).x < 0.51)
+        #expect(change { $0.whites = -1 }.apply([1, 1, 1]).x < 0.9 && change { $0.whites = -1 }.apply([0.5, 0.5, 0.5]).x > 0.49)
         let warm = change { $0.warmth = 1 }.apply(grey)
         #expect(warm.x > warm.y && warm.y > warm.z)
         let mono = change { $0.saturation = -1 }.apply([0.9, 0.2, 0.1])
@@ -41,11 +44,63 @@ struct EditTests {
 
     /// More light in must never mean less light out, which would show as strange edges.
     @Test(arguments: [-1.0, 1.0]) func slidersKeepTheOrderOfLight(_ amount: Double) {
-        for path in [\ColorEdit.exposure, \.contrast, \.highlights, \.shadows] {
+        for path in [\ColorEdit.exposure, \.contrast, \.highlights, \.shadows, \.whites, \.blacks] {
             let color = change { $0[keyPath: path] = amount }
             let steps = (0...100).map { color.apply(SIMD3(repeating: Float($0) / 100)).x }
             #expect(zip(steps, steps.dropFirst()).allSatisfy { $0 <= $1 + 0.0001 })
         }
+    }
+
+    @Test func curvesGoThroughTheirPoints() throws {
+        var curve = Curve()
+        #expect(abs(curve.value(at: 0.3) - 0.3) < 0.001)
+        let dark = try #require(curve.add(at: 0.25))
+        curve.move(dark, to: .init(0.25, 0.1))
+        let bright = try #require(curve.add(at: 0.75))
+        curve.move(bright, to: .init(0.75, 0.9))
+        #expect(abs(curve.value(at: 0.25) - 0.1) < 0.001 && abs(curve.value(at: 0.75) - 0.9) < 0.001)
+        // Points that rise make a line that only rises.
+        let line = curve.values(at: (0...200).map { Double($0) / 200 })
+        #expect(zip(line, line.dropFirst()).allSatisfy { $0 <= $1 + 0.0001 })
+        // Points can't pass each other, and the ends stay.
+        curve.move(dark, to: .init(0.9, 0.5))
+        #expect(curve.points[dark].x < curve.points[bright].x)
+        curve.remove(0)
+        #expect(curve.points.count == 4)
+        #expect(curve.add(at: curve.points[bright].x + 0.001) == nil)
+    }
+
+    @Test func curvesBecomePartOfTheLook() throws {
+        var color = ColorEdit()
+        color.curves.blue.move(0, to: .init(0, 0.3))
+        color.curves.all.move(1, to: .init(1, 0.8))
+        let cube = Cube(color)
+        #expect(isClose(cube.sample([0, 0, 0]), [0, 0, 0.3]))
+        #expect(isClose(cube.sample([1, 1, 1]), [0.8, 0.8, 0.86], by: 0.02))
+    }
+
+    /// Photos edited before curves, whites, blacks and clarity came must keep their edits.
+    @Test func olderEditsStillOpen() throws {
+        let old = #"{"color":{"exposure":0.4,"contrast":0,"highlights":0,"shadows":0,"warmth":0.2,"tint":0,"saturation":0,"vibrance":0},"strength":1,"sharpness":0.5}"#
+        let edit = try JSONDecoder().decode(PhotoEdit.self, from: Data(old.utf8))
+        #expect(edit.color.exposure == 0.4 && edit.color.warmth == 0.2 && edit.sharpness == 0.5)
+        #expect(edit.color.curves == Curves() && edit.clarity == 0)
+        var new = edit
+        _ = new.color.curves.red.add(at: 0.5)
+        new.clarity = -0.4
+        #expect(try JSONDecoder().decode(PhotoEdit.self, from: JSONEncoder().encode(new)) == new)
+    }
+
+    @Test func pastingKeepsThePhotosOwnCrop() {
+        var one = PhotoEdit(), other = PhotoEdit()
+        one.color.exposure = 0.3
+        one.crop.angle = 5
+        one.frame.color = .white
+        one.frame.caption = .init(title: "X30", line: "")
+        other.crop.aspect = 1
+        let pasted = one.pasted(onto: other, caption: nil)
+        #expect(pasted.color == one.color && pasted.crop == other.crop)
+        #expect(pasted.frame.color == .white && pasted.frame.caption == nil)
     }
 
     @Test func looksSurviveSavingAndOpening() throws {
@@ -75,6 +130,7 @@ struct EditTests {
         let cube = Cube(ColorEdit())
         let changes: [(String, (inout PhotoEdit) -> Void)] = [
             ("nothing", { _ in }), ("tilt", { $0.crop.vertical = 0.9 }), ("angle", { $0.crop.angle = 8 }), ("square", { $0.crop.aspect = 1 }),
+            ("clarity", { $0.clarity = 0.6 }), ("no clarity", { $0.clarity = -0.6 }),
             ("sharpness", { $0.sharpness = 0.5 }), ("dark vignette", { $0.vignette = 0.9 }), ("white vignette", { $0.vignette = -0.9 }),
             ("leak", { $0.effects.leak = 0.6 }), ("haze", { $0.effects.haze = 0.6 }), ("no haze", { $0.effects.haze = -0.6 }),
             ("glow", { $0.effects.glow = 0.6 }), ("halation", { $0.effects.halation = 0.6 }), ("grain", { $0.effects.grain = 0.6 }),

@@ -10,6 +10,7 @@ struct ShutterDockApp: App {
     @State private var log = PhotoLog()
     @State private var looks = LookStore()
     @State private var edits = EditLog()
+    @State private var clipboard = EditClipboard()
 
     var body: some Scene {
         WindowGroup {
@@ -21,6 +22,7 @@ struct ShutterDockApp: App {
             .environment(log)
             .environment(looks)
             .environment(edits)
+            .environment(clipboard)
             .tint(.orange)
         }
     }

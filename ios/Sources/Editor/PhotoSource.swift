@@ -44,21 +44,38 @@ nonisolated struct PhotoSource: @unchecked Sendable {
         input.fullSizeImageURL.flatMap { PhotoFile.open($0, longestSide: longestSide) }
     }
 
-    /// Changes the photo itself.
-    func save(_ edit: PhotoEdit, cube: Cube, with context: CIContext) async throws {
-        guard let original = image() else { throw CocoaError(.fileReadCorruptFile) }
-        try await save(edit) { try PhotoFile.write(edit.apply(to: original, cube: cube), like: original, to: $0, with: context) }
+    /// A finished edit that Photos doesn't have yet.
+    struct Change: @unchecked Sendable {
+        let asset: PHAsset
+        let edit: PhotoEdit
+        fileprivate let output: PHContentEditingOutput
     }
 
-    private func save(_ edit: PhotoEdit, picture: (URL) throws -> Void) async throws {
+    /// Changes the photo itself.
+    func save(_ edit: PhotoEdit, cube: Cube, with context: CIContext) async throws {
+        try await Self.apply([change(edit, cube: cube, with: context)])
+    }
+
+    /// Draws the photo with its edit, for `apply`.
+    func change(_ edit: PhotoEdit, cube: Cube, with context: CIContext) throws -> Change {
+        guard let original = image() else { throw CocoaError(.fileReadCorruptFile) }
+        return try change(edit) { try PhotoFile.write(edit.apply(to: original, cube: cube), like: original, to: $0, with: context) }
+    }
+
+    private func change(_ edit: PhotoEdit, picture: (URL) throws -> Void) throws -> Change {
         let output = PHContentEditingOutput(contentEditingInput: input)
         output.adjustmentData = PHAdjustmentData(
             formatIdentifier: Self.format, formatVersion: Self.version, data: try JSONEncoder().encode(edit)
         )
         try picture(output.renderedContentURL(for: .jpeg))
-        let box = Output(value: output)
-        try await PHPhotoLibrary.shared().performChanges { [asset] in
-            PHAssetChangeRequest(for: asset).contentEditingOutput = box.value
+        return Change(asset: asset, edit: edit, output: output)
+    }
+
+    /// All in one step, so that Photos asks only once.
+    static func apply(_ changes: [Change]) async throws {
+        guard !changes.isEmpty else { return }
+        try await PHPhotoLibrary.shared().performChanges {
+            for change in changes { PHAssetChangeRequest(for: change.asset).contentEditingOutput = change.output }
         }
     }
 
@@ -84,16 +101,15 @@ nonisolated struct PhotoSource: @unchecked Sendable {
             let source = await Self.open(added)
         else { throw CocoaError(.fileReadUnknown) }
         Self.log.notice("copy: opened")
-        try await source.save(edit) { try FileManager.default.copyItem(at: picture, to: $0) }
+        try await Self.apply([source.change(edit) { try FileManager.default.copyItem(at: picture, to: $0) }])
         Self.log.notice("copy: edited")
         return new
     }
 
-    func revert() async throws {
-        try await PHPhotoLibrary.shared().performChanges { [asset] in
-            PHAssetChangeRequest(for: asset).revertAssetContentToOriginal()
-        }
-    }
+    func revert() async throws { try await Self.revert([asset]) }
 
-    private struct Output: @unchecked Sendable { let value: PHContentEditingOutput }
-}
+    static func revert(_ assets: [PHAsset]) async throws {
+        try await PHPhotoLibrary.shared().performChanges {
+            for asset in assets { PHAssetChangeRequest(for: asset).revertAssetContentToOriginal() }
+        }
+    }}

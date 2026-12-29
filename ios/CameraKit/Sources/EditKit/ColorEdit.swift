@@ -8,12 +8,34 @@ public struct ColorEdit: Codable, Equatable, Sendable {
     public var contrast = 0.0
     public var highlights = 0.0
     public var shadows = 0.0
+    /// The brightest and darkest parts only.
+    public var whites = 0.0
+    public var blacks = 0.0
     public var warmth = 0.0
     public var tint = 0.0
     public var saturation = 0.0
     public var vibrance = 0.0
+    /// Applied last. `Cube` does it, since the curves are turned into tables first.
+    public var curves = Curves()
 
     public init() {}
+
+    /// Edits saved by earlier versions lack what was added since.
+    public init(from decoder: any Decoder) throws {
+        let saved = try decoder.container(keyedBy: CodingKeys.self)
+        func number(_ key: CodingKeys) throws -> Double { try saved.decodeIfPresent(Double.self, forKey: key) ?? 0 }
+        exposure = try number(.exposure)
+        contrast = try number(.contrast)
+        highlights = try number(.highlights)
+        shadows = try number(.shadows)
+        whites = try number(.whites)
+        blacks = try number(.blacks)
+        warmth = try number(.warmth)
+        tint = try number(.tint)
+        saturation = try number(.saturation)
+        vibrance = try number(.vibrance)
+        curves = try saved.decodeIfPresent(Curves.self, forKey: .curves) ?? curves
+    }
 
     func apply(_ color: SIMD3<Float>) -> SIMD3<Float> {
         // Light adds up before the curve that screens expect.
@@ -29,6 +51,9 @@ public struct ColorEdit: Codable, Equatable, Sendable {
                 + 0.9 * Float(highlights) * luma * luma * luma * rest
             result *= lifted / luma
         }
+        result = result.clamped(lowerBound: .zero, upperBound: .one)
+        let rest = .one - result
+        result += 0.15 * Float(whites) * result * result * result * result + 0.12 * Float(blacks) * rest * rest * rest * rest
         result = result.clamped(lowerBound: .zero, upperBound: .one)
         result += 0.8 * Float(contrast) * result * (.one - result) * (2 * result - .one)
 

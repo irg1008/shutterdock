@@ -10,7 +10,7 @@ struct CamerasScreen: View {
     @State private var path: [Brand] = []
     @State private var gallery: GalleryModel?
     @State private var opened: OwnedCamera?
-    @State private var showsIcons = false
+    @State private var showsSettings = false
     @State private var isAdding = false
     @State private var next: ImportSource?
     @State private var isPicking = false
@@ -63,7 +63,7 @@ struct CamerasScreen: View {
             .navigationTitle("Cameras")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("App icon", systemImage: "camera.aperture") { showsIcons = true }
+                    Button("Settings", systemImage: "gearshape") { showsSettings = true }
                 }
                 // Without cameras, the screen itself offers them.
                 if !brands.isEmpty {
@@ -74,7 +74,7 @@ struct CamerasScreen: View {
                 }
             }
             .safeAreaBar(edge: .bottom) { importProgress }
-            .sheet(isPresented: $showsIcons) { AppIconPicker() }
+            .sheet(isPresented: $showsSettings) { SettingsScreen() }
             .sheet(isPresented: $isAdding) {
                 // These can only open once this sheet is gone.
                 if let next { open(next) }
@@ -139,22 +139,10 @@ struct CamerasScreen: View {
 
     @ViewBuilder private var importProgress: some View {
         if let progress = files.progress {
-            HStack(spacing: 14) {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("Importing \(progress.done) of \(progress.count)").font(.subheadline.weight(.semibold)).monospacedDigit()
-                    ProgressView(value: Double(progress.done), total: Double(progress.count))
-                }
-                Button("Stop importing", systemImage: "xmark") { files.cancel() }
-                    .labelStyle(.iconOnly)
-                    .buttonStyle(.glass)
-                    .controlSize(.large)
-            }
-            .padding(.leading, 20)
-            .padding(.trailing, 8)
-            .padding(.vertical, 8)
-            .glassEffect(.regular, in: .rect(cornerRadius: 30))
-            .padding(.horizontal)
-            .transition(.move(edge: .bottom).combined(with: .opacity))
+            WorkProgress(
+                title: "Importing \(progress.done) of \(progress.count)", stopTitle: "Stop importing",
+                done: progress.done, count: progress.count, stop: files.cancel
+            )
         }
     }
 

@@ -30,7 +30,71 @@ final class EditorModel {
     private(set) var caption: Frame.Caption?
     var problem: String?
     var edit = PhotoEdit() {
-        didSet { if edit != oldValue { draw() } }
+        didSet {
+            guard edit != oldValue else { return }
+            remember(oldValue)
+            draw()
+        }
+    }
+
+    /// Earlier edits, to step back to, and the ones stepped back from.
+    private var past: [PhotoEdit] = []
+    private var future: [PhotoEdit] = []
+    /// Where the change that is still going on started. All of a slider's movement is one step.
+    private var stepStart: PhotoEdit?
+    private var stepEnd: Task<Void, Never>?
+    private var isStepping = false
+
+    var canUndo: Bool { !past.isEmpty || stepStart != nil }
+    var canRedo: Bool { !future.isEmpty }
+
+    private func remember(_ old: PhotoEdit) {
+        guard phase == .ready, !isStepping else { return }
+        future = []
+        if stepStart == nil { stepStart = old }
+        stepEnd?.cancel()
+        stepEnd = Task {
+            try? await Task.sleep(for: .seconds(0.6))
+            if !Task.isCancelled { finishStep() }
+        }
+    }
+
+    private func finishStep() {
+        stepEnd?.cancel()
+        if let stepStart, stepStart != edit { past.append(stepStart) }
+        stepStart = nil
+    }
+
+    func undo() {
+        finishStep()
+        if let earlier = past.popLast() {
+            future.append(edit)
+            step(to: earlier)
+        }
+    }
+
+    func redo() {
+        if let later = future.popLast() {
+            past.append(edit)
+            step(to: later)
+        }
+    }
+
+    private func step(to other: PhotoEdit) {
+        isStepping = true
+        paused = [:]
+        edit = other
+        isStepping = false
+    }
+
+    func paste(_ copied: PhotoEdit) {
+        var pasted = copied.pasted(onto: edit, caption: caption)
+        if let look = pasted.look, looks.cube(look) == nil {
+            pasted.look = nil
+            problem = "The copied look was deleted, so this is the rest of the edit."
+        }
+        paused = [:]
+        edit = pasted
     }
 
     /// Turned off for a moment to compare, with the values to go back to.
@@ -137,9 +201,7 @@ final class EditorModel {
         before = await Self.render(PhotoEdit(), small, Cube(ColorEdit()), context)
         phase = .ready
         draw()
-        if let details = await PhotoLibrary.details(of: asset.localIdentifier), details.camera != nil || !details.summary.isEmpty {
-            caption = Frame.Caption(title: details.camera ?? "", line: details.summary.joined(separator: "   "))
-        }
+        caption = await PhotoLibrary.caption(of: asset.localIdentifier)
         await loadSamples()
     }
 

@@ -26,10 +26,12 @@ public struct Cube: Equatable, Sendable {
         var values: [SIMD3<Float>] = []
         values.reserveCapacity(size * size * size)
         let step = 1 / Float(size - 1)
+        let curves = Curves.Tables(color.curves)
         for blue in 0..<size {
             for green in 0..<size {
                 for red in 0..<size {
                     var result = color.apply(SIMD3(Float(red), Float(green), Float(blue)) * step)
+                    if let curves { result = curves.apply(result) }
                     if let look { result += (look.sample(result) - result) * Float(strength) }
                     values.append(result.clamped(lowerBound: .zero, upperBound: .one))
                 }

@@ -16,6 +16,9 @@ struct EditorScreen: View {
     @State private var lensControl = LensLayer.Control.strength
     @State private var showsOriginal = false
     @State private var asksDiscard = false
+    @State private var showsCurves = false
+    @State private var channel = CurveChannel.all
+    @Environment(EditClipboard.self) private var clipboard
 
     enum Tool: String, CaseIterable {
         case looks = "Looks", adjust = "Adjust", effects = "Effects", lens = "Lens", crop = "Crop", frame = "Frame"
@@ -44,7 +47,7 @@ struct EditorScreen: View {
                 if case .failed(let text) = model.phase {
                     ContentUnavailableView("Can't edit this photo", systemImage: "photo.badge.exclamationmark", description: Text(text))
                 } else {
-                    photo.safeAreaInset(edge: .bottom, spacing: 0) { tools }
+                    photo.overlay(alignment: .bottom) { curve }.safeAreaInset(edge: .bottom, spacing: 0) { tools }
                 }
             }
             .navigationBarTitleDisplayMode(.inline)
@@ -109,14 +112,26 @@ struct EditorScreen: View {
                     Button("Discard changes", role: .destructive) { dismiss() }
                 }
         }
-        ToolbarItem(placement: .primaryAction) {
-            Menu("Reset", systemImage: "arrow.uturn.backward") {
-                Button("Clear all changes") { withAnimation { model.clear() } }
+        ToolbarItemGroup(placement: .primaryAction) {
+            Button("Undo", systemImage: "arrow.uturn.backward") { withAnimation(.snappy) { model.undo() } }
+                .disabled(model.phase != .ready || !model.canUndo)
+            Button("Redo", systemImage: "arrow.uturn.forward") { withAnimation(.snappy) { model.redo() } }
+                .disabled(model.phase != .ready || !model.canRedo)
+            Menu("More", systemImage: "ellipsis") {
+                Button("Copy edit", systemImage: "doc.on.doc") { clipboard.copy(model.edit) }
+                    .disabled(model.edit == PhotoEdit())
+                Button("Paste edit", systemImage: "doc.on.clipboard") {
+                    if let edit = clipboard.edit { withAnimation { model.paste(edit) } }
+                }
+                .disabled(clipboard.edit == nil)
+                Divider()
+                Button("Clear all changes", systemImage: "eraser") { withAnimation { model.clear() } }
+                    .disabled(model.edit == PhotoEdit() && model.paused.isEmpty)
                 if model.isChanged {
-                    Button("Go back to the original", role: .destructive) { finish { await model.revert() } }
+                    Button("Go back to the original", systemImage: "arrow.counterclockwise", role: .destructive) { finish { await model.revert() } }
                 }
             }
-            .disabled(model.phase != .ready || (model.edit == PhotoEdit() && model.paused.isEmpty && !model.isChanged))
+            .disabled(model.phase != .ready)
         }
         ToolbarSpacer(.fixed, placement: .primaryAction)
         ToolbarItem(placement: .confirmationAction) {
@@ -130,6 +145,16 @@ struct EditorScreen: View {
                 .buttonStyle(.glassProminent)
                 .disabled(model.phase != .ready || !model.hasChanges)
             }
+        }
+    }
+
+    /// Over the photo, so that both can be seen together.
+    @ViewBuilder private var curve: some View {
+        if tool == .adjust, showsCurves, model.phase == .ready {
+            CurveGraph(curve: Binding { model.edit[keyPath: channel.path] } set: { model.edit[keyPath: channel.path] = $0 }, channel: channel)
+                .frame(width: 250, height: 250)
+                .padding(.bottom, 10)
+                .transition(.opacity)
         }
     }
 
@@ -179,7 +204,7 @@ struct EditorScreen: View {
             Group {
                 switch tool {
                 case .looks: LooksTool(model: model)
-                case .adjust: AdjustTool(model: model, settings: Setting.adjust).id(tool)
+                case .adjust: AdjustTool(model: model, settings: Setting.adjust, showsCurves: $showsCurves, channel: $channel).id(tool)
                 case .effects: AdjustTool(model: model, settings: Setting.effects).id(tool)
                 case .lens: LensTool(model: model, picked: $layer, control: $lensControl, chosen: chosenLayer)
                 case .crop: CropTool(model: model, crop: $model.edit.crop)
@@ -439,10 +464,13 @@ private struct Setting: Identifiable {
         Setting(name: "Contrast", symbol: "circle.lefthalf.filled", path: \.color.contrast),
         Setting(name: "Highlights", symbol: "sun.max", path: \.color.highlights),
         Setting(name: "Shadows", symbol: "moon", path: \.color.shadows),
+        Setting(name: "Whites", symbol: "circle", path: \.color.whites),
+        Setting(name: "Blacks", symbol: "circle.fill", path: \.color.blacks),
         Setting(name: "Warmth", symbol: "thermometer.medium", path: \.color.warmth),
         Setting(name: "Tint", symbol: "drop.halffull", path: \.color.tint),
         Setting(name: "Vibrance", symbol: "wand.and.sparkles", path: \.color.vibrance),
         Setting(name: "Saturation", symbol: "paintpalette", path: \.color.saturation),
+        Setting(name: "Clarity", symbol: "circle.hexagongrid", path: \.clarity),
         Setting(name: "Sharpness", symbol: "triangle", path: \.sharpness, range: 0...1),
     ]
 }
@@ -450,35 +478,53 @@ private struct Setting: Identifiable {
 private struct AdjustTool: View {
     let model: EditorModel
     let settings: [Setting]
+    /// Nil for tools without curves.
+    var showsCurves: Binding<Bool>?
+    var channel: Binding<CurveChannel>?
     @State private var picked: String?
 
-    private var chosen: String { picked ?? settings[0].name }
+    private var isOnCurves: Bool { showsCurves?.wrappedValue == true }
+    private var chosen: String? { isOnCurves ? nil : picked ?? settings[0].name }
+
+    private func tile(_ name: String, _ symbol: String, isOn: Bool, isPaused: Bool, isChanged: Bool) -> some View {
+        VStack(spacing: 5) {
+            Image(systemName: symbol)
+                .font(.title3)
+                .opacity(isPaused ? 0.35 : 1)
+                .frame(width: 46, height: 46)
+                .background(isOn ? AnyShapeStyle(.tint.opacity(0.25)) : AnyShapeStyle(.fill.tertiary), in: .circle)
+                .overlay(alignment: .topTrailing) {
+                    if isPaused {
+                        Circle().strokeBorder(.tint, lineWidth: 1.5).frame(width: 8, height: 8)
+                    } else if isChanged {
+                        Circle().fill(.tint).frame(width: 8, height: 8)
+                    }
+                }
+            Text(name).font(.caption).lineLimit(1)
+        }
+        .frame(width: 74)
+        .foregroundStyle(isOn ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
+    }
 
     var body: some View {
         VStack(spacing: 14) {
             ScrollView(.horizontal) {
                 HStack(spacing: 6) {
+                    if let showsCurves {
+                        Button { withAnimation(.snappy) { showsCurves.wrappedValue = true } } label: {
+                            tile("Curves", "point.topleft.down.to.point.bottomright.curvepath", isOn: isOnCurves, isPaused: false, isChanged: model.edit.color.curves != Curves())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(isOnCurves ? .isSelected : [])
+                    }
                     ForEach(settings) { setting in
                         let isOn = chosen == setting.name
                         let isPaused = model.paused[setting.path] != nil
-                        Button { picked = setting.name } label: {
-                            VStack(spacing: 5) {
-                                Image(systemName: setting.symbol)
-                                    .font(.title3)
-                                    .opacity(isPaused ? 0.35 : 1)
-                                    .frame(width: 46, height: 46)
-                                    .background(isOn ? AnyShapeStyle(.tint.opacity(0.25)) : AnyShapeStyle(.fill.tertiary), in: .circle)
-                                    .overlay(alignment: .topTrailing) {
-                                        if isPaused {
-                                            Circle().strokeBorder(.tint, lineWidth: 1.5).frame(width: 8, height: 8)
-                                        } else if model.edit[keyPath: setting.path] != 0 {
-                                            Circle().fill(.tint).frame(width: 8, height: 8)
-                                        }
-                                    }
-                                Text(setting.name).font(.caption).lineLimit(1)
-                            }
-                            .frame(width: 74)
-                            .foregroundStyle(isOn ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
+                        Button {
+                            picked = setting.name
+                            withAnimation(.snappy) { showsCurves?.wrappedValue = false }
+                        } label: {
+                            tile(setting.name, setting.symbol, isOn: isOn, isPaused: isPaused, isChanged: model.edit[keyPath: setting.path] != 0)
                         }
                         .buttonStyle(.plain)
                         .simultaneousGesture(TapGesture(count: 2).onEnded { model.togglePause(setting.path) })
@@ -488,7 +534,9 @@ private struct AdjustTool: View {
                 .padding(.horizontal, 10)
             }
             .scrollIndicators(.hidden)
-            if let setting = settings.first(where: { $0.name == chosen }) {
+            if let channel, isOnCurves {
+                CurveChannels(edit: model.edit, channel: channel) { model.edit[keyPath: channel.wrappedValue.path] = Curve() }
+            } else if let setting = settings.first(where: { $0.name == chosen }) {
                 LabeledSlider(model: model, name: setting.name, path: setting.path, range: setting.range)
             }
         }

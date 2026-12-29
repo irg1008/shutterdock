@@ -436,6 +436,73 @@ final class ScreensTest: XCTestCase {
         XCTAssert(found, "The details of an iPhone photo name its camera")
     }
 
+    func testCurvesAndPasting() {
+        app.launchArguments = []
+        app.launch()
+        app.tabBars.buttons["Library"].tap()
+        allowPhotos()
+        XCTAssert(app.buttons["Add iPhone photos"].waitForExistence(timeout: 20))
+        addFromIPhone([0, 1, 2])
+        XCTAssert(app.alerts.buttons["OK"].waitForExistence(timeout: 30))
+        app.alerts.buttons["OK"].tap()
+        wait(for: [expectation(for: NSPredicate(format: "count == 3"), evaluatedWith: photos)], timeout: 20)
+        photos.firstMatch.tap()
+        XCTAssert(app.buttons["Edit"].waitForExistence(timeout: 30))
+        app.buttons["Edit"].tap()
+        waitUntilEnabled(app.buttons["Look Golden"])
+        XCTAssertFalse(app.buttons["Undo"].isEnabled)
+
+        app.buttons["Adjust"].tap()
+        app.buttons["Curves"].tap()
+        let curve = app.descendants(matching: .any)["Light curve"].firstMatch
+        XCTAssert(curve.waitForExistence(timeout: 10))
+        let before = brightness(at: CGPoint(x: app.frame.midX, y: curve.frame.minY - 30))
+        // Pulls the middle of the line far down.
+        curve.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            .press(forDuration: 0.1, thenDragTo: curve.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.85)))
+        XCTAssertEqual(curve.value as? String, "3 points")
+        Thread.sleep(forTimeInterval: 5)
+        shot("90-curve")
+        XCTAssertLessThan(brightness(at: CGPoint(x: app.frame.midX, y: curve.frame.minY - 30)), before)
+        app.buttons["Blue"].tap()
+        let blue = app.descendants(matching: .any)["Blue curve"].firstMatch
+        blue.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.7))
+            .press(forDuration: 0.1, thenDragTo: blue.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5)))
+        XCTAssertEqual(blue.value as? String, "3 points")
+        Thread.sleep(forTimeInterval: 2)
+        shot("91-blue-curve")
+
+        // One step back takes the blue curve away, and one forward brings it back.
+        app.buttons["Undo"].tap()
+        XCTAssertEqual(blue.value as? String, "2 points")
+        app.buttons["Redo"].tap()
+        XCTAssertEqual(blue.value as? String, "3 points")
+        XCTAssertFalse(app.buttons["Redo"].isEnabled)
+        app.buttons["Exposure"].tap()
+        XCTAssert(blue.waitForNonExistence(timeout: 10))
+        app.buttons["More"].tap()
+        app.buttons["Copy edit"].tap()
+        save("Save to this photo")
+        app.navigationBars.buttons.firstMatch.tap()
+
+        let edited = photos.matching(NSPredicate(format: "label CONTAINS ', edited'"))
+        XCTAssert(edited.firstMatch.waitForExistence(timeout: 30))
+        XCTAssertEqual(edited.count, 1)
+        app.buttons["Select"].tap()
+        app.buttons["All"].tap()
+        app.buttons["More"].tap()
+        shot("92-paste")
+        app.buttons["Paste edit"].tap()
+        wait(for: [expectation(for: NSPredicate(format: "count == 3"), evaluatedWith: edited)], timeout: 180)
+        Thread.sleep(forTimeInterval: 3)
+        shot("93-pasted")
+        app.buttons["Select"].tap()
+        app.buttons["All"].tap()
+        app.buttons["More"].tap()
+        app.buttons["Go back to the originals"].tap()
+        wait(for: [expectation(for: NSPredicate(format: "count == 0"), evaluatedWith: edited)], timeout: 60)
+    }
+
     /// In Apple's own picker.
     private func addFromIPhone(_ places: [Int]) {
         app.buttons["Add iPhone photos"].tap()
@@ -778,7 +845,7 @@ final class ScreensTest: XCTestCase {
         photos.matching(NSPredicate(format: "NOT label CONTAINS ', posted'")).firstMatch.tap()
         app.buttons["Edit"].tap()
         waitUntilEnabled(app.buttons["Look Golden"])
-        app.buttons["Reset"].tap()
+        app.buttons["More"].tap()
         app.buttons["Go back to the original"].tap()
         XCTAssert(app.buttons["Photo details"].waitForExistence(timeout: 60))
         app.navigationBars.buttons.firstMatch.tap()
@@ -787,8 +854,8 @@ final class ScreensTest: XCTestCase {
 
     func testAppIcon() {
         app.launch()
-        XCTAssert(app.buttons["App icon"].waitForExistence(timeout: 20))
-        app.buttons["App icon"].tap()
+        XCTAssert(app.buttons["Settings"].waitForExistence(timeout: 20))
+        app.buttons["Settings"].tap()
         XCTAssert(app.buttons["Orange icon"].waitForExistence(timeout: 10))
         XCTAssert(app.buttons["Orange icon"].isSelected)
         for name in ["Light icon", "Dark icon", "Ocean icon"] {
