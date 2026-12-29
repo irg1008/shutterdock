@@ -616,16 +616,14 @@ final class ScreensTest: XCTestCase {
         // Under the search field it counts as hittable, but the field gets the tap.
         for _ in 0..<4 where !make.exists || make.frame.maxY > app.searchFields.firstMatch.frame.minY { app.swipeUp(velocity: .slow) }
         make.tap()
-        XCTAssert(app.alerts.textFields.firstMatch.waitForExistence(timeout: 10))
-        let named = app.alerts.textFields.firstMatch
-        for _ in 0..<3 where named.value as? String != "Mine" {
-            // What is typed before the keyboard is up gets lost.
-            named.tap()
-            XCTAssert(app.keyboards.firstMatch.waitForExistence(timeout: 10))
-            named.typeText("Mine")
-        }
-        app.alerts.buttons["Save"].tap()
-        XCTAssert(app.alerts.firstMatch.waitForNonExistence(timeout: 10))
+        let naming = app.navigationBars["Name this look"]
+        let name = app.textFields["Name"]
+        XCTAssert(name.waitForExistence(timeout: 10))
+        XCTAssert(app.keyboards.firstMatch.waitForExistence(timeout: 20))
+        name.typeText("Mine")
+        shot("58-name-a-look")
+        naming.buttons["Save"].tap()
+        XCTAssert(naming.waitForNonExistence(timeout: 10))
         // The keyboard can scroll the list back up, and buttons further down don't exist yet.
         for _ in 0..<4 where !app.buttons["Mine"].waitForExistence(timeout: 5) { app.swipeUp(velocity: .slow) }
         XCTAssert(app.buttons["Mine"].exists)
