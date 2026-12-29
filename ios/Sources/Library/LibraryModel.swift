@@ -25,6 +25,8 @@ final class LibraryModel {
     /// A photo that was just added, for the Library to open.
     var opens: String?
     var dragged: DraggedPhotos?
+    /// How many drags are over. After one, iOS can open the menu of the dragged photo for whatever is held next, so everything with a menu gets a new one.
+    var drags = 0
     var notice: LibraryNotice?
     /// Goes up when the open tab is tapped again, which goes back to where it starts.
     private(set) var restarts = 0

@@ -119,6 +119,7 @@ struct LibraryScreen: View {
                             }
                             .contentShape(.contextMenuPreview, .rect(cornerRadius: 28))
                             .contextMenu { AlbumButtons(album: album, options: $options) }
+                            .id("\(album.id) \(library.drags)")
                     }
                 }
                 .padding(.horizontal, 8)
@@ -425,7 +426,7 @@ private struct AlbumPhotos<Header: View>: View {
                         DragPreview(asset: asset, count: dragged(with: asset).count)
                     }
                     // iOS keeps the first menu it was given, so selecting needs a new one.
-                    .id("\(asset.localIdentifier) \(isSelecting) \(isChosen(asset))")
+                    .id("\(asset.localIdentifier) \(isSelecting) \(isChosen(asset)) \(library.drags)")
                 }
                 if groups.isEmpty {
                     ContentUnavailableView("No photos", systemImage: "photo", description: Text(
