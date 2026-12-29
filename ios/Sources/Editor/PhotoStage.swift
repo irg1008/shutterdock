@@ -1,0 +1,258 @@
+import EditKit
+import SwiftUI
+
+/// The finished photo. It rests in the free part of the screen, and fills all of it when zoomed, behind the buttons.
+/// Holding it shows the original.
+struct ZoomStage: UIViewRepresentable {
+    let picture: CGImage
+    let original: CGImage?
+    /// What the buttons and tools cover.
+    let covered: EdgeInsets
+    @Binding var showsOriginal: Bool
+
+    func makeUIView(context: Context) -> StageView { StageView() }
+
+    func updateUIView(_ view: StageView, context: Context) {
+        view.covered = UIEdgeInsets(top: covered.top, left: covered.leading, bottom: covered.bottom, right: covered.trailing)
+        view.held = { showsOriginal = $0 }
+        view.show(picture)
+        view.showOriginal(showsOriginal ? original : nil)
+    }
+
+    final class StageView: UIScrollView, UIScrollViewDelegate {
+        var held: (Bool) -> Void = { _ in }
+        var covered = UIEdgeInsets.zero {
+            didSet { if covered != oldValue { setNeedsLayout() } }
+        }
+        private let photo = UIImageView()
+        private let original = UIImageView()
+        private var picture: CGImage?
+        /// The photo's size and the free part it was last fitted into.
+        private var fitted: (size: CGSize, free: CGRect)?
+
+        init() {
+            super.init(frame: .zero)
+            delegate = self
+            maximumZoomScale = 8
+            showsHorizontalScrollIndicator = false
+            showsVerticalScrollIndicator = false
+            contentInsetAdjustmentBehavior = .never
+            backgroundColor = .clear
+            photo.isAccessibilityElement = true
+            photo.accessibilityLabel = "Edited photo"
+            photo.accessibilityTraits = .image
+            original.isHidden = true
+            addSubview(photo)
+            addSubview(original)
+            let tap = UITapGestureRecognizer(target: self, action: #selector(doubleTap))
+            tap.numberOfTapsRequired = 2
+            addGestureRecognizer(tap)
+            // Only after a moment, so that zooming doesn't flash the original.
+            let hold = UILongPressGestureRecognizer(target: self, action: #selector(hold))
+            hold.minimumPressDuration = 0.25
+            addGestureRecognizer(hold)
+        }
+
+        @available(*, unavailable) required init?(coder: NSCoder) { fatalError("Not used") }
+
+        func show(_ next: CGImage) {
+            guard picture !== next else { return }
+            picture = next
+            photo.image = UIImage(cgImage: next)
+            setNeedsLayout()
+        }
+
+        func showOriginal(_ image: CGImage?) {
+            photo.accessibilityLabel = image == nil ? "Edited photo" : "Original photo"
+            photo.alpha = image == nil ? 1 : 0
+            original.isHidden = image == nil
+            guard let image else { return }
+            original.image = UIImage(cgImage: image)
+            let size = CGSize(width: image.width, height: image.height)
+            if let fitted, same(size, fitted.size) {
+                original.frame = photo.frame
+            } else {
+                // Cropped, so it has another shape, and is shown whole.
+                original.frame = fit(size, in: free.offsetBy(dx: contentOffset.x, dy: contentOffset.y))
+            }
+        }
+
+        private var free: CGRect { CGRect(origin: .zero, size: bounds.size).inset(by: covered) }
+
+        private func same(_ one: CGSize, _ other: CGSize) -> Bool {
+            abs(one.width * other.height - other.width * one.height) < 0.01 * one.width * other.height
+        }
+
+        private func fit(_ size: CGSize, in frame: CGRect) -> CGRect {
+            let scale = min(frame.width / size.width, frame.height / size.height)
+            let fitted = CGSize(width: size.width * scale, height: size.height * scale)
+            return CGRect(x: frame.midX - fitted.width / 2, y: frame.midY - fitted.height / 2, width: fitted.width, height: fitted.height)
+        }
+
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            guard let picture, free.width > 0, free.height > 0 else { return }
+            let size = CGSize(width: picture.width, height: picture.height)
+            // A new color keeps the zoom, and a new shape starts over.
+            if let fitted, fitted.free == free, same(size, fitted.size) { return }
+            fitted = (size, free)
+            zoomScale = 1
+            let place = fit(size, in: free).size
+            photo.frame = CGRect(origin: .zero, size: place)
+            contentSize = place
+            center()
+            contentOffset = CGPoint(x: -contentInset.left, y: -contentInset.top)
+        }
+
+        /// Lets every edge of the photo reach the free part, and keeps a small photo in its middle.
+        private func center() {
+            let across = max(0, (free.width - contentSize.width) / 2)
+            let along = max(0, (free.height - contentSize.height) / 2)
+            contentInset = UIEdgeInsets(
+                top: covered.top + along, left: covered.left + across, bottom: covered.bottom + along, right: covered.right + across
+            )
+        }
+
+        func viewForZooming(in scrollView: UIScrollView) -> UIView? { photo }
+        func scrollViewDidZoom(_ scrollView: UIScrollView) { center() }
+
+        @objc private func doubleTap(_ tap: UITapGestureRecognizer) {
+            if zoomScale > 1 { return setZoomScale(1, animated: true) }
+            let point = tap.location(in: photo)
+            let size = CGSize(width: bounds.width / 3, height: bounds.height / 3)
+            zoom(to: CGRect(x: point.x - size.width / 2, y: point.y - size.height / 2, width: size.width, height: size.height), animated: true)
+        }
+
+        @objc private func hold(_ press: UILongPressGestureRecognizer) {
+            switch press.state {
+            case .began: held(true)
+            case .ended, .cancelled, .failed: held(false)
+            default: break
+            }
+        }
+    }
+}
+
+/// The whole photo behind the part that is kept, with the rest blurred. The photo follows the fingers, and the frame stays.
+struct CropStage: View {
+    let whole: EditorModel.Whole
+    @Binding var crop: Crop
+    /// What the buttons and tools cover.
+    let covered: EdgeInsets
+    @State private var isMoving = false
+
+    var body: some View {
+        GeometryReader { space in
+            let free = CGRect(
+                x: covered.leading + 18, y: covered.top + 18,
+                width: max(1, space.size.width - covered.leading - covered.trailing - 36),
+                height: max(1, space.size.height - covered.top - covered.bottom - 36)
+            )
+            let kept = crop.placement(in: whole.size)
+            let scale = min(free.width / kept.size.width, free.height / kept.size.height)
+            let frame = CGSize(width: kept.size.width * scale, height: kept.size.height * scale)
+            ZStack {
+                placed(whole.blurred, kept, scale, frame)
+                // Sharper while it moves, to see what else could be kept.
+                placed(whole.sharp, kept, scale, frame).opacity(isMoving ? 0.6 : 0)
+                Color.black.opacity(isMoving ? 0.35 : 0.5)
+                    .frame(width: space.size.width * 2, height: space.size.height * 2)
+                placed(whole.sharp, kept, scale, frame)
+                    .clipped()
+                    .overlay { CropGuides(crop: crop) }
+                    .accessibilityElement()
+                    .accessibilityLabel("Edited photo")
+                    .accessibilityAddTraits(.isImage)
+            }
+            .frame(width: frame.width, height: frame.height)
+            .position(x: free.midX, y: free.midY)
+            CropPad(
+                middle: CGPoint(x: free.midX, y: free.midY),
+                moving: { now in withAnimation(.easeOut(duration: 0.25)) { isMoving = now } },
+                moved: { crop.move(by: $0, in: whole.size, shownWidth: frame.width) },
+                thrown: { distance in
+                    withAnimation(.smooth(duration: 0.5)) { crop.move(by: distance, in: whole.size, shownWidth: frame.width) }
+                },
+                zoomed: { crop.zoom(by: $0, at: $1, in: whole.size, shownWidth: frame.width) }
+            )
+            .accessibilityHidden(true)
+        }
+    }
+
+    private func placed(_ image: CGImage, _ kept: Crop.Placement, _ scale: Double, _ frame: CGSize) -> some View {
+        Image(decorative: image, scale: 1)
+            .resizable()
+            .frame(width: whole.size.width * scale, height: whole.size.height * scale)
+            .offset(x: -kept.center.x * scale, y: kept.center.y * scale)
+            .rotationEffect(.degrees(crop.angle))
+            .frame(width: frame.width, height: frame.height)
+    }
+}
+
+/// Drags and pinches at the same time, which SwiftUI's own gestures can't do smoothly.
+private struct CropPad: UIViewRepresentable {
+    let middle: CGPoint
+    let moving: (Bool) -> Void
+    let moved: (CGSize) -> Void
+    let thrown: (CGSize) -> Void
+    /// How much closer, and where the fingers are, from the middle of the frame.
+    let zoomed: (Double, CGSize) -> Void
+
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+
+    func makeUIView(context: Context) -> UIView {
+        let view = UIView()
+        view.backgroundColor = .clear
+        let pan = UIPanGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.pan))
+        pan.maximumNumberOfTouches = 2
+        let pinch = UIPinchGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.pinch))
+        for gesture in [pan, pinch] {
+            gesture.delegate = context.coordinator
+            view.addGestureRecognizer(gesture)
+        }
+        return view
+    }
+
+    func updateUIView(_ view: UIView, context: Context) { context.coordinator.pad = self }
+
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        var pad: CropPad
+        private var active = 0 {
+            didSet { if (active > 0) != (oldValue > 0) { pad.moving(active > 0) } }
+        }
+
+        init(_ pad: CropPad) { self.pad = pad }
+
+        @objc func pan(_ gesture: UIPanGestureRecognizer) {
+            switch gesture.state {
+            case .began: active += 1
+            case .changed:
+                let step = gesture.translation(in: gesture.view)
+                gesture.setTranslation(.zero, in: gesture.view)
+                pad.moved(CGSize(width: step.x, height: step.y))
+            case .ended:
+                let speed = gesture.velocity(in: gesture.view)
+                pad.thrown(CGSize(width: speed.x * 0.12, height: speed.y * 0.12))
+                active -= 1
+            case .cancelled, .failed: active = max(0, active - 1)
+            default: break
+            }
+        }
+
+        @objc func pinch(_ gesture: UIPinchGestureRecognizer) {
+            switch gesture.state {
+            case .began: active += 1
+            case .changed:
+                let place = gesture.location(in: gesture.view)
+                pad.zoomed(gesture.scale, CGSize(width: place.x - pad.middle.x, height: place.y - pad.middle.y))
+                gesture.scale = 1
+            case .ended, .cancelled, .failed: active = max(0, active - 1)
+            default: break
+            }
+        }
+
+        func gestureRecognizer(
+            _ gesture: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer
+        ) -> Bool { other.view === gesture.view }
+    }
+}

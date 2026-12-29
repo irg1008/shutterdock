@@ -65,5 +65,5 @@ for name, style in STYLES.items():
     if len(sys.argv) > 1:
         icon.save(Path(sys.argv[1]) / f"{name}.png")
     else:
-        icon.save(assets / f"AppIcon{'' if name == 'Dark' else name}.appiconset/icon.png")
+        icon.save(assets / f"AppIcon{'' if name == 'Orange' else name}.appiconset/icon.png")
         icon.save(assets / f"IconPreview{name}.imageset/icon.png")

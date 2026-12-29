@@ -5,6 +5,12 @@ import SwiftUI
 
 @MainActor @Observable
 final class EditorModel {
+    struct Whole: Sendable {
+        let sharp: CGImage
+        let blurred: CGImage
+        var size: CGSize { CGSize(width: sharp.width, height: sharp.height) }
+    }
+
     enum Phase: Equatable { case opening, ready, saving, failed(String) }
 
     let looks: LookStore
@@ -12,6 +18,8 @@ final class EditorModel {
     private(set) var phase = Phase.opening
     private(set) var picture: CGImage?
     private(set) var before: CGImage?
+    /// All of the photo with its colors, while choosing which part to keep.
+    private(set) var whole: Whole?
     private(set) var samples: [String: CGImage] = [:]
     private(set) var isChanged = false
     /// The camera and its settings, for the frame.
@@ -50,14 +58,26 @@ final class EditorModel {
         edit = PhotoEdit()
     }
 
-    /// The frame goes around what is kept, so it's hidden while choosing that.
     var isCropping = false {
-        didSet { if edit.frame != Frame() { draw() } }
+        didSet { if isCropping != oldValue { draw() } }
     }
 
-    private var shown: PhotoEdit {
-        var shown = edit
-        if isCropping { shown.frame = Frame() }
+    private struct Shown: Equatable {
+        var edit: PhotoEdit
+        let isWhole: Bool
+    }
+
+    /// While cropping, moving the photo needs no new drawing, only turning, flipping and tilting it do.
+    private var shown: Shown {
+        var shown = Shown(edit: edit, isWhole: isCropping)
+        if isCropping {
+            (shown.edit.crop.aspect, shown.edit.crop.angle, shown.edit.crop.zoom) = (nil, 0, 1)
+            (shown.edit.crop.x, shown.edit.crop.y) = (0, 0)
+            // These go around what is kept.
+            shown.edit.frame = Frame()
+            shown.edit.vignette = 0
+            shown.edit.effects.leak = 0
+        }
         return shown
     }
 
@@ -74,12 +94,6 @@ final class EditorModel {
     }
 
     var hasChanges: Bool { edit != opened }
-
-    /// The photo's shape after quarter turns.
-    var shape: Double {
-        guard let extent = small?.extent, extent.height > 0 else { return 1.5 }
-        return edit.crop.turns % 2 == 0 ? extent.width / extent.height : extent.height / extent.width
-    }
 
     func open(_ asset: PHAsset) async {
         guard source == nil else { return }
@@ -130,11 +144,16 @@ final class EditorModel {
     private func draw() {
         guard drawing == nil, let small else { return }
         drawing = Task {
-            var drawn: PhotoEdit?
+            var drawn: Shown?
             while drawn != shown {
                 let now = shown
                 let cube = await currentCube()
-                if let image = await Self.render(now, small, cube, context) { picture = image }
+                if now.isWhole {
+                    if let image = await Self.renderWhole(now.edit, small, cube, context) { whole = image }
+                } else if let image = await Self.render(now.edit, small, cube, context) {
+                    picture = image
+                    whole = nil
+                }
                 drawn = now
             }
             drawing = nil
@@ -157,6 +176,20 @@ final class EditorModel {
         await Task.detached(priority: .userInitiated) {
             let result = edit.apply(to: image, cube: cube)
             return context.createCGImage(result, from: result.extent)
+        }.value
+    }
+
+    nonisolated private static func renderWhole(
+        _ edit: PhotoEdit, _ image: CIImage, _ cube: Cube, _ context: CIContext
+    ) async -> Whole? {
+        await Task.detached(priority: .userInitiated) { () -> Whole? in
+            let result = edit.apply(to: image, cube: cube)
+            guard let sharp = context.createCGImage(result, from: result.extent) else { return nil }
+            // Small, since a blur hides that, and it moves with every touch.
+            let tiny = CIImage(cgImage: sharp).fitted(to: 400)
+            let soft = tiny.clampedToExtent().applyingGaussianBlur(sigma: 6).cropped(to: tiny.extent)
+            guard let blurred = context.createCGImage(soft, from: tiny.extent) else { return nil }
+            return Whole(sharp: sharp, blurred: blurred)
         }.value
     }
 

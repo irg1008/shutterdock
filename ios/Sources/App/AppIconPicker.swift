@@ -1,16 +1,16 @@
 import SwiftUI
 
 enum AppIcon: String, CaseIterable, Identifiable {
-    case dark, light, orange
+    case orange, light, dark
 
     var id: Self { self }
     var name: String { rawValue.capitalized }
     var preview: String { "IconPreview\(name)" }
-    /// The name in the asset catalog. The dark icon is the app's normal one.
-    var alternateName: String? { self == .dark ? nil : "AppIcon\(name)" }
+    /// The name in the asset catalog. The orange icon is the app's normal one.
+    var alternateName: String? { self == .orange ? nil : "AppIcon\(name)" }
 
     @MainActor static var current: AppIcon {
-        allCases.first { $0.alternateName == UIApplication.shared.alternateIconName } ?? .dark
+        allCases.first { $0.alternateName == UIApplication.shared.alternateIconName } ?? .orange
     }
 }
 

@@ -10,7 +10,7 @@ struct EditorScreen: View {
     @Environment(\.dismiss) private var dismiss
     @State private var model: EditorModel
     @State private var tool = Tool.looks
-    @GestureState private var isHolding = false
+    @State private var showsOriginal = false
     @State private var asksDiscard = false
 
     enum Tool: String, CaseIterable {
@@ -39,10 +39,7 @@ struct EditorScreen: View {
                 if case .failed(let text) = model.phase {
                     ContentUnavailableView("Can't edit this photo", systemImage: "photo.badge.exclamationmark", description: Text(text))
                 } else {
-                    VStack(spacing: 0) {
-                        photo
-                        tools
-                    }
+                    photo.safeAreaInset(edge: .bottom, spacing: 0) { tools }
                 }
             }
             .navigationBarTitleDisplayMode(.inline)
@@ -101,39 +98,33 @@ struct EditorScreen: View {
         }
     }
 
-    private var showsBefore: Bool { isHolding && tool != .crop }
-
-    /// Only after a moment, so that zooming doesn't flash the original.
-    private var hold: some Gesture {
-        LongPressGesture(minimumDuration: 0.25, maximumDistance: 12)
-            .sequenced(before: DragGesture(minimumDistance: 0))
-            .updating($isHolding) { value, isHolding, _ in
-                if case .second(true, _) = value { isHolding = true }
+    /// Reaches behind the buttons and tools, where a zoomed photo and the cut-off part show.
+    private var photo: some View {
+        GeometryReader { space in
+            let covered = space.safeAreaInsets
+            ZStack {
+                if let whole = model.whole {
+                    CropStage(whole: whole, crop: $model.edit.crop, covered: covered).transition(.opacity)
+                } else if let picture = model.picture {
+                    ZoomStage(picture: picture, original: model.before, covered: covered, showsOriginal: $showsOriginal).transition(.opacity)
+                } else {
+                    ProgressView().controlSize(.large)
+                }
             }
-    }
-
-    @ViewBuilder private var photo: some View {
-        ZStack {
-            if let picture = showsBefore ? model.before : model.picture {
-                Image(decorative: picture, scale: 1).resizable().scaledToFit()
-                    .overlay { if tool == .crop { CropGuides(crop: model.edit.crop).transition(.opacity) } }
-                    .accessibilityElement()
-                    .accessibilityLabel(showsBefore ? "Original photo" : "Edited photo")
-            } else {
-                ProgressView().controlSize(.large)
+            .frame(
+                width: space.size.width + covered.leading + covered.trailing,
+                height: space.size.height + covered.top + covered.bottom
+            )
+            .overlay(alignment: .top) {
+                if showsOriginal {
+                    Text("Original").font(.footnote.weight(.semibold)).padding(.horizontal, 12).padding(.vertical, 6).glassEffect()
+                        .padding(.top, covered.top + 8)
+                }
             }
+            .offset(x: -covered.leading, y: -covered.top)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .padding(tool == .crop ? 16 : 0)
-        .contentShape(.rect)
-        .modifier(CropGestures(crop: $model.edit.crop, shape: model.shape, isActive: tool == .crop))
-        .modifier(Zoom(isActive: tool != .crop))
-        .simultaneousGesture(hold)
-        .overlay(alignment: .top) {
-            if showsBefore {
-                Text("Original").font(.footnote.weight(.semibold)).padding(.horizontal, 12).padding(.vertical, 6).glassEffect()
-            }
-        }
+        .animation(.easeInOut(duration: 0.2), value: model.whole == nil)
+        .background(.black)
     }
 
     private var tools: some View {
@@ -152,6 +143,14 @@ struct EditorScreen: View {
         }
         .padding(.top, 12)
         .padding(.bottom, 4)
+        .frame(maxWidth: .infinity)
+        .background {
+            // Keeps the tools readable over a zoomed photo.
+            LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black.opacity(0.75), location: 0.2), .init(color: .black.opacity(0.9), location: 1)], startPoint: .top, endPoint: .bottom)
+                .padding(.top, -30)
+                .ignoresSafeArea()
+                .allowsHitTesting(false)
+        }
         .disabled(model.phase != .ready)
     }
 }
@@ -187,73 +186,8 @@ private struct ToolBar: View {
     }
 }
 
-/// Pinch or double-tap to look closer, and drag to look around. Changes nothing in the photo.
-private struct Zoom: ViewModifier {
-    let isActive: Bool
-    @State private var scale = 1.0
-    @State private var offset = CGSize.zero
-    @State private var pinched: (scale: Double, offset: CGSize)?
-    @State private var dragged: CGSize?
-    @State private var size = CGSize(width: 1, height: 1)
-
-    func body(content: Content) -> some View {
-        content
-            .scaleEffect(scale)
-            .offset(offset)
-            .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
-            .clipped()
-            .contentShape(.rect)
-            .simultaneousGesture(drag, isEnabled: isActive && scale > 1)
-            .simultaneousGesture(pinch, isEnabled: isActive)
-            .simultaneousGesture(doubleTap, isEnabled: isActive)
-            .onChange(of: isActive) { withAnimation(.snappy) { zoom(to: 1, at: .zero, from: (1, .zero)) } }
-    }
-
-    private var pinch: some Gesture {
-        MagnifyGesture()
-            .onChanged { value in
-                let from = pinched ?? (scale, offset)
-                pinched = from
-                zoom(to: from.scale * value.magnification, at: value.startLocation, from: from)
-            }
-            .onEnded { _ in pinched = nil }
-    }
-
-    private var drag: some Gesture {
-        DragGesture()
-            .onChanged { value in
-                // Two fingers zoom, and that already moves the photo.
-                guard pinched == nil else { return dragged = nil }
-                let from = dragged ?? CGSize(width: offset.width - value.translation.width, height: offset.height - value.translation.height)
-                dragged = from
-                offset = inside(CGSize(width: from.width + value.translation.width, height: from.height + value.translation.height))
-            }
-            .onEnded { _ in dragged = nil }
-    }
-
-    private var doubleTap: some Gesture {
-        SpatialTapGesture(count: 2).onEnded { tap in
-            withAnimation(.snappy) { zoom(to: scale > 1 ? 1 : 3, at: tap.location, from: (scale, offset)) }
-        }
-    }
-
-    /// Keeps the touched part of the photo under the fingers.
-    private func zoom(to wanted: Double, at place: CGPoint, from: (scale: Double, offset: CGSize)) {
-        let next = min(6, max(1, wanted))
-        let (x, y) = (place.x - size.width / 2, place.y - size.height / 2)
-        let change = next / from.scale
-        scale = next
-        offset = inside(CGSize(width: x - (x - from.offset.width) * change, height: y - (y - from.offset.height) * change))
-    }
-
-    private func inside(_ offset: CGSize) -> CGSize {
-        let (x, y) = (size.width * (scale - 1) / 2, size.height * (scale - 1) / 2)
-        return CGSize(width: min(x, max(-x, offset.width)), height: min(y, max(-y, offset.height)))
-    }
-}
-
 /// The edge of what is kept, and lines to line things up with while it moves.
-private struct CropGuides: View {
+struct CropGuides: View {
     let crop: Crop
     /// How many parts the lines cut each side into. Nil while nothing moves.
     @State private var parts: Int?
@@ -319,44 +253,6 @@ private struct Corners: Shape {
                 }
             }
         }
-    }
-}
-
-/// Drag and pinch to choose the part to keep.
-private struct CropGestures: ViewModifier {
-    @Binding var crop: Crop
-    let shape: Double
-    let isActive: Bool
-    @State private var start: Crop?
-    @State private var size = CGSize(width: 1, height: 1)
-
-    func body(content: Content) -> some View {
-        content
-            .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
-            .gesture(drag.simultaneously(with: pinch), isEnabled: isActive)
-    }
-
-    private var drag: some Gesture {
-        DragGesture()
-            .onChanged { value in
-                let from = start ?? crop
-                start = from
-                // About half the hidden part for a drag across half the screen.
-                let speed = 4 / max(1, crop.zoom)
-                crop.x = min(1, max(-1, from.x - value.translation.width / size.width * speed))
-                crop.y = min(1, max(-1, from.y + value.translation.height / size.height * speed))
-            }
-            .onEnded { _ in start = nil }
-    }
-
-    private var pinch: some Gesture {
-        MagnifyGesture()
-            .onChanged { value in
-                let from = start ?? crop
-                start = from
-                crop.zoom = min(5, max(1, from.zoom * value.magnification))
-            }
-            .onEnded { _ in start = nil }
     }
 }
 

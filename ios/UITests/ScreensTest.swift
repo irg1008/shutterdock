@@ -418,12 +418,14 @@ final class ScreensTest: XCTestCase {
         picture.pinch(withScale: 2.5, velocity: 2)
         shot("57-zoomed")
         XCTAssertGreaterThan(brightnessAbovePhoto(), 0.5)
+        picture.swipeLeft()
+        shot("67-zoomed-and-moved")
         picture.doubleTap()
         app.buttons["Effects"].tap()
         app.sliders.firstMatch.adjust(toNormalizedSliderPosition: 0.9)
         app.buttons["Light leak"].tap()
         app.sliders.firstMatch.adjust(toNormalizedSliderPosition: 0.6)
-        app.scrollViews.firstMatch.swipeLeft()
+        app.buttons["Light leak"].swipeLeft()
         app.buttons["Vignette"].tap()
         app.sliders.firstMatch.adjust(toNormalizedSliderPosition: 0.1)
         shot("44-effects")
@@ -435,6 +437,8 @@ final class ScreensTest: XCTestCase {
         shot("38-crop")
         app.descendants(matching: .any)["Edited photo"].firstMatch.pinch(withScale: 1.6, velocity: 1)
         shot("59-crop-guides", settles: false)
+        app.descendants(matching: .any)["Edited photo"].firstMatch.swipeRight()
+        shot("68-crop-moved")
         app.buttons["Save"].tap()
         app.buttons["Save as a copy"].tap()
         XCTAssert(app.buttons["Save"].waitForNonExistence(timeout: 60))
@@ -570,9 +574,9 @@ final class ScreensTest: XCTestCase {
         app.launch()
         XCTAssert(app.buttons["App icon"].waitForExistence(timeout: 20))
         app.buttons["App icon"].tap()
-        XCTAssert(app.buttons["Dark icon"].waitForExistence(timeout: 10))
-        XCTAssert(app.buttons["Dark icon"].isSelected)
-        for name in ["Light icon", "Orange icon"] {
+        XCTAssert(app.buttons["Orange icon"].waitForExistence(timeout: 10))
+        XCTAssert(app.buttons["Orange icon"].isSelected)
+        for name in ["Light icon", "Dark icon"] {
             app.buttons[name].tap()
             // iOS confirms every icon change with its own message.
             let confirm = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["OK"]

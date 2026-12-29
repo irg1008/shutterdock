@@ -1,6 +1,8 @@
 import CoreImage
 import Foundation
+import ImageIO
 import Testing
+import UniformTypeIdentifiers
 
 @testable import EditKit
 
@@ -62,6 +64,76 @@ struct EditTests {
         #expect(throws: Cube.Problem.self) { try Cube(text: "LUT_3D_SIZE 2\n0 0 0\n") }
         #expect(throws: Cube.Problem.self) { try Cube(text: "LUT_1D_SIZE 2\n0 0 0\n1 1 1\n") }
         #expect(throws: Cube.Problem.self) { try Cube(text: "not a lut") }
+    }
+
+    /// The camera was held on its side: 60 by 40 pixels with a note to turn them, and red where the top belongs.
+    @Test(arguments: [nil, 30.0], [false, true]) func sharedPhotosAreUpright(longestSide: Double?, keepsPlace: Bool) throws {
+        let red = CIImage(color: .red).cropped(to: CGRect(x: 0, y: 0, width: 30, height: 40))
+        let photo = red.composited(over: CIImage(color: .blue)).cropped(to: CGRect(x: 0, y: 0, width: 60, height: 40))
+        let context = CIContext()
+        let pixels = try #require(context.createCGImage(photo, from: photo.extent))
+        let sideways = NSMutableData()
+        let target = try #require(CGImageDestinationCreateWithData(sideways, UTType.jpeg.identifier as CFString, 1, nil))
+        CGImageDestinationAddImage(target, pixels, [
+            kCGImagePropertyOrientation: 6,
+            kCGImagePropertyExifDictionary: [kCGImagePropertyExifDateTimeOriginal: "2026:05:01 10:00:00"],
+            kCGImagePropertyGPSDictionary: [
+                kCGImagePropertyGPSLatitude: 10.0, kCGImagePropertyGPSLatitudeRef: "N",
+                kCGImagePropertyGPSLongitude: 20.0, kCGImagePropertyGPSLongitudeRef: "E",
+            ],
+        ] as CFDictionary)
+        #expect(CGImageDestinationFinalize(target))
+
+        let file = URL.temporaryDirectory.appending(path: UUID().uuidString + ".jpg")
+        defer { try? FileManager.default.removeItem(at: file) }
+        #expect(PhotoFile.writeUpright(sideways as Data, to: file, longestSide: longestSide, keepsPlace: keepsPlace))
+        let source = try #require(CGImageSourceCreateWithURL(file as CFURL, nil))
+        let details = try #require(CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any])
+        #expect(details[kCGImagePropertyOrientation] as? Int ?? 1 == 1)
+        #expect(details[kCGImagePropertyPixelWidth] as? Int == (longestSide == nil ? 40 : 20))
+        #expect(details[kCGImagePropertyPixelHeight] as? Int == (longestSide == nil ? 60 : 30))
+        let exif = details[kCGImagePropertyExifDictionary] as? [CFString: Any]
+        #expect(exif?[kCGImagePropertyExifDateTimeOriginal] as? String == "2026:05:01 10:00:00")
+        #expect((details[kCGImagePropertyGPSDictionary] != nil) == keepsPlace)
+        // Turned a quarter to the right, the left side is on top.
+        let shared = CIImage(cgImage: try #require(CGImageSourceCreateImageAtIndex(source, 0, nil)))
+        var pixel = [UInt8](repeating: 0, count: 4)
+        context.render(
+            shared, toBitmap: &pixel, rowBytes: 4,
+            bounds: CGRect(x: shared.extent.midX.rounded(.down), y: (shared.extent.maxY - 5).rounded(.down), width: 1, height: 1),
+            format: .RGBA8, colorSpace: CGColorSpace(name: CGColorSpace.sRGB)
+        )
+        #expect(pixel[0] > 200 && pixel[2] < 60)
+    }
+
+    @Test(arguments: [0.0, 12, -20]) func thePhotoFollowsTheFingers(angle: Double) {
+        let whole = CGSize(width: 1200, height: 800)
+        let shownWidth = 300.0
+        /// Where a point of the photo is on the screen, from the middle of the frame.
+        func onScreen(_ point: CGPoint, _ crop: Crop) -> CGPoint {
+            let kept = crop.placement(in: whole)
+            let (scale, turn) = (shownWidth / kept.size.width, -crop.angle * .pi / 180)
+            let (right, up) = ((point.x - kept.center.x) * scale, (point.y - kept.center.y) * scale)
+            return CGPoint(x: right * cos(turn) - up * sin(turn), y: -(right * sin(turn) + up * cos(turn)))
+        }
+        var crop = Crop()
+        (crop.angle, crop.zoom, crop.x, crop.y) = (angle, 2.5, 0.1, -0.2)
+        let point = CGPoint(x: 90, y: -40)
+        let start = onScreen(point, crop)
+        crop.move(by: CGSize(width: 25, height: -10), in: whole, shownWidth: shownWidth)
+        let moved = onScreen(point, crop)
+        #expect(abs(moved.x - start.x - 25) < 0.01 && abs(moved.y - start.y + 10) < 0.01)
+
+        crop.zoom(by: 1.3, at: CGSize(width: moved.x, height: moved.y), in: whole, shownWidth: shownWidth)
+        let zoomed = onScreen(point, crop)
+        #expect(abs(crop.zoom - 3.25) < 0.001)
+        #expect(abs(zoomed.x - moved.x) < 0.01 && abs(zoomed.y - moved.y) < 0.01)
+
+        // A long drag stops at the edge.
+        crop.move(by: CGSize(width: 90_000, height: 90_000), in: whole, shownWidth: shownWidth)
+        #expect(abs(crop.x) <= 1 && abs(crop.y) <= 1)
+        crop.zoom(by: 0.001, at: .zero, in: whole, shownWidth: shownWidth)
+        #expect(crop.zoom == 1)
     }
 
     @Test func croppingKeepsTheShapeAndStaysInside() {

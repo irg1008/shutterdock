@@ -147,12 +147,17 @@ public struct Crop: Codable, Equatable, Sendable {
         return filter.outputImage?.cropped(to: frame) ?? image
     }
 
-    public func apply(to photo: CIImage) -> CIImage {
-        var image = photo
-        if isFlipped { image = image.transformed(by: CGAffineTransform(scaleX: -1, y: 1)) }
-        if turns % 4 != 0 { image = image.transformed(by: CGAffineTransform(rotationAngle: -.pi / 2 * Double(turns))) }
-        image = tilted(image)
-        let whole = image.extent
+    /// The part that is kept, in the photo's own pixels.
+    public struct Placement: Equatable, Sendable {
+        public let size: CGSize
+        /// From the middle of the photo. Right and up are positive.
+        public let center: CGPoint
+        /// How far the center can go.
+        let reach: CGSize
+    }
+
+    /// The photo's size is the one after quarter turns.
+    public func placement(in whole: CGSize) -> Placement {
         let radians = angle * .pi / 180
         let (cosine, sine) = (abs(cos(radians)), abs(sin(radians)))
         let shape = aspect ?? whole.width / whole.height
@@ -168,10 +173,49 @@ public struct Crop: Codable, Equatable, Sendable {
             height = max(1, height - 3)
         }
         let (across, along) = (width * cosine + height * sine, width * sine + height * cosine)
-        let center = CGPoint(
-            x: whole.midX + min(1, max(-1, x)) * (whole.width - across) / 2,
-            y: whole.midY + min(1, max(-1, y)) * (whole.height - along) / 2
-        )
+        let reach = CGSize(width: max(0, whole.width - across) / 2, height: max(0, whole.height - along) / 2)
+        let center = CGPoint(x: min(1, max(-1, x)) * reach.width, y: min(1, max(-1, y)) * reach.height)
+        return Placement(size: CGSize(width: width, height: height), center: center, reach: reach)
+    }
+
+    /// Moves the photo behind its frame along with a finger. The distance is as on a screen, so down is positive.
+    public mutating func move(by distance: CGSize, in whole: CGSize, shownWidth: Double) {
+        let kept = placement(in: whole)
+        let step = inPhoto(distance, scale: shownWidth / kept.size.width)
+        center(on: CGPoint(x: kept.center.x - step.x, y: kept.center.y - step.y), in: whole)
+    }
+
+    /// Zooms and keeps what is under the fingers there. The place is from the middle of the frame, as on a screen.
+    public mutating func zoom(by factor: Double, at place: CGSize, in whole: CGSize, shownWidth: Double) {
+        let before = placement(in: whole)
+        let old = inPhoto(place, scale: shownWidth / before.size.width)
+        zoom = min(5, max(1, zoom * factor))
+        let new = inPhoto(place, scale: shownWidth / placement(in: whole).size.width)
+        center(on: CGPoint(x: before.center.x + old.x - new.x, y: before.center.y + old.y - new.y), in: whole)
+    }
+
+    private mutating func center(on point: CGPoint, in whole: CGSize) {
+        let reach = placement(in: whole).reach
+        x = reach.width > 0.5 ? min(1, max(-1, point.x / reach.width)) : 0
+        y = reach.height > 0.5 ? min(1, max(-1, point.y / reach.height)) : 0
+    }
+
+    private func inPhoto(_ distance: CGSize, scale: Double) -> CGPoint {
+        let radians = angle * .pi / 180
+        let (right, up) = (distance.width / scale, -distance.height / scale)
+        return CGPoint(x: right * cos(radians) - up * sin(radians), y: right * sin(radians) + up * cos(radians))
+    }
+
+    public func apply(to photo: CIImage) -> CIImage {
+        var image = photo
+        if isFlipped { image = image.transformed(by: CGAffineTransform(scaleX: -1, y: 1)) }
+        if turns % 4 != 0 { image = image.transformed(by: CGAffineTransform(rotationAngle: -.pi / 2 * Double(turns))) }
+        image = tilted(image)
+        let whole = image.extent
+        let radians = angle * .pi / 180
+        let kept = placement(in: whole.size)
+        let (width, height) = (kept.size.width, kept.size.height)
+        let center = CGPoint(x: whole.midX + kept.center.x, y: whole.midY + kept.center.y)
         image = image.transformed(by: CGAffineTransform(translationX: -center.x, y: -center.y))
         if angle != 0 { image = image.transformed(by: CGAffineTransform(rotationAngle: -radians)) }
         let frame = CGRect(
@@ -195,6 +239,44 @@ public enum PhotoFile {
         guard let image = CIImage(contentsOf: url, options: [.applyOrientationProperty: true]) else { return nil }
         guard let longestSide else { return image }
         return image.fitted(to: longestSide)
+    }
+
+    /// A JPEG to share. The pixels themselves are upright, since some apps ignore the note that says how to turn them.
+    /// Returns false if the file can't be read.
+    public static func writeUpright(_ data: Data, to file: URL, longestSide: Double? = nil, keepsPlace: Bool) -> Bool {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return false }
+        let all = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any] ?? [:]
+        let isUpright = (all[kCGImagePropertyOrientation] as? Int ?? 1) == 1
+        let isJPEG = CGImageSourceGetType(source) as String? == UTType.jpeg.identifier
+        if isUpright, isJPEG, longestSide == nil {
+            if keepsPlace { return (try? data.write(to: file)) != nil }
+            // Copies the pixels as they are, so nothing gets worse.
+            let changes = [kCGImageMetadataShouldExcludeGPS: true] as CFDictionary
+            if let target = CGImageDestinationCreateWithURL(file as CFURL, UTType.jpeg.identifier as CFString, 1, nil),
+                CGImageDestinationCopyImageSource(target, source, changes, nil) { return true }
+        }
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceThumbnailMaxPixelSize: Int(longestSide ?? 100_000),
+        ]
+        guard let picture = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary),
+            let target = CGImageDestinationCreateWithURL(file as CFURL, UTType.jpeg.identifier as CFString, 1, nil)
+        else { return false }
+        var kept: [CFString: Any] = [
+            kCGImageDestinationLossyCompressionQuality: longestSide == nil ? 0.95 : 0.9, kCGImagePropertyOrientation: 1,
+        ]
+        if var exif = all[kCGImagePropertyExifDictionary] as? [CFString: Any] {
+            exif[kCGImagePropertyExifPixelXDimension] = picture.width
+            exif[kCGImagePropertyExifPixelYDimension] = picture.height
+            kept[kCGImagePropertyExifDictionary] = exif
+        }
+        if var tiff = all[kCGImagePropertyTIFFDictionary] as? [CFString: Any] {
+            tiff[kCGImagePropertyTIFFOrientation] = 1
+            kept[kCGImagePropertyTIFFDictionary] = tiff
+        }
+        if keepsPlace { kept[kCGImagePropertyGPSDictionary] = all[kCGImagePropertyGPSDictionary] }
+        CGImageDestinationAddImage(target, picture, kept as CFDictionary)
+        return CGImageDestinationFinalize(target)
     }
 
     /// Keeps what the original says about how and when it was taken.
