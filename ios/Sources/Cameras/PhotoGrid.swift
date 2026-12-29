@@ -99,10 +99,7 @@ struct PhotoGrid<Item, Cell: View>: View {
             .background(alignment: .topLeading) { ScrollFinder(touch: touch).frame(width: 1, height: 1) }
             .overlay(alignment: .topLeading) {
                 ZStack(alignment: .topLeading) {
-                    ForEach(map.places(from: top, to: bottom).map { place in
-                        let item = groups[place.group].items[place.item]
-                        return Shown(id: name(item), item: item, frame: map.frame(of: place))
-                    }) { shown in
+                    ForEach(shown(in: map, from: top, to: bottom)) { shown in
                         cell(shown.item)
                             .frame(width: shown.frame.width, height: shown.frame.height)
                             .offset(x: shown.frame.minX, y: shown.frame.minY)
@@ -119,12 +116,19 @@ struct PhotoGrid<Item, Cell: View>: View {
             .onGeometryChange(for: Double.self) { $0.size.width } action: { width = $0 }
             .onGeometryChange(for: Window.self) { grid in
                 let part = grid.bounds(of: .scrollView(axis: .vertical))
-                return Window(top: part?.minY ?? 0, height: part?.height ?? 900)
+                return Window(top: Double(part?.minY ?? 0), height: Double(part?.height ?? 900))
             } action: { window = $0 }
             .gesture(DragToSelect(isOn: selection != nil) { touch.start(at: $0, selected: selection?.wrappedValue ?? []) } moved: { point in
                 let order = { groups.flatMap { $0.items.map(name) } }
                 if let new = touch.move(to: point, in: order) { selection?.wrappedValue = new }
             })
+    }
+
+    private func shown(in map: GridMap, from top: Double, to bottom: Double) -> [Shown] {
+        map.places(from: top, to: bottom).map { place in
+            let item = groups[place.group].items[place.item]
+            return Shown(id: name(item), item: item, frame: map.frame(of: place))
+        }
     }
 
     @ViewBuilder private func header(_ group: GridGroup<Item>) -> some View {

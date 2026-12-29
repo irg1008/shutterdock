@@ -58,7 +58,7 @@ extension View {
     func noticesDraggedPhotos() -> some View { modifier(DragWatch()) }
 
     /// An album that takes photos dropped on it.
-    func takesPhotos(_ take: @escaping ([String]) -> Void) -> some View { modifier(PhotoTarget(take: take)) }
+    func takesPhotos(_ take: @escaping @MainActor ([String]) -> Void) -> some View { modifier(PhotoTarget(take: take)) }
 }
 
 private struct DragWatch: ViewModifier {
@@ -78,7 +78,7 @@ private struct DragWatch: ViewModifier {
 }
 
 private struct PhotoTarget: ViewModifier {
-    let take: ([String]) -> Void
+    let take: @MainActor ([String]) -> Void
     @Environment(LibraryModel.self) private var library
     @State private var id = UUID()
 
@@ -95,7 +95,7 @@ private struct PhotoTarget: ViewModifier {
     private struct Target: DropDelegate {
         let library: LibraryModel
         let id: UUID
-        let take: ([String]) -> Void
+        let take: @MainActor ([String]) -> Void
 
         func validateDrop(info: DropInfo) -> Bool { library.dragged != nil }
         func dropEntered(info: DropInfo) { library.dragged?.target = .init(id: id, take: take) }
@@ -113,7 +113,7 @@ private struct PhotoTarget: ViewModifier {
 struct AlbumShelf: View {
     @Environment(LibraryModel.self) private var library
     let current: String
-    let create: ([String]) -> Void
+    let create: @MainActor ([String]) -> Void
     let added: () -> Void
 
     var body: some View {
