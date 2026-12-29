@@ -348,10 +348,20 @@ final class ScreensTest: XCTestCase {
         start.withOffset(middle).press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: middle.dx, dy: 640)), withVelocity: .slow, thenHoldForDuration: 1)
         shot("108-scroll-handle")
         XCTAssertGreaterThan(handle.frame.midY, 560)
+        XCTAssertFalse((handle.value as? String ?? "%").contains("%"), "The handle says \(handle.value ?? "nothing")")
         let down = CGVector(dx: handle.frame.maxX - 8, dy: handle.frame.midY)
         start.withOffset(down).press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: down.dx, dy: 90)), withVelocity: .slow, thenHoldForDuration: 1)
         XCTAssert(app.scrollViews.staticTexts["Library"].firstMatch.waitForExistence(timeout: 10))
         XCTAssertGreaterThan(app.scrollViews.staticTexts["Library"].firstMatch.frame.minY, 60)
+        // A pinch leaves what is above the photos alone.
+        let albums = app.buttons["New album"].frame
+        let photo = photos.firstMatch.frame.width
+        photos.element(boundBy: 4).pinch(withScale: 0.6, velocity: -0.5)
+        wait(for: [expectation(for: NSPredicate { _, _ in self.photos.firstMatch.frame.width < photo - 10 }, evaluatedWith: nil)], timeout: 10)
+        XCTAssertEqual(app.buttons["New album"].frame, albums)
+        photos.element(boundBy: 4).pinch(withScale: 1.7, velocity: 0.5)
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertEqual(app.buttons["New album"].frame, albums)
     }
 
     func testRawCameras() {

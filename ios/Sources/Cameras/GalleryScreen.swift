@@ -6,7 +6,6 @@ struct GalleryScreen: View {
     @State private var opened: Shot?
     @AppStorage("getsNew") private var getsNew = false
     @AppStorage("format") private var format = DownloadFormat.jpeg
-    @AppStorage(PhotosPerRow.key) private var perRow = PhotosPerRow.usual
     @State private var touch = GridTouch()
     @Namespace private var zoom
 
@@ -95,25 +94,16 @@ struct GalleryScreen: View {
 
     private var photos: some View {
         ScrollView {
-            LazyVGrid(columns: PhotosPerRow.columns(perRow), spacing: 2) {
-                ForEach(model.days) { day in
-                    Section {
-                        ForEach(day.shots) { shot in
-                            Button { tap(shot) } label: {
-                                ShotTile(model: model, shot: shot).matchedTransitionSource(id: shot.id, in: zoom)
-                            }
-                            .buttonStyle(.plain)
-                            .placed(shot.id, in: touch)
-                            .contextMenu { selectButton(shot) } preview: { ShotPeek(model: model, shot: shot) }
-                        }
-                    } header: {
-                        let isAll = day.shots.allSatisfy { model.selection.contains($0.id) }
-                        GridHeader(title: day.title, isAllSelected: model.isSelecting ? isAll : nil, zoom: touch.zoom) { model.toggle(day) }
-                    }
+            PhotoGrid(
+                groups: model.days.map { GridGroup(id: $0.title, title: $0.title, items: $0.shots) }, touch: touch, name: \.id,
+                label: { day, _ in day.title }, selection: model.isSelecting && !model.isBusy ? $model.selection : nil,
+                image: model.cachedThumbnail, load: model.thumbnail
+            ) { shot in
+                Button { tap(shot) } label: {
+                    ShotTile(model: model, shot: shot).matchedTransitionSource(id: shot.id, in: zoom)
                 }
-            }
-            .gridTouches(touch, isSelecting: model.isSelecting && !model.isBusy, selection: $model.selection) {
-                model.days.flatMap { $0.shots.map(\.id) }
+                .buttonStyle(.plain)
+                .contextMenu { selectButton(shot) } preview: { ShotPeek(model: model, shot: shot) }
             }
             if model.reachedEnd {
                 if model.days.isEmpty {
@@ -126,7 +116,7 @@ struct GalleryScreen: View {
                 ProgressView().padding(30).task(id: model.shots.count) { await model.loadMore() }
             }
         }
-        .pinchesPhotos(touch) { photo in model.days.first { $0.shots.contains { $0.id == photo } }?.title }
+        .pinchesPhotos(touch)
         .safeAreaBar(edge: .bottom) {
             DownloadBar(model: model, shots: model.selectedShots, offersNew: !model.isSelecting)
         }
@@ -153,7 +143,6 @@ struct GridHeader: View {
     let title: String
     /// Nil while not selecting.
     let isAllSelected: Bool?
-    let zoom: GridZoom
     let toggle: () -> Void
 
     var body: some View {
@@ -166,7 +155,6 @@ struct GridHeader: View {
         }
         .frame(minHeight: 44)
         .padding(.horizontal)
-        .opacity(zoom.titleOpacity)
     }
 }
 

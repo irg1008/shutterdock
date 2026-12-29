@@ -24,7 +24,7 @@ final class GridScroll {
 
     fileprivate func update(_ state: State) {
         if isLong != state.isLong { isLong = state.isLong }
-        // While held it stays under the finger, since the length of the list is only a guess until all of it was shown.
+        // While held it stays under the finger, also when the list gets longer meanwhile.
         guard !isHeld else { return }
         share = state.share
         if isLong { show() }
@@ -69,22 +69,19 @@ final class GridScroll {
 /// Shows while the grid scrolls. Dragging it goes through all photos fast, with the day or group beside it.
 struct ScrollHandle: ViewModifier {
     let touch: GridTouch
-    /// The name of the group that a photo is in.
-    let title: (String) -> String?
     @State private var state = GridScroll()
 
     func body(content: Content) -> some View {
         content
             .scrollIndicators(state.isLong ? .hidden : .automatic)
             .onScrollGeometryChange(for: GridScroll.State.self) { GridScroll.State($0) } action: { _, new in state.update(new) }
-            .overlay { Handle(state: state, touch: touch, title: title) }
+            .overlay { Handle(state: state, touch: touch) }
     }
 
     /// On its own, so that scrolling doesn't draw the grid anew.
     private struct Handle: View {
         let state: GridScroll
         let touch: GridTouch
-        let title: (String) -> String?
         @State private var grabbed: Double?
         @State private var place: String?
 
@@ -119,7 +116,7 @@ struct ScrollHandle: ViewModifier {
                                         grabbed = start
                                         state.hold()
                                         state.drag(to: (drag.location.y - start) / way, touch.scroll)
-                                        if let photo = touch.firstShown, let name = title(photo) { place = name }
+                                        place = touch.place
                                     }
                                     .onEnded { _ in
                                         grabbed = nil
@@ -128,9 +125,10 @@ struct ScrollHandle: ViewModifier {
                             )
                             .accessibilityElement()
                             .accessibilityLabel("Scroll handle")
-                            .accessibilityValue(state.share.formatted(.percent.precision(.fractionLength(0))))
+                            .accessibilityValue(place ?? state.share.formatted(.percent.precision(.fractionLength(0))))
                             .accessibilityAdjustableAction { direction in
                                 state.drag(to: state.share + (direction == .increment ? 0.1 : -0.1), touch.scroll)
+                                place = touch.place
                             }
                     }
                     .frame(width: space.size.width, height: Self.height, alignment: .trailing)

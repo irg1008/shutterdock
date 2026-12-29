@@ -408,34 +408,25 @@ private struct AlbumPhotos<Header: View>: View {
                     if filter.isOn { FilterChips(filter: $filter) }
                 }
                 .id("top")
-                LazyVGrid(columns: PhotosPerRow.columns(perRow), spacing: 2) {
-                    ForEach(groups) { group in
-                        Section {
-                            ForEach(group.assets, id: \.localIdentifier) { asset in
-                                Button { tap(asset.localIdentifier) } label: {
-                                    tile(asset).matchedTransitionSource(id: asset.localIdentifier, in: zoom)
-                                }
-                                .buttonStyle(.plain)
-                                .placed(asset.localIdentifier, in: touch)
-                                .contextMenu { photoMenu(asset) } preview: { AssetPeek(asset: asset) }
-                                .onDrag { library.drag(dragged(with: asset), holding: asset) } preview: {
-                                    DragPreview(asset: asset, count: dragged(with: asset).count)
-                                }
-                                // iOS keeps the first menu it was given, so selecting needs a new one.
-                                .id("\(asset.localIdentifier) \(isSelecting)")
-                            }
-                        } header: {
-                            if grouping != .none {
-                                let ids = Set(group.assets.map(\.localIdentifier))
-                                let isAll = ids.isSubset(of: selection)
-                                GridHeader(title: group.id, isAllSelected: isSelecting ? isAll : nil, zoom: touch.zoom) {
-                                    if isAll { selection.subtract(ids) } else { selection.formUnion(ids) }
-                                }
-                            }
-                        }
+                PhotoGrid(
+                    groups: groups.map { GridGroup(id: $0.id, title: grouping == .none ? nil : $0.id, items: $0.assets) },
+                    touch: touch, name: \.localIdentifier,
+                    // Without groups there is still the month.
+                    label: { group, asset in group.title ?? asset.creationDate?.formatted(.dateTime.month(.wide).year()) },
+                    selection: isSelecting ? $selection : nil,
+                    image: { AssetTile.known($0) }, load: { await AssetTile.small($0) }
+                ) { asset in
+                    Button { tap(asset.localIdentifier) } label: {
+                        tile(asset).matchedTransitionSource(id: asset.localIdentifier, in: zoom)
                     }
+                    .buttonStyle(.plain)
+                    .contextMenu { photoMenu(asset) } preview: { AssetPeek(asset: asset) }
+                    .onDrag { library.drag(dragged(with: asset), holding: asset) } preview: {
+                        DragPreview(asset: asset, count: dragged(with: asset).count)
+                    }
+                    // iOS keeps the first menu it was given, so selecting needs a new one.
+                    .id("\(asset.localIdentifier) \(isSelecting)")
                 }
-                .gridTouches(touch, isSelecting: isSelecting, selection: $selection) { assets.map(\.localIdentifier) }
                 if groups.isEmpty {
                     ContentUnavailableView("No photos", systemImage: "photo", description: Text(
                         filter.isOn ? "Nothing here fits all of these filters." : isDownloads ? "Download some from a camera." : "In Library, tap Select to add photos to this album."
@@ -443,9 +434,7 @@ private struct AlbumPhotos<Header: View>: View {
                 }
             }
             .leadingTitle(title, isOn: isLibrary && !isSelecting)
-            .pinchesPhotos(touch, name: { "\($0) \(isSelecting)" }) { photo in
-                grouping == .none ? nil : groups.first { $0.assets.contains { $0.localIdentifier == photo } }?.id
-            }
+            .pinchesPhotos(touch)
             .noticesDraggedPhotos()
             .onChange(of: library.restarts) {
                 guard library.tab == .library else { return }
@@ -888,12 +877,28 @@ struct AssetTile: View {
     private static let recent = NSCache<NSString, UIImage>()
 
     /// An edit changes the date, which gets the new picture.
-    private var key: NSString { "\(asset.localIdentifier) \(asset.modificationDate?.description ?? "") \(side)" as NSString }
+    private static func key(_ asset: PHAsset, _ side: Double) -> NSString {
+        "\(asset.localIdentifier) \(asset.modificationDate?.description ?? "") \(side)" as NSString
+    }
+
+    /// The picture of the photo in any size that was shown lately, best the one asked for.
+    static func known(_ asset: PHAsset, side: Double = 400) -> UIImage? {
+        for size in [side, 600, 400, 200] { if let image = recent.object(forKey: key(asset, size)) { return image } }
+        return nil
+    }
+
+    /// Enough for a photo that is on screen for a moment.
+    static func small(_ asset: PHAsset) async -> UIImage? {
+        var image: UIImage?
+        for await next in PhotoLibrary.images(for: asset, size: CGSize(width: 200, height: 200), fill: true) { image = next }
+        if let image { recent.setObject(image, forKey: key(asset, 200)) }
+        return image
+    }
 
     var body: some View {
         Color(.secondarySystemBackground)
             .aspectRatio(1, contentMode: .fit)
-            .overlay { if let image = image ?? Self.recent.object(forKey: key) { Image(uiImage: image).resizable().scaledToFill() } }
+            .overlay { if let image = image ?? Self.known(asset, side: side) { Image(uiImage: image).resizable().scaledToFill() } }
             .clipped()
             .overlay(alignment: .topLeading) {
                 if asset.mediaType == .video, showsLength {
@@ -901,10 +906,13 @@ struct AssetTile: View {
                 }
             }
             .contentShape(.rect)
-            .task(id: key) {
+            .task(id: Self.key(asset, side)) {
+                // The first picture that comes is a blurry one.
+                let before = Self.known(asset, side: side)?.size.width ?? 0
                 for await next in PhotoLibrary.images(for: asset, size: CGSize(width: side, height: side), fill: true) {
+                    guard next.size.width >= before else { continue }
                     image = next
-                    Self.recent.setObject(next, forKey: key)
+                    Self.recent.setObject(next, forKey: Self.key(asset, side))
                 }
             }
     }

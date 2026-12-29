@@ -6,8 +6,6 @@ enum PhotosPerRow {
     static let key = "photosPerRow"
     static let usual = 3
     static let choices = 2...5
-
-    static func columns(_ count: Int) -> [GridItem] { Array(repeating: GridItem(.flexible(), spacing: 2), count: count) }
 }
 
 /// The same as a pinch, for those who can't or don't know.
@@ -15,7 +13,7 @@ struct PerRowPicker: View {
     @AppStorage(PhotosPerRow.key) private var perRow = PhotosPerRow.usual
 
     var body: some View {
-        Picker("Photos per row", systemImage: "square.grid.3x3", selection: $perRow.animation(.snappy)) {
+        Picker("Photos per row", systemImage: "square.grid.3x3", selection: $perRow) {
             ForEach(PhotosPerRow.choices, id: \.self) { Text(verbatim: "\($0)") }
         }
         .pickerStyle(.menu)
@@ -42,32 +40,129 @@ extension View {
             .animation(.snappy(duration: 0.2), value: isSelected)
     }
 
-    /// Tells the grid where this photo is.
-    func placed(_ id: String, in touch: GridTouch) -> some View {
-        onGeometryChange(for: CGRect.self) { $0.frame(in: .named("grid")) } action: { touch.place(id, at: $0) }
+    /// Pinching changes the size of the photos, and a long list gets a handle to drag.
+    func pinchesPhotos(_ touch: GridTouch) -> some View {
+        modifier(PinchToResize(touch: touch)).modifier(ScrollHandle(touch: touch))
+    }
+}
+
+struct GridGroup<Item> {
+    let id: String
+    /// Nil without one above the photos.
+    let title: String?
+    let items: [Item]
+}
+
+/// The photos in rows, with the groups below each other. It knows the place of each one and only makes those near the screen,
+/// so the list has its real length from the start and nothing moves while scrolling.
+struct PhotoGrid<Item, Cell: View>: View {
+    let groups: [GridGroup<Item>]
+    let touch: GridTouch
+    let name: @MainActor (Item) -> String
+    /// Beside the scroll handle.
+    let label: @MainActor (GridGroup<Item>, Item) -> String?
+    /// Nil while not selecting.
+    let selection: Binding<Set<String>>?
+    /// The picture of a photo if it's at hand, and otherwise the one to get.
+    let image: @MainActor (Item) -> UIImage?
+    let load: @MainActor (Item) async -> UIImage?
+    @ViewBuilder let cell: @MainActor (Item) -> Cell
+    @AppStorage(PhotosPerRow.key) private var perRow = PhotosPerRow.usual
+    @ScaledMetric(relativeTo: .headline) private var titleHeight = 44.0
+    @State private var width = 0.0
+    @State private var window = Window(top: 0, height: 900)
+
+    /// The part on screen. It changes in steps, so that scrolling a little costs nothing.
+    private struct Window: Equatable {
+        let top: Double
+        let height: Double
+
+        init(top: Double, height: Double) {
+            self.top = (top / 200).rounded(.down) * 200
+            self.height = (height / 200).rounded(.up) * 200
+        }
     }
 
-    /// Pinching changes the size of the photos, and a long list gets a handle to drag. The names are the ones for `scrollTo`,
-    /// and the title is the one of the group that a photo is in.
-    func pinchesPhotos(_ touch: GridTouch, name: @escaping (String) -> String = { $0 }, title: @escaping (String) -> String?) -> some View {
-        modifier(PinchToResize(touch: touch, name: name)).modifier(ScrollHandle(touch: touch, title: title))
+    private struct Shown: Identifiable {
+        let id: String
+        let item: Item
+        let frame: CGRect
     }
 
-    /// While selecting, dragging to the side and on chooses all on the way.
-    func gridTouches(_ touch: GridTouch, isSelecting: Bool, selection: Binding<Set<String>>, order: @escaping () -> [String]) -> some View {
-        modifier(GridTouches(touch: touch, isSelecting: isSelecting, selection: selection, order: order))
+    var body: some View {
+        let map = GridMap(counts: groups.map(\.items.count), columns: perRow, width: width, title: groups.contains { $0.title != nil } ? titleHeight : 0)
+        let _ = tell(map)
+        let (top, bottom) = (window.top - 400, window.top + window.height + 600)
+        Color.clear
+            .frame(maxWidth: .infinity)
+            .frame(height: max(1, map.height))
+            .background(alignment: .topLeading) { ScrollFinder(touch: touch).frame(width: 1, height: 1) }
+            .overlay(alignment: .topLeading) {
+                ZStack(alignment: .topLeading) {
+                    ForEach(map.places(from: top, to: bottom).map { place in
+                        let item = groups[place.group].items[place.item]
+                        return Shown(id: name(item), item: item, frame: map.frame(of: place))
+                    }) { shown in
+                        cell(shown.item)
+                            .frame(width: shown.frame.width, height: shown.frame.height)
+                            .offset(x: shown.frame.minX, y: shown.frame.minY)
+                    }
+                    if map.title > 0, width > 0 {
+                        ForEach(map.groups(from: top, to: bottom).map { (id: groups[$0].id, index: $0) }, id: \.id) { group in
+                            header(groups[group.index])
+                                .frame(width: width, height: map.title)
+                                .offset(y: map.starts[group.index])
+                        }
+                    }
+                }
+            }
+            .onGeometryChange(for: Double.self) { $0.size.width } action: { width = $0 }
+            .onGeometryChange(for: Window.self) { grid in
+                let part = grid.bounds(of: .scrollView(axis: .vertical))
+                return Window(top: part?.minY ?? 0, height: part?.height ?? 900)
+            } action: { window = $0 }
+            .gesture(DragToSelect(isOn: selection != nil) { touch.start(at: $0, selected: selection?.wrappedValue ?? []) } moved: { point in
+                let order = { groups.flatMap { $0.items.map(name) } }
+                if let new = touch.move(to: point, in: order) { selection?.wrappedValue = new }
+            })
+    }
+
+    @ViewBuilder private func header(_ group: GridGroup<Item>) -> some View {
+        if let title = group.title {
+            let ids = selection == nil ? [] : Set(group.items.map(name))
+            GridHeader(title: title, isAllSelected: selection.map { ids.isSubset(of: $0.wrappedValue) }) {
+                guard let selection else { return }
+                if ids.isSubset(of: selection.wrappedValue) { selection.wrappedValue.subtract(ids) } else { selection.wrappedValue.formUnion(ids) }
+            }
+        }
+    }
+
+    private func tell(_ map: GridMap) {
+        let groups = groups
+        func item(_ place: GridMap.Place) -> Item? {
+            groups.indices.contains(place.group) && groups[place.group].items.indices.contains(place.item) ? groups[place.group].items[place.item] : nil
+        }
+        touch.map = map
+        touch.titles = groups.map(\.title)
+        touch.name = { item($0).map(name) ?? "" }
+        touch.label = { place in item(place).flatMap { label(groups[place.group], $0) } }
+        touch.picture = { item($0).flatMap(image) }
+        touch.fetch = { if let photo = item($0) { await load(photo) } else { nil } }
     }
 }
 
 /// Where the photos of a grid are, and what the fingers do there. Views don't follow its changes.
 @MainActor
 final class GridTouch {
-    private var places: [String: (frame: CGRect, number: Int)] = [:]
-    private(set) var placed = 0
-    let zoom = GridZoom()
-    weak var scroll: UIScrollView?
-    /// Where the grid is on the page, without the scale of a pinch.
-    fileprivate(set) var grid = CGRect.zero
+    fileprivate(set) var map = GridMap(counts: [], columns: PhotosPerRow.usual, width: 0, title: 0)
+    fileprivate(set) var titles: [String?] = []
+    fileprivate(set) var name: @MainActor (GridMap.Place) -> String = { _ in "" }
+    fileprivate(set) var picture: @MainActor (GridMap.Place) -> UIImage? = { _ in nil }
+    fileprivate(set) var fetch: @MainActor (GridMap.Place) async -> UIImage? = { _ in nil }
+    fileprivate var label: @MainActor (GridMap.Place) -> String? = { _ in nil }
+    private(set) lazy var zoom = GridZoom(self)
+    private(set) weak var scroll: UIScrollView?
+    private weak var mark: UIView?
     private var pinched = Date.distantPast
     private var drag: DragSelection?
     private var last: String?
@@ -75,64 +170,30 @@ final class GridTouch {
     /// The fingers of a pinch can also count as a tap.
     var ignoresTaps: Bool { Date.now.timeIntervalSince(pinched) < 0.4 }
 
+    func found(_ scroll: UIScrollView?, by mark: UIView) { (self.scroll, self.mark) = (scroll, mark) }
+
+    /// Where the grid starts in the list.
+    var top: Double? { scroll.flatMap { scroll in mark.map { $0.convert(CGPoint.zero, to: scroll).y } } }
+
+    /// What the photos at the top of the screen are part of.
+    var place: String? {
+        guard let scroll, let top else { return nil }
+        let y = scroll.contentOffset.y + scroll.adjustedContentInset.top - top + map.title / 2
+        return map.nearest(to: CGPoint(x: 0, y: max(0, y))).flatMap(label)
+    }
+
     fileprivate func pinch() { pinched = .now }
 
-    fileprivate func place(_ id: String, at frame: CGRect) {
-        placed += 1
-        places[id] = (frame, placed)
-    }
-
-    /// Photos out of sight don't tell when they move, so the one that told last is the one there.
-    private func photo(at point: CGPoint) -> String? {
-        places.filter { $0.value.frame.contains(point) }.max { $0.value.number < $1.value.number }?.key
-    }
-
-    func frame(of photo: String) -> CGRect? { places[photo]?.frame }
-    func isPlaced(_ photo: String, since mark: Int) -> Bool { places[photo].map { $0.number > mark } ?? false }
-
-    /// Fingers can be on a title, or beside the last photo.
-    func photo(near point: CGPoint) -> String? {
-        for way in [0.0, 50, -50, 110, -110] {
-            for x in [point.x, 20] { if let photo = photo(at: CGPoint(x: x, y: point.y + way)) { return photo } }
-        }
-        return nil
-    }
-
-    /// The one at the top left of the screen.
-    var firstShown: String? { photo(near: CGPoint(x: 20, y: max(0, -grid.minY) + 20)) }
-
     fileprivate func start(at point: CGPoint, selected: Set<String>) {
-        drag = photo(at: point).map { DragSelection(from: $0, selected: selected) }
+        drag = map.photo(at: point).map { DragSelection(from: name($0), selected: selected) }
         last = nil
     }
 
     /// Nil when nothing changes.
     fileprivate func move(to point: CGPoint, in order: () -> [String]) -> Set<String>? {
-        guard let drag, let photo = photo(at: point), photo != last else { return nil }
+        guard let drag, let photo = map.photo(at: point).map(name), photo != last else { return nil }
         last = photo
         return drag.selection(to: photo, in: order())
-    }
-}
-
-private struct GridTouches: ViewModifier {
-    let touch: GridTouch
-    let isSelecting: Bool
-    @Binding var selection: Set<String>
-    let order: () -> [String]
-    @AppStorage(PhotosPerRow.key) private var perRow = PhotosPerRow.usual
-
-    func body(content: Content) -> some View {
-        let (zoom, center) = (touch.zoom.scale, touch.zoom.center)
-        content
-            .coordinateSpace(.named("grid"))
-            .gesture(DragToSelect(isOn: isSelecting) { touch.start(at: $0, selected: selection) } moved: { point in
-                if let new = touch.move(to: point, in: order) { selection = new }
-            })
-            .background(alignment: .top) { ScrollFinder(touch: touch).frame(width: 1, height: 1) }
-            .scaleEffect(zoom, anchor: .topLeading)
-            .offset(x: center.x * (1 - zoom), y: center.y * (1 - zoom))
-            .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("page")) } action: { touch.grid = $0 }
-            .sensoryFeedback(.selection, trigger: perRow)
     }
 }
 
@@ -140,37 +201,24 @@ private struct GridTouches: ViewModifier {
 private struct PinchToResize: ViewModifier {
     let touch: GridTouch
     @AppStorage(PhotosPerRow.key) private var perRow = PhotosPerRow.usual
-    let name: (String) -> String
 
     func body(content: Content) -> some View {
-        ScrollViewReader { scroll in
-            let page = GridZoom.Page(touch: touch, show: { perRow = $0 }) { photo, height in
-                scroll.scrollTo(name(photo), anchor: UnitPoint(x: 0.5, y: height))
+        content.gesture(Pinch { pinch in
+            touch.pinch()
+            switch pinch.state {
+            case .began: touch.zoom.begin(at: pinch.location(in: nil)) { perRow = $0 }
+            case .changed: touch.zoom.change(pinch.scale)
+            case .ended, .cancelled, .failed: touch.zoom.end(pinch.scale, speed: pinch.state == .ended ? pinch.velocity : 0)
+            default: break
             }
-            content
-                .coordinateSpace(.named("page"))
-                .gesture(Pinch { finger in
-                    touch.pinch()
-                    touch.zoom.begin(perRow, at: finger, on: page)
-                } changed: { scale in
-                    touch.pinch()
-                    touch.zoom.change(scale, on: page)
-                } ended: {
-                    touch.pinch()
-                    touch.zoom.end(on: page)
-                })
-        }
+        })
     }
 }
 
 private struct Pinch: UIGestureRecognizerRepresentable {
-    let started: (CGPoint) -> Void
-    let changed: (Double) -> Void
-    let ended: () -> Void
+    let moved: (UIPinchGestureRecognizer) -> Void
 
-    init(started: @escaping (CGPoint) -> Void, changed: @escaping (Double) -> Void, ended: @escaping () -> Void) {
-        (self.started, self.changed, self.ended) = (started, changed, ended)
-    }
+    init(moved: @escaping (UIPinchGestureRecognizer) -> Void) { self.moved = moved }
 
     func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
 
@@ -181,12 +229,7 @@ private struct Pinch: UIGestureRecognizerRepresentable {
     }
 
     func handleUIGestureRecognizerAction(_ pinch: UIPinchGestureRecognizer, context: Context) {
-        switch pinch.state {
-        case .began: started(context.converter.localLocation)
-        case .changed: changed(pinch.scale)
-        case .ended, .cancelled, .failed: ended()
-        default: break
-        }
+        moved(pinch)
     }
 
     @MainActor
