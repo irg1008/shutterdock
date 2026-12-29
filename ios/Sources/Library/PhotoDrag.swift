@@ -45,8 +45,9 @@ extension LibraryModel {
                 self.dragged?.holders -= 1
                 log.info("drag: \(self.dragged?.holders ?? 0) left")
                 if self.dragged?.holders == 0 {
+                    // Not after a long press that only opened a menu, since that would take the menu away.
+                    if self.dragged?.isMoving == true { self.drags += 1 }
                     self.dragged = nil
-                    self.drags += 1
                 }
             }
         }
