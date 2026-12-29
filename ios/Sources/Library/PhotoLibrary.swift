@@ -126,6 +126,23 @@ nonisolated enum PhotoLibrary {
         }
     }
 
+    /// Photos that were on the iPhone already. They aren't copied, only listed in the app's own album.
+    static func addFromIPhone(_ assets: [String]) async throws {
+        try await add(assets, to: try await downloadsAlbum())
+        UserDefaults.standard.set(Array(fromIPhone.union(assets)), forKey: fromIPhoneKey)
+    }
+
+    /// The app didn't download these, so deleting them would delete the only copy.
+    static var fromIPhone: Set<String> { Set(UserDefaults.standard.stringArray(forKey: fromIPhoneKey) ?? []) }
+
+    private static let fromIPhoneKey = "fromIPhone"
+
+    /// Takes photos out of the app and its albums. They stay in Photos.
+    static func forget(_ assets: [String]) async throws {
+        for album in albums() { try await remove(assets, from: album.id) }
+        UserDefaults.standard.set(Array(fromIPhone.subtracting(assets)), forKey: fromIPhoneKey)
+    }
+
     /// The photos stay in Photos and in the other albums.
     static func remove(_ assets: [String], from album: String) async throws {
         try await PHPhotoLibrary.shared().performChanges {
@@ -202,10 +219,14 @@ nonisolated enum PhotoLibrary {
     /// The camera of each photo. Photos doesn't tell, so it comes from the download or from the file.
     static func cameras(of assets: [String]) async -> [String: String] {
         let known = UserDefaults.standard.dictionary(forKey: camerasKey) as? [String: String] ?? [:]
+        let fromIPhone = fromIPhone
         var found: [String: String] = [:]
         for asset in assets where known[asset] == nil {
             if Task.isCancelled { break }
-            found[asset] = await details(of: asset)?.camera
+            // Empty when iCloud can't be reached, so it's tried again later.
+            let file = await beginning(of: asset)
+            let camera = file.flatMap { ShotDetails($0) }?.camera
+            found[asset] = camera ?? (fromIPhone.contains(asset) && file?.isEmpty != true ? "iPhone" : nil)
         }
         remember(found)
         return known.merging(found) { $1 }
@@ -247,29 +268,38 @@ nonisolated enum PhotoLibrary {
 
     /// How a photo was taken, or nil for videos.
     static func details(of asset: String) async -> ShotDetails? {
+        await beginning(of: asset).flatMap { ShotDetails($0) }
+    }
+
+    /// The start of a photo's file, or all of a HEIC, which can keep its details anywhere. Nil for videos.
+    private static func beginning(of asset: String) async -> Data? {
         guard let asset = PHAsset.fetchAssets(withLocalIdentifiers: [asset], options: nil).firstObject,
             let file = PHAssetResource.assetResources(for: asset).first(where: { $0.type == .photo })
         else { return nil }
         let options = PHAssetResourceRequestOptions()
         options.isNetworkAccessAllowed = true
-        let start = Beginning()
-        return ShotDetails(await withCheckedContinuation { continuation in
+        let isHEIC = UTType(file.uniformTypeIdentifier)?.conforms(to: .heic) == true
+        let start = Beginning(limit: isHEIC ? .max : 65536)
+        return await withCheckedContinuation { continuation in
             PHAssetResourceManager.default().requestData(for: file, options: options) { part in
                 if let data = start.add(part) { continuation.resume(returning: data) }
             } completionHandler: { _ in
                 if let data = start.finish() { continuation.resume(returning: data) }
             }
-        })
+        }
     }
 
     /// Collects the start of a file, and hands it over once.
     private final class Beginning: Sendable {
         private let state = Mutex<Data?>(Data())
+        private let limit: Int
+
+        init(limit: Int) { self.limit = limit }
 
         func add(_ part: Data) -> Data? {
             let isEnough = state.withLock { data in
                 data?.append(part)
-                return (data?.count ?? 0) >= 65536
+                return (data?.count ?? 0) >= limit
             }
             return isEnough ? finish() : nil
         }

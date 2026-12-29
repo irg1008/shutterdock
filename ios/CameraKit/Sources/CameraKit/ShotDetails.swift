@@ -137,6 +137,8 @@ public struct ShotDetails: Equatable, Sendable {
     static func name(make: String?, model: String?) -> String? {
         guard let model else { return nil }
         guard let maker = make?.split(separator: " ").first.map(String.init) else { return model }
+        // Everyone says "iPhone", not "Apple iPhone".
+        if maker == "Apple" { return model }
         var short = model
         for start in ["\(maker) ", "DMC-", "DC-"] where short.lowercased().hasPrefix(start.lowercased()) {
             short.removeFirst(start.count)
@@ -197,6 +199,13 @@ struct TIFFReader {
 
     /// A RAW file is one itself, and a JPEG has one inside.
     init?(photo data: Data) {
+        if data.dropFirst(4).starts(with: Array("ftyp".utf8)) {
+            // A HEIC also names its parts "Exif", so only the one followed by a table counts.
+            let starts = ["Exif\0\0MM\0*", "Exif\0\0II*\0"].compactMap { data.range(of: Data($0.utf8))?.lowerBound }
+            guard let start = starts.min() else { return nil }
+            self.init(data[(start + 6)...])
+            return
+        }
         guard data.isJPEG else {
             self.init(data)
             return

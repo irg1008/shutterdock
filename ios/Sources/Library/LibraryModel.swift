@@ -10,6 +10,8 @@ final class LibraryModel {
     /// Goes up when Photos changes, so that screens read their photos again.
     private(set) var version = 0
     var problem: String?
+    /// A photo that was just added, for the Library to open.
+    var opens: String?
     @ObservationIgnored private var observer: ChangeObserver?
     @ObservationIgnored private var cameraSearch: Task<Void, Never>?
 

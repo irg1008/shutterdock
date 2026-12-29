@@ -24,7 +24,7 @@
 - 🖼️ **Frames** with your camera and settings
 - 📲 **Track your posts** on Instagram, TikTok and more
 - 📝 **Notes** on any photo
-- 💾 **Import** from an SD card or Files, for any other camera
+- 💾 **Import** from your iPhone, an SD card or Files
 
 🔒 No account. No ads. No cloud. Your photos stay in Apple Photos.
 

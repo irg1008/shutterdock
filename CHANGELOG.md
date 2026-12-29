@@ -2,6 +2,13 @@
 
 Versions follow [semantic versioning](https://semver.org): the last number is for fixes, the middle one for new features. 1.0.0 will be the first App Store version. The number in brackets inside the app is the build.
 
+## 0.4.0
+
+### New
+
+- Add photos from this iPhone, and edit, share and note them like the others. They aren't copied, and they show under the camera that took them.
+- "Remove from ShutterDock" takes a photo out of the app and leaves it in Apple Photos.
+
 ## 0.3.0
 
 The first numbered release.

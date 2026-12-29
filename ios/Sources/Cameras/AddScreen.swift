@@ -2,23 +2,34 @@ import CameraKit
 import SwiftUI
 import UniformTypeIdentifiers
 
+/// Where photos come from without a connected camera.
+enum ImportSource: String, CaseIterable {
+    case iPhone = "Add photos from this iPhone"
+    case files = "Import from an SD card or Files"
+
+    var symbol: String { self == .iPhone ? "photo.on.rectangle" : "sdcard" }
+}
+
 /// Every brand, with the ways it connects, and importing from a card.
 struct AddScreen: View {
     let added: [Brand]
     let add: (Brand) -> Void
-    let openFiles: () -> Void
+    /// Called just before this closes.
+    let choose: (ImportSource) -> Void
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         NavigationStack {
             List {
                 Section {
-                    Button("Import from an SD card or Files", systemImage: "sdcard") {
-                        openFiles()
-                        dismiss()
+                    ForEach(ImportSource.allCases, id: \.self) { source in
+                        Button(source.rawValue, systemImage: source.symbol) {
+                            choose(source)
+                            dismiss()
+                        }
                     }
                 } footer: {
-                    Text("Works with photos from any camera. Connect a card reader to this iPhone first.")
+                    Text("Cards work with photos from any camera. Connect a card reader to this iPhone first.")
                 }
                 Section("Connect a camera") {
                     ForEach(Offer.all) { offer in row(offer) }

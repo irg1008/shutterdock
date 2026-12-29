@@ -387,6 +387,60 @@ final class ScreensTest: XCTestCase {
         shot("34-import")
     }
 
+    /// The simulator comes with a few photos of its own.
+    func testIPhonePhotos() {
+        app.launchArguments = []
+        app.launch()
+        XCTAssert(app.buttons["Add photos from this iPhone"].waitForExistence(timeout: 20))
+        shot("80-start")
+        app.tabBars.buttons["Library"].tap()
+        allowPhotos()
+        XCTAssert(app.buttons["Add iPhone photos"].waitForExistence(timeout: 20))
+        shot("81-empty-library")
+        // One photo opens right away, ready to edit.
+        addFromIPhone([0])
+        XCTAssert(app.buttons["Edit"].waitForExistence(timeout: 30))
+        shot("83-iphone-photo")
+        app.buttons["Photo details"].tap()
+        shot("84-iphone-details")
+        app.buttons["Done"].firstMatch.tap()
+        XCTAssert(app.buttons["Edit"].waitForExistence(timeout: 10))
+        app.buttons["Edit"].tap()
+        waitUntilEnabled(app.buttons["Look Mono"])
+        app.buttons["Look Mono"].tap()
+        save("Save to this photo")
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssert(photos.matching(NSPredicate(format: "label CONTAINS ', edited'")).firstMatch.waitForExistence(timeout: 30))
+        XCTAssertEqual(photos.count, 1)
+        // Several stay in the grid.
+        addFromIPhone([1, 2])
+        XCTAssert(app.alerts.buttons["OK"].waitForExistence(timeout: 30))
+        shot("85-added")
+        app.alerts.buttons["OK"].tap()
+        wait(for: [expectation(for: NSPredicate(format: "count == 3"), evaluatedWith: photos)], timeout: 20)
+        shot("86-iphone-library")
+        let remove = app.buttons["Remove from ShutterDock"]
+        longPress(photos.firstMatch, until: remove)
+        shot("87-remove")
+        remove.tap()
+        wait(for: [expectation(for: NSPredicate(format: "count == 2"), evaluatedWith: photos)], timeout: 20)
+        app.tabBars.buttons["Cameras"].tap()
+        XCTAssert(app.staticTexts["In your Library"].waitForExistence(timeout: 20))
+        shot("88-iphone-on-home")
+    }
+
+    /// In Apple's own picker.
+    private func addFromIPhone(_ places: [Int]) {
+        app.buttons["Add iPhone photos"].tap()
+        let choices = app.images.matching(NSPredicate(format: "label BEGINSWITH 'Photo,'"))
+        if !choices.firstMatch.waitForExistence(timeout: 60) { print(app.debugDescription) }
+        for place in places { choices.element(boundBy: place).tap() }
+        shot("82-picker-\(places.count)")
+        let done = app.buttons.matching(NSPredicate(format: "label IN {'Add', 'Done'}")).firstMatch
+        if !done.waitForExistence(timeout: 10) { print(app.debugDescription) }
+        done.tap()
+    }
+
     /// Leaves the first photo of the Library open.
     private func openDownloadedPhoto() {
         app.launch()

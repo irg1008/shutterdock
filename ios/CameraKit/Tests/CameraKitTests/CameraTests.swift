@@ -163,6 +163,7 @@ struct CameraTests {
         #expect(ShotDetails.name(make: "Panasonic", model: "DC-G9") == "Panasonic G9")
         #expect(ShotDetails.name(make: "SONY", model: "ILCE-7M4") == "SONY ILCE-7M4")
         #expect(ShotDetails.name(make: nil, model: "X") == "X")
+        #expect(ShotDetails.name(make: "Apple", model: "iPhone 13 mini") == "iPhone 13 mini")
     }
 
     @Test func downloadsGoBeforeThumbnails() async {
@@ -189,6 +190,15 @@ struct CameraTests {
         let files = ["a/IMG_1.CR3", "a/IMG_1.JPG", "b/IMG_1.JPG", "a/IMG_1.MOV", "a/IMG_2.HEIC"].map { URL(filePath: "/" + $0) }
         let groups = joinedByName(files).map { $0.map { String($0.path.dropFirst()) } }
         #expect(groups == [["a/IMG_1.JPG", "a/IMG_1.CR3"], ["b/IMG_1.JPG"], ["a/IMG_1.MOV"], ["a/IMG_2.HEIC"]])
+    }
+
+    @Test func detailsOfAnIPhonePhoto() {
+        // The name of the part comes first, then other data, and the details past the usual 64 KB.
+        var file = Data("\0\0\0\u{18}ftypheic\0\0\0\0Exif\0\0\0\0".utf8) + Data(repeating: 0, count: 70_000)
+        file += Data("Exif\0\0MM\0*".utf8) + Data([0, 0, 0, 8, 0, 2])
+        file += Data([1, 0x0F, 0, 2, 0, 0, 0, 6, 0, 0, 0, 38, 1, 0x10, 0, 2, 0, 0, 0, 10, 0, 0, 0, 44, 0, 0, 0, 0])
+        file += Data("Apple\0iPhone 13\0".utf8)
+        #expect(ShotDetails(file)?.camera == "iPhone 13")
     }
 
     @Test func brokenDetailsAreIgnored() {

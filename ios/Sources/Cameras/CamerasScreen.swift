@@ -12,8 +12,9 @@ struct CamerasScreen: View {
     @State private var opened: OwnedCamera?
     @State private var showsIcons = false
     @State private var isAdding = false
-    @State private var picksNext = false
+    @State private var next: ImportSource?
     @State private var isPicking = false
+    @State private var isPickingFiles = false
     @State private var files = FileImport()
 
     private var brands: [Brand] {
@@ -41,7 +42,7 @@ struct CamerasScreen: View {
                             .font(.title3.weight(.semibold))
                             .frame(maxWidth: .infinity, alignment: .leading)
                         BrandGrid(add: add)
-                        importButton.padding(.top, 8)
+                        importButtons.padding(.top, 8)
                     } else {
                         ForEach(brands) { brand in
                             BrandCard(
@@ -75,13 +76,14 @@ struct CamerasScreen: View {
             .safeAreaBar(edge: .bottom) { importProgress }
             .sheet(isPresented: $showsIcons) { AppIconPicker() }
             .sheet(isPresented: $isAdding) {
-                // Files can only open once this sheet is gone.
-                isPicking = picksNext
-                picksNext = false
+                // These can only open once this sheet is gone.
+                if let next { open(next) }
+                next = nil
             } content: {
-                AddScreen(added: brands, add: add) { picksNext = true }
+                AddScreen(added: brands, add: add) { next = $0 }
             }
-            .fileImporter(isPresented: $isPicking, allowedContentTypes: FileImport.types, allowsMultipleSelection: true) {
+            .iPhonePhotosPicker(isPresented: $isPicking, opensSingle: false)
+            .fileImporter(isPresented: $isPickingFiles, allowedContentTypes: FileImport.types, allowsMultipleSelection: true) {
                 switch $0 {
                 case .success(let picked): files.start(picked, library: library)
                 case .failure(let error): files.message = error.localizedDescription
@@ -106,11 +108,17 @@ struct CamerasScreen: View {
         .task { library.reload() }
     }
 
-    private var importButton: some View {
-        Button { isPicking = true } label: {
-            Label("Import from an SD card or Files", systemImage: "sdcard")
-                .font(.headline)
-                .frame(maxWidth: .infinity)
+    private func open(_ source: ImportSource) {
+        if source == .files { isPickingFiles = true } else { isPicking = true }
+    }
+
+    private var importButtons: some View {
+        VStack(spacing: 10) {
+            ForEach(ImportSource.allCases, id: \.self) { source in
+                Button { open(source) } label: {
+                    Label(source.rawValue, systemImage: source.symbol).font(.headline).frame(maxWidth: .infinity)
+                }
+            }
         }
         .buttonStyle(.glass)
         .controlSize(.large)

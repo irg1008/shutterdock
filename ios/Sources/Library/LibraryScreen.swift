@@ -10,6 +10,7 @@ struct LibraryScreen: View {
     @State private var newName = ""
     @State private var isSelecting = false
     @State private var options = AlbumOptions()
+    @State private var isPicking = false
     @Environment(PhotoLog.self) private var log
 
     var body: some View {
@@ -18,12 +19,15 @@ struct LibraryScreen: View {
             Group {
                 if library.access == .authorized {
                     if let downloads = library.downloads {
-                        AlbumPhotos(title: "Library", album: downloads, isDownloads: true, isSelecting: $isSelecting) { albumRow }
+                        AlbumPhotos(title: "Library", album: downloads, isDownloads: true, pick: { isPicking = true }, isSelecting: $isSelecting) { albumRow }
                     } else {
-                        ContentUnavailableView(
-                            "No photos yet", systemImage: "photo.on.rectangle.angled",
-                            description: Text("Photos you download from a camera appear here and in Apple Photos.")
-                        )
+                        ContentUnavailableView {
+                            Label("No photos yet", systemImage: "photo.on.rectangle.angled")
+                        } description: {
+                            Text("Photos you download from a camera appear here and in Apple Photos.")
+                        } actions: {
+                            Button("Add iPhone photos", systemImage: "plus") { isPicking = true }.buttonStyle(.glassProminent)
+                        }
                         .navigationTitle("Library")
                     }
                 } else if library.access != .notDetermined {
@@ -33,6 +37,7 @@ struct LibraryScreen: View {
             .navigationDestination(for: AlbumInfo.self) { AlbumScreen(id: $0.id, title: $0.title) }
         }
         .task { await library.start() }
+        .iPhonePhotosPicker(isPresented: $isPicking, opensSingle: true)
         .modifier(AlbumDialogs(options: $options))
         .alert("New album", isPresented: $isNaming) {
             TextField("Name", text: $newName)
@@ -93,7 +98,7 @@ struct LibraryScreen: View {
                 .padding(.horizontal)
             }
             .scrollIndicators(.hidden)
-            Text("All downloads").font(.title3.bold()).padding([.horizontal, .top])
+            Text("All photos").font(.title3.bold()).padding([.horizontal, .top])
         }
         .buttonStyle(.plain)
         .padding(.bottom, 8)
@@ -236,6 +241,8 @@ private struct AlbumPhotos<Header: View>: View {
     let isDownloads: Bool
     /// Shows only the photos it took. Nil shows all.
     var camera: String?
+    /// Adds photos from the iPhone. Nil hides its button.
+    var pick: (() -> Void)?
     var options: Binding<AlbumOptions>?
     @Binding var isSelecting: Bool
     @ViewBuilder let header: Header
@@ -360,6 +367,9 @@ private struct AlbumPhotos<Header: View>: View {
     }
 
     private func load() async {
+        let isLibrary = isDownloads && camera == nil
+        // A filter could hide the photo to open. Without it, this runs again.
+        if isLibrary, library.opens != nil, shown != .all { return shown = .all }
         var all = PhotoLibrary.assets(in: album.id)
         let cameras = grouping == .camera || camera != nil ? await PhotoLibrary.cameras(of: all.map(\.localIdentifier)) : [:]
         guard !Task.isCancelled else { return }
@@ -382,6 +392,10 @@ private struct AlbumPhotos<Header: View>: View {
             }
         }
         self.groups = groups
+        if isLibrary, let new = library.opens {
+            library.opens = nil
+            if all.contains(where: { $0.localIdentifier == new }) { opened = OpenedPhoto(id: new) }
+        }
     }
 
     private func title(of asset: PHAsset, _ cameras: [String: String]) -> String {
@@ -435,6 +449,9 @@ private struct AlbumPhotos<Header: View>: View {
     private var selected: [PHAsset] { assets.filter { selection.contains($0.localIdentifier) } }
 
     @ToolbarContentBuilder private var browsingBar: some ToolbarContent {
+        if let pick {
+            ToolbarItem(placement: .topBarLeading) { Button("Add iPhone photos", systemImage: "plus", action: pick) }
+        }
         ToolbarItem(placement: .topBarTrailing) {
             if let options {
                 // One button for both, since a third one would cut the album's name off.
@@ -490,11 +507,9 @@ private struct AlbumPhotos<Header: View>: View {
             Button("Add post", systemImage: "link") { (selection, isPosting) = ([id], true) }
             Button(log.note(for: id) == nil ? "Write a note" : "Edit note", systemImage: "square.and.pencil") { (selection, isWriting) = ([id], true) }
             Divider()
-            if !isDownloads {
-                Button("Remove from album", systemImage: "rectangle.stack.badge.minus") {
-                    selection = [id]
-                    removeSelected()
-                }
+            Button(removeTitle, systemImage: "rectangle.stack.badge.minus") {
+                selection = [id]
+                removeSelected()
             }
             Button("Delete from iPhone", systemImage: "trash", role: .destructive) {
                 selection = [id]
@@ -509,7 +524,10 @@ private struct AlbumPhotos<Header: View>: View {
         editsNext = nil
     }
 
+    private var removeTitle: String { isDownloads ? "Remove from \(appName)" : "Remove from album" }
+
     private func removeSelected() {
+        if isDownloads { return act { try await PhotoLibrary.forget($0) } }
         act { [id = album.id] photos in try await PhotoLibrary.remove(photos, from: id) }
     }
 
@@ -537,11 +555,12 @@ private struct AlbumPhotos<Header: View>: View {
         ToolbarSpacer(.flexible, placement: .bottomBar)
         ToolbarItem(placement: .bottomBar) {
             Group {
-                if isDownloads {
+                // Photos that were on the iPhone before get the choice too, since these are no copies.
+                if isDownloads, PhotoLibrary.fromIPhone.isDisjoint(with: selection) {
                     Button("Delete", systemImage: "trash", action: deleteSelected)
                 } else {
                     Menu("Remove or delete", systemImage: "trash") {
-                        Button("Remove from album", systemImage: "rectangle.stack.badge.minus", action: removeSelected)
+                        Button(removeTitle, systemImage: "rectangle.stack.badge.minus", action: removeSelected)
                         Button("Delete from iPhone", systemImage: "trash", role: .destructive, action: deleteSelected)
                     }
                 }
@@ -703,7 +722,16 @@ private struct AssetViewer: View {
             }
             ToolbarSpacer(.flexible, placement: .bottomBar)
             ToolbarItem(placement: .bottomBar) {
-                Button("Delete", systemImage: "trash", action: delete)
+                if let current, PhotoLibrary.fromIPhone.contains(current) {
+                    Menu("Remove or delete", systemImage: "trash") {
+                        Button("Remove from \(appName)", systemImage: "rectangle.stack.badge.minus") {
+                            leave { try await PhotoLibrary.forget([$0]); return true }
+                        }
+                        Button("Delete from iPhone", systemImage: "trash", role: .destructive, action: delete)
+                    }
+                } else {
+                    Button("Delete", systemImage: "trash", action: delete)
+                }
             }
         }
         .overlay(alignment: .bottom) {
@@ -729,7 +757,10 @@ private struct AssetViewer: View {
         }
     }
 
-    private func delete() {
+    private func delete() { leave { try await PhotoLibrary.deletePhotos([$0]) } }
+
+    /// Does something that takes the photo away, then shows another one. The work returns false when the answer was no.
+    private func leave(_ work: @escaping @Sendable (String) async throws -> Bool) {
         guard let index = assets.firstIndex(where: { $0.localIdentifier == current }) else { return }
         let id = assets[index].localIdentifier
         // The next photo takes its place, or the one before the last.
@@ -737,7 +768,7 @@ private struct AssetViewer: View {
         let follower = assets.indices.contains(next) ? assets[next].localIdentifier : nil
         Task {
             do {
-                guard try await PhotoLibrary.deletePhotos([id]) else { return }
+                guard try await work(id) else { return }
                 if let follower { current = follower } else { dismiss() }
             } catch {
                 library.problem = error.localizedDescription
