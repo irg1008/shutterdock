@@ -1,3 +1,4 @@
+import OSLog
 import Photos
 import SwiftUI
 import UniformTypeIdentifiers
@@ -8,6 +9,8 @@ struct DraggedPhotos {
     let photos: [String]
     /// A long press picks photos up too, before it's clear that they will move.
     var isMoving = false
+    /// iOS can ask for the same drag more than once, and lets go of the spare ones while the photo still moves.
+    fileprivate var holders = 1
     /// The album under the finger.
     fileprivate var target: Target?
 
@@ -32,10 +35,17 @@ nonisolated private final class DragProvider: NSItemProvider, @unchecked Sendabl
 extension LibraryModel {
     /// Other apps get the photo that was held. The albums here get all of them.
     func drag(_ photos: [String], holding asset: PHAsset) -> NSItemProvider {
-        let drag = DraggedPhotos(photos: photos)
-        dragged = drag
-        let provider = DragProvider { [weak self, id = drag.id] in
-            Task { @MainActor [weak self] in if self?.dragged?.id == id { self?.dragged = nil } }
+        if dragged?.photos == photos { dragged?.holders += 1 } else { dragged = DraggedPhotos(photos: photos) }
+        log.info("drag: \(photos.count) photos, asked \(self.dragged?.holders ?? 0) times")
+        let provider = DragProvider { [weak self, id = dragged?.id] in
+            Task { @MainActor [weak self] in
+                // A photo that was just let go can still be on its way into an album.
+                try? await Task.sleep(for: .seconds(0.5))
+                guard let self, self.dragged?.id == id else { return }
+                self.dragged?.holders -= 1
+                log.info("drag: \(self.dragged?.holders ?? 0) left")
+                if self.dragged?.holders == 0 { self.dragged = nil }
+            }
         }
         PhotoLibrary.provide(asset, through: provider)
         return provider
@@ -51,6 +61,7 @@ private extension LibraryModel {
     }
 }
 
+private let log = Logger(subsystem: "io.github.irg1008.wificam", category: "drag")
 private let photoTypes: [UTType] = [.image, .movie]
 
 extension View {
@@ -98,7 +109,10 @@ private struct PhotoTarget: ViewModifier {
         let take: @MainActor ([String]) -> Void
 
         func validateDrop(info: DropInfo) -> Bool { library.dragged != nil }
-        func dropEntered(info: DropInfo) { library.dragged?.target = .init(id: id, take: take) }
+        func dropEntered(info: DropInfo) {
+            log.info("drag: over an album, known \(library.dragged != nil)")
+            library.dragged?.target = .init(id: id, take: take)
+        }
         func dropExited(info: DropInfo) { if library.dragged?.target?.id == id { library.dragged?.target = nil } }
         func dropUpdated(info: DropInfo) -> DropProposal? { DropProposal(operation: .copy) }
 
