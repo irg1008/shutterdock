@@ -152,11 +152,11 @@ final class EditorModel {
         }
     }
 
-    func loadLensSamples() async {
+    func loadLensSamples(first: [LensLayer.Kind] = []) async {
         guard let small else { return }
         let tiny = small.fitted(to: 300)
         let plain = Cube(ColorEdit())
-        for kind in LensLayer.Kind.allCases where lensSamples[kind] == nil {
+        for kind in first + LensLayer.Kind.allCases where lensSamples[kind] == nil {
             guard !Task.isCancelled else { return }
             var edit = PhotoEdit()
             var layer = LensLayer(kind)

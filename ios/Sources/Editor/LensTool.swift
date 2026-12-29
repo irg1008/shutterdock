@@ -8,6 +8,7 @@ struct LensTool: View {
     @Binding var control: LensLayer.Control
     let chosen: LensLayer?
     @State private var isAdding = false
+    @AppStorage("lensFavorites") private var favorites = LensFavorites()
 
     private var layers: [LensLayer] { model.edit.lens.layers }
     private var isFull: Bool { layers.count >= Lens.mostLayers }
@@ -22,17 +23,34 @@ struct LensTool: View {
                 controls(of: chosen)
                 setting(of: chosen)
             } else {
-                Button { isAdding = true } label: {
-                    Label("Add an effect", systemImage: "plus").font(.headline).padding(.horizontal, 8)
-                }
-                .buttonStyle(.glassProminent)
-                .controlSize(.large)
-                Text("Sun rays, flares, streaks, fog, bokeh and more. Put several on top of each other.")
-                    .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center).padding(.horizontal, 40)
+                starters
+                Text(favorites.kinds.isEmpty ? "Hold an effect in the list to keep it here" : "Hold an effect to change your favorites")
+                    .font(.footnote).foregroundStyle(.secondary).frame(height: 32)
             }
         }
         .sheet(isPresented: $isAdding) { LensPicker(model: model, picked: add) }
         .sensoryFeedback(.selection, trigger: picked)
+    }
+
+    /// All effects behind the first button, and then the favorites, in the same way as the looks.
+    private var starters: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 10) {
+                Button { isAdding = true } label: { LensTile(name: "All effects", symbol: "plus", sample: nil).frame(width: 72) }
+                    .accessibilityLabel("Add an effect")
+                ForEach(favorites.kinds) { kind in
+                    Button { add(kind) } label: {
+                        LensTile(name: kind.name, symbol: kind.symbol, sample: model.lensSamples[kind]).frame(width: 72)
+                    }
+                    .contextMenu { FavoriteButton(kind: kind) }
+                    .accessibilityLabel("Favorite \(kind.name)")
+                }
+            }
+            .padding(.horizontal)
+            .buttonStyle(.plain)
+        }
+        .scrollIndicators(.hidden)
+        .task(id: model.phase) { await model.loadLensSamples(first: favorites.kinds) }
     }
 
     private var row: some View {
@@ -201,19 +219,17 @@ private struct LensPicker: View {
     let model: EditorModel
     let picked: (LensLayer.Kind) -> Void
     @Environment(\.dismiss) private var dismiss
+    @AppStorage("lensFavorites") private var favorites = LensFavorites()
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
+                    if !favorites.kinds.isEmpty {
+                        section("Favorites") { ForEach(favorites.kinds) { kind in tile(kind, inFavorites: true) } }
+                    }
                     ForEach(LensLayer.Group.allCases) { group in
-                        VStack(alignment: .leading, spacing: 10) {
-                            Text(group.rawValue).font(.headline).padding(.horizontal).accessibilityAddTraits(.isHeader)
-                            LazyVGrid(columns: [GridItem(.adaptive(minimum: 76), spacing: 10)], spacing: 12) {
-                                ForEach(group.kinds) { kind in tile(kind) }
-                            }
-                            .padding(.horizontal)
-                        }
+                        section(group.rawValue) { ForEach(group.kinds) { kind in tile(kind) } }
                     }
                 }
                 .padding(.vertical)
@@ -226,32 +242,79 @@ private struct LensPicker: View {
         .task { await model.loadLensSamples() }
     }
 
-    private func tile(_ kind: LensLayer.Kind) -> some View {
+    private func section(_ title: String, @ViewBuilder tiles: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(title).font(.headline).padding(.horizontal).accessibilityAddTraits(.isHeader)
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 76), spacing: 10)], spacing: 12, content: tiles).padding(.horizontal)
+        }
+    }
+
+    private func tile(_ kind: LensLayer.Kind, inFavorites: Bool = false) -> some View {
         Button {
             picked(kind)
             dismiss()
         } label: {
-            VStack(spacing: 6) {
-                Color.clear
-                    .aspectRatio(1, contentMode: .fit)
-                    .overlay {
-                        if let sample = model.lensSamples[kind] {
-                            Image(decorative: sample, scale: 1).resizable().scaledToFill()
-                        } else {
-                            Image(systemName: kind.symbol).font(.title2).foregroundStyle(.secondary)
-                        }
-                    }
-                    .background(.fill.tertiary)
-                    .clipShape(.rect(cornerRadius: 14))
-                Text(kind.name).font(.caption).lineLimit(1)
-            }
-            // Without this, the hidden sides of a wide photo take taps meant for the next one.
-            .contentShape([.interaction, .accessibility], .rect)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Add \(kind.name)")
-            .accessibilityAddTraits(.isButton)
+            LensTile(name: kind.name, symbol: kind.symbol, sample: model.lensSamples[kind], isFavorite: favorites.kinds.contains(kind))
         }
         .buttonStyle(.plain)
+        .contextMenu { FavoriteButton(kind: kind) }
+        .accessibilityLabel("\(inFavorites ? "Favorite" : "Add") \(kind.name)")
+    }
+}
+
+private struct LensTile: View {
+    let name: String
+    let symbol: String
+    let sample: CGImage?
+    var isFavorite = false
+
+    var body: some View {
+        VStack(spacing: 5) {
+            Color.clear
+                .aspectRatio(1, contentMode: .fit)
+                .overlay {
+                    if let sample {
+                        Image(decorative: sample, scale: 1).resizable().scaledToFill()
+                    } else {
+                        Image(systemName: symbol).font(.title2).foregroundStyle(.secondary)
+                    }
+                }
+                .background(.fill.tertiary)
+                .clipShape(.rect(cornerRadius: 14))
+                .overlay(alignment: .topTrailing) {
+                    if isFavorite { Image(systemName: "heart.fill").font(.caption2).foregroundStyle(.white).shadow(radius: 2).padding(6) }
+                }
+            Text(name).font(.caption).lineLimit(1)
+        }
+        // Without this, the hidden sides of a wide photo take taps meant for the next one.
+        .contentShape([.interaction, .accessibility, .contextMenuPreview], .rect(cornerRadius: 14))
+        .accessibilityElement(children: .ignore)
+        .accessibilityAddTraits(.isButton)
+    }
+}
+
+private struct FavoriteButton: View {
+    let kind: LensLayer.Kind
+    @AppStorage("lensFavorites") private var favorites = LensFavorites()
+
+    var body: some View {
+        let isFavorite = favorites.kinds.contains(kind)
+        Button(isFavorite ? "Remove from favorites" : "Add to favorites", systemImage: isFavorite ? "heart.slash" : "heart") {
+            withAnimation(.snappy) { favorites.toggle(kind) }
+        }
+    }
+}
+
+/// Starts with the best known effects, until the first change.
+private struct LensFavorites: RawRepresentable, Equatable {
+    private(set) var kinds: [LensLayer.Kind] = [.rays, .flare, .swirl, .shafts, .cinema, .bokeh, .fog]
+
+    init() {}
+    init?(rawValue: String) { kinds = rawValue.split(separator: ",").compactMap { LensLayer.Kind(rawValue: String($0)) } }
+    var rawValue: String { kinds.map(\.rawValue).joined(separator: ",") }
+
+    mutating func toggle(_ kind: LensLayer.Kind) {
+        if let index = kinds.firstIndex(of: kind) { kinds.remove(at: index) } else { kinds.append(kind) }
     }
 }
 

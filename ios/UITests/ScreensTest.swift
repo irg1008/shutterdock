@@ -481,12 +481,20 @@ final class ScreensTest: XCTestCase {
         app.buttons["Lens"].tap()
         let light = app.descendants(matching: .any)["Light"].firstMatch
         XCTAssertFalse(light.exists)
-        app.buttons["Add an effect"].tap()
-        XCTAssert(app.buttons["Add Sun rays"].waitForExistence(timeout: 10))
+        // The best known effects are ready to tap, and holding one takes it away.
+        XCTAssert(app.buttons["Favorite Sun rays"].waitForExistence(timeout: 10))
         // The pictures of all effects, drawn one after the other.
         Thread.sleep(forTimeInterval: 15)
+        shot("78-lens-favorites")
+        longPress(app.buttons["Favorite Flare"], until: app.buttons["Remove from favorites"])
+        app.buttons["Remove from favorites"].tap()
+        XCTAssert(app.buttons["Favorite Flare"].waitForNonExistence(timeout: 10))
+        app.buttons["Add an effect"].tap()
+        XCTAssert(app.navigationBars["Add an effect"].waitForExistence(timeout: 10))
         shot("68-lens-effects")
-        app.buttons["Add Sun rays"].tap()
+        app.buttons["Close"].tap()
+        XCTAssert(app.navigationBars["Add an effect"].waitForNonExistence(timeout: 10))
+        app.buttons["Favorite Sun rays"].tap()
         XCTAssert(app.buttons["Sun rays layer"].waitForExistence(timeout: 10))
         app.sliders.firstMatch.adjust(toNormalizedSliderPosition: 0.9)
         addLens("Flare")
@@ -559,7 +567,7 @@ final class ScreensTest: XCTestCase {
     private func addLens(_ name: String) {
         app.buttons["Add an effect"].tap()
         let tile = app.buttons["Add \(name)"]
-        XCTAssert(app.buttons["Add Sun rays"].waitForExistence(timeout: 10))
+        XCTAssert(app.navigationBars["Add an effect"].waitForExistence(timeout: 10))
         // Tiles further down only exist once they are near the screen.
         for _ in 0..<6 where !tile.exists || !tile.isHittable { app.swipeUp() }
         tile.tap()
