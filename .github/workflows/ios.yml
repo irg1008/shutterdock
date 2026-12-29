@@ -13,9 +13,9 @@ on:
       tests:
         description: Screen tests to run, separated by spaces. Empty runs all of them.
 
-# A newer push replaces an older one, but leaves the screen tests that were started by hand alone.
+# A newer push replaces an older one, but tests started by hand always run to the end.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}-${{ github.event_name == 'workflow_dispatch' && github.run_id }}
   cancel-in-progress: true
 
 permissions:

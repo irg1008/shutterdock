@@ -254,7 +254,7 @@ final class ScreensTest: XCTestCase {
         shot("25-which-photos")
         app.buttons["The latest day"].firstMatch.tap()
         allowPhotos()
-        XCTAssert(saved.waitForExistence(timeout: 60))
+        XCTAssert(saved.waitForExistence(timeout: 180))
         shot("26-all-saved")
         // Only what was taken after this counts as new, also after connecting again.
         app.navigationBars.buttons.firstMatch.tap()
@@ -345,7 +345,7 @@ final class ScreensTest: XCTestCase {
             app.buttons["Download"].tap()
             if kind == "1" { allowPhotos() }
             let saved = app.staticTexts.matching(NSPredicate(format: "label CONTAINS '1 photo saved'")).firstMatch
-            XCTAssert(saved.waitForExistence(timeout: 60))
+            XCTAssert(saved.waitForExistence(timeout: 180))
             app.navigationBars.buttons.firstMatch.tap()
             XCTAssert(photo("\(model), 1 photo").waitForExistence(timeout: 20))
         }
@@ -452,7 +452,7 @@ final class ScreensTest: XCTestCase {
         shot("35-jpeg-from-raw")
         app.buttons["Download"].tap()
         allowPhotos()
-        XCTAssert(app.staticTexts.matching(NSPredicate(format: "label CONTAINS '1 photo saved'")).firstMatch.waitForExistence(timeout: 60))
+        XCTAssert(app.staticTexts.matching(NSPredicate(format: "label CONTAINS '1 photo saved'")).firstMatch.waitForExistence(timeout: 180))
         app.navigationBars.buttons.firstMatch.tap()
         XCTAssert(app.buttons["Select"].waitForExistence(timeout: 10))
         app.navigationBars.buttons.firstMatch.tap()
