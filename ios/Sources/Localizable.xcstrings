@@ -891,6 +891,16 @@
         }
       }
     },
+    "Change all %@ photos" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambiar las %@ fotos"
+          }
+        }
+      }
+    },
     "Change all %lld photos" : {
       "localizations" : {
         "es" : {
