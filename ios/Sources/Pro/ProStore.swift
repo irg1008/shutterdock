@@ -31,7 +31,7 @@ final class ProStore {
     /// The launch offer lasts a month from that day.
     let offerEnds: Date? = {
         let calendar = Calendar(identifier: .gregorian)
-        return launch.flatMap(calendar.date).flatMap { calendar.date(byAdding: .month, value: 1, to: $0) }
+        return ProStore.launch.flatMap { calendar.date(from: $0) }.flatMap { calendar.date(byAdding: .month, value: 1, to: $0) }
     }()
 
     /// Once the offer is over it isn't shown anymore, even if Apple still sells it for a while.
