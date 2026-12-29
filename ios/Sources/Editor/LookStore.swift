@@ -11,7 +11,7 @@ struct Look: Identifiable, Hashable {
     /// Nil for the user's own.
     var group: Group?
 
-    enum Group: String, CaseIterable { case color = "Color", blackAndWhite = "Black and white", secret = "Secret" }
+    enum Group: String, CaseIterable { case color = "Color", film = "Film", blackAndWhite = "Black and white", secret = "Secret" }
 }
 
 /// The looks to choose from. Imported and saved ones are plain .cube files, so other programs can use them.
@@ -42,6 +42,7 @@ final class LookStore {
         }
     }
 
+    private static let film = "film:"
     private static let foundKey = "foundSecrets"
 
     func unlock(_ secret: Secret) {
@@ -61,6 +62,7 @@ final class LookStore {
         looks = own + Self.included.map {
             Look(id: "app:" + $0.name, name: $0.name, group: ["Mono", "Noir"].contains($0.name) ? .blackAndWhite : .color)
         }
+        looks += FilmLook.allCases.map { Look(id: Self.film + $0.rawValue, name: $0.rawValue, group: .film) }
         let found = UserDefaults.standard.stringArray(forKey: Self.foundKey) ?? []
         looks += Secret.allCases.filter { found.contains($0.rawValue) }.map { Look(id: $0.id, name: $0.rawValue, group: .secret) }
     }
@@ -72,6 +74,8 @@ final class LookStore {
         guard let look = looks.first(where: { $0.id == id }) else { return nil }
         if let file = look.file {
             cubes[id] = (try? String(contentsOf: file, encoding: .utf8)).flatMap { try? Cube(text: $0) }
+        } else if id.hasPrefix(Self.film) {
+            cubes[id] = FilmLook(rawValue: String(id.dropFirst(Self.film.count)))?.cube
         } else if let change = Self.included.first(where: { "app:" + $0.name == id })?.change {
             var color = ColorEdit()
             change(&color)

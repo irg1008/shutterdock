@@ -671,6 +671,16 @@
         }
       }
     },
+    "Attic" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desván"
+          }
+        }
+      }
+    },
     "Auto" : {
       "localizations" : {
         "es" : {
@@ -1271,6 +1281,16 @@
         }
       }
     },
+    "Daybreak" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Amanecer"
+          }
+        }
+      }
+    },
     "Daylight" : {
       "localizations" : {
         "es" : {
@@ -1721,6 +1741,16 @@
         }
       }
     },
+    "Film" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Película"
+          }
+        }
+      }
+    },
     "Film simulation" : {
       "localizations" : {
         "es" : {
@@ -2077,6 +2107,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Halo"
+          }
+        }
+      }
+    },
+    "Harbor" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Puerto"
           }
         }
       }
@@ -2541,6 +2581,16 @@
         }
       }
     },
+    "Matinee" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Matiné"
+          }
+        }
+      }
+    },
     "Mechanical" : {
       "localizations" : {
         "es" : {
@@ -2751,12 +2801,32 @@
         }
       }
     },
+    "Newsprint" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Periódico"
+          }
+        }
+      }
+    },
     "Night" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Noche"
+          }
+        }
+      }
+    },
+    "Night Bus" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bus nocturno"
           }
         }
       }
@@ -3421,6 +3491,16 @@
         }
       }
     },
+    "Postcard" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Postal"
+          }
+        }
+      }
+    },
     "Posted" : {
       "localizations" : {
         "es" : {
@@ -4047,6 +4127,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tipo de obturador"
+          }
+        }
+      }
+    },
+    "Silver" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plata"
           }
         }
       }
