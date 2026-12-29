@@ -41,13 +41,16 @@ public struct PhotoEdit: Codable, Equatable, Sendable {
     /// Such as "Look Mono, effects, crop".
     public var summary: String {
         var parts: [String] = []
-        if let look, strength > 0 { parts.append("look " + (look.split(separator: ":", maxSplits: 1).last ?? "").replacing(".cube", with: "")) }
-        if color != ColorEdit() { parts.append("light and color") }
-        if effects != Effects() || vignette != 0 { parts.append("effects") }
-        if lens.isOn { parts.append("lens") }
-        if sharpness > 0 || clarity != 0 { parts.append("sharpness") }
-        if crop != Crop() { parts.append("crop") }
-        if frame.color != nil { parts.append("frame") }
+        if let look, strength > 0 {
+            let name = String(look.split(separator: ":", maxSplits: 1).last ?? "").replacing(".cube", with: "")
+            parts.append(String(localized: "look \(Bundle.main.localizedString(forKey: name, value: name, table: nil))", bundle: .main))
+        }
+        if color != ColorEdit() { parts.append(String(localized: "light and color", bundle: .main)) }
+        if effects != Effects() || vignette != 0 { parts.append(String(localized: "effects", bundle: .main)) }
+        if lens.isOn { parts.append(String(localized: "lens", bundle: .main)) }
+        if sharpness > 0 || clarity != 0 { parts.append(String(localized: "sharpness", bundle: .main)) }
+        if crop != Crop() { parts.append(String(localized: "crop", bundle: .main)) }
+        if frame.color != nil { parts.append(String(localized: "frame", bundle: .main)) }
         let text = parts.joined(separator: ", ")
         return text.prefix(1).uppercased() + text.dropFirst()
     }

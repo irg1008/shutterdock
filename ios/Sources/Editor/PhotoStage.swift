@@ -75,7 +75,7 @@ struct ZoomStage: UIViewRepresentable {
             contentInsetAdjustmentBehavior = .never
             backgroundColor = .clear
             photo.isAccessibilityElement = true
-            photo.accessibilityLabel = "Edited photo"
+            photo.accessibilityLabel = String(localized: "Edited photo")
             photo.accessibilityTraits = .image
             original.isHidden = true
             addSubview(photo)
@@ -112,7 +112,7 @@ struct ZoomStage: UIViewRepresentable {
         }
 
         func showOriginal(_ image: CGImage?) {
-            photo.accessibilityLabel = image == nil ? "Edited photo" : "Original photo"
+            photo.accessibilityLabel = image == nil ? String(localized: "Edited photo") : String(localized: "Original photo")
             photo.alpha = image == nil ? 1 : 0
             original.isHidden = image == nil
             guard let image else { return }
@@ -257,8 +257,8 @@ private final class LightHandle: UIView {
         super.init(frame: CGRect(x: 0, y: 0, width: 56, height: 56))
         isHidden = true
         isAccessibilityElement = true
-        accessibilityLabel = "Light"
-        accessibilityHint = "Drag to move where the light comes from"
+        accessibilityLabel = "Light".translated
+        accessibilityHint = String(localized: "Drag to move where the light comes from")
         let ring = CAShapeLayer()
         ring.path = UIBezierPath(ovalIn: bounds.insetBy(dx: 14, dy: 14)).cgPath
         ring.fillColor = UIColor.white.withAlphaComponent(0.15).cgColor

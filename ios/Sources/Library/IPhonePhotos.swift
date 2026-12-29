@@ -35,7 +35,7 @@ private struct IPhonePhotosPicker: ViewModifier {
     private func add(_ photos: [String]) async {
         _ = await PhotoLibrary.requestAccess()
         guard PhotoLibrary.hasFullAccess else {
-            message = "Allow \(appName) full access to Photos in Settings, then try again."
+            message = String(localized: "Allow \(appName) full access to Photos in Settings, then try again.")
             return
         }
         do {
@@ -47,7 +47,7 @@ private struct IPhonePhotosPicker: ViewModifier {
         if opensSingle, photos.count == 1 { library.opens = photos[0] }
         library.reload()
         if library.opens == nil {
-            message = "\(countText(photos.count, videos: 0)) added to your Library, sorted by the date taken."
+            message = String(localized: "\(countText(photos.count, videos: 0)) added to your Library, sorted by the date taken.")
         }
     }
 }

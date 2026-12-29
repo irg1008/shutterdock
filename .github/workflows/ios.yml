@@ -79,6 +79,20 @@ jobs:
       - if: failure()
         run: cat /tmp/fakes.log
 
+  # Xcode knows every text in the app, so a new one without its translation shows here.
+  translations:
+    if: github.event_name != 'workflow_dispatch'
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          command -v xcodegen || brew install xcodegen
+          xcodegen generate
+          xcodebuild -exportLocalizations -project ShutterDock.xcodeproj -localizationPath texts -exportLanguage es \
+            CODE_SIGNING_ALLOWED=NO > export.log 2>&1 || { tail -40 export.log; exit 1; }
+          python3 Tests/translations.py texts/es.xcloc/Localized\ Contents/es.xliff
+
   # The screen tests are slow, so they only run for main and when started by hand. They share one build.
   screens-build:
     if: github.event_name != 'push' || github.ref == 'refs/heads/main'
@@ -115,7 +129,7 @@ jobs:
           ${{ fromJSON(inputs.tests && format('["{0}"]', inputs.tests) || '[
           "testEditAndShare testLostConnection",
           "testX30DownloadAndLibrary testAppIcon testUnreachableCamera testIPhonePhotos",
-          "testGetAllNew testRawCameras testVideo testCurvesAndPasting",
+          "testGetAllNew testRawCameras testVideo testCurvesAndPasting testSpanish",
           "testLensEffects testCamerasOfABrand testAddingBrands"]') }}
     timeout-minutes: 45
     steps:

@@ -116,7 +116,7 @@ struct CamerasScreen: View {
         VStack(spacing: 10) {
             ForEach(ImportSource.allCases, id: \.self) { source in
                 Button { open(source) } label: {
-                    Label(source.rawValue, systemImage: source.symbol).font(.headline).frame(maxWidth: .infinity)
+                    Label(source.rawValue.translated, systemImage: source.symbol).font(.headline).frame(maxWidth: .infinity)
                 }
             }
         }
@@ -186,8 +186,8 @@ private struct BrandCard: View {
     private var isConnected: Bool { gallery?.phase == .ready }
 
     private var status: String {
-        guard let transfer = gallery?.transfer else { return "Connected to \(gallery?.title ?? brand.name)" }
-        return "Downloading \(transfer.number) of \(transfer.count)"
+        guard let transfer = gallery?.transfer else { return String(localized: "Connected to \(gallery?.title ?? brand.name)") }
+        return String(localized: "Downloading \(transfer.number) of \(transfer.count)")
     }
 
     private var cameras: [OwnedCamera] { library.cameras.filter { $0.name.hasPrefix("\(brand.name) ") } }
@@ -256,7 +256,7 @@ private struct OwnedCameraRow: View {
             .frame(width: 48, height: 48)
             .clipShape(.rect(cornerRadius: 12))
             .accessibilityHidden(true)
-            Text(title).font(.body.weight(.medium))
+            Text(title.translated).font(.body.weight(.medium))
             Spacer()
             Text(countText(camera.count, videos: camera.videos)).foregroundStyle(.secondary)
             Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
@@ -276,15 +276,15 @@ struct ConnectionHelp: View {
 
     private var steps: [String] {
         let start = switch brand {
-        case .fujifilm: "On the camera, start WIRELESS COMMUNICATION. To get full-size photos, turn off RESIZE IMAGE FOR SMARTPHONE in its wireless settings."
-        case .nikon: "On the camera, open the setup menu and turn on the wifi connection."
-        case .panasonic: "On the camera, start a new wifi connection for Remote Shooting & View."
+        case .fujifilm: String(localized: "On the camera, start WIRELESS COMMUNICATION. To get full-size photos, turn off RESIZE IMAGE FOR SMARTPHONE in its wireless settings.")
+        case .nikon: String(localized: "On the camera, open the setup menu and turn on the wifi connection.")
+        case .panasonic: String(localized: "On the camera, start a new wifi connection for Remote Shooting & View.")
         }
         return [
             start,
-            "On this iPhone, open Settings > Wi-Fi and join the camera's network. If iOS says there is no internet, stay connected.",
-            "Turn off any VPN.",
-            "Come back here and tap Connect. If the camera asks to allow the connection, accept on the camera.",
+            String(localized: "On this iPhone, open Settings > Wi-Fi and join the camera's network. If iOS says there is no internet, stay connected."),
+            String(localized: "Turn off any VPN."),
+            String(localized: "Come back here and tap Connect. If the camera asks to allow the connection, accept on the camera."),
         ]
     }
 

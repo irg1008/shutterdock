@@ -70,7 +70,7 @@ struct CurveGraph: View {
         .sensoryFeedback(.selection, trigger: held)
         .sensoryFeedback(.impact, trigger: removals)
         .accessibilityElement()
-        .accessibilityLabel("\(channel.rawValue) curve")
+        .accessibilityLabel("\(channel.rawValue.translated) curve")
         .accessibilityValue("\(curve.points.count) points")
         // Without seeing the line, brighter and darker middle tones are what most curves are for.
         .accessibilityAdjustableAction { direction in
@@ -164,7 +164,7 @@ struct CurveChannels: View {
                         .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(item.rawValue)
+                .accessibilityLabel(item.rawValue.translated)
                 .accessibilityAddTraits(channel == item ? .isSelected : [])
             }
             Spacer()

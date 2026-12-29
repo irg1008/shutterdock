@@ -31,7 +31,7 @@ final class BatchEdit {
     /// Copies an edit from a photo that this app changed.
     func copy(from asset: PHAsset, to clipboard: EditClipboard) {
         Task {
-            if let edit = await PhotoSource.open(asset)?.edit { clipboard.copy(edit) } else { message = "\(appName) didn't edit this photo, so there is nothing to copy." }
+            if let edit = await PhotoSource.open(asset)?.edit { clipboard.copy(edit) } else { message = String(localized: "\(appName) didn't edit this photo, so there is nothing to copy.") }
         }
     }
 
@@ -41,7 +41,7 @@ final class BatchEdit {
         progress = (0, photos.count)
         task = Task {
             let missed = await run(edit, photos, looks, log)
-            if Task.isCancelled { message = "Stopped. The photos that were done keep the edit." } else if let missed { message = missed }
+            if Task.isCancelled { message = String(localized: "Stopped. The photos that were done keep the edit.") } else if let missed { message = missed }
             progress = nil
             task = nil
             library.reload()
@@ -55,7 +55,7 @@ final class BatchEdit {
         let base = copied.look.flatMap(looks.cube)
         if copied.look != nil, base == nil {
             copied.look = nil
-            problem = "The copied look was deleted, so the photos got the rest of the edit."
+            problem = String(localized: "The copied look was deleted, so the photos got the rest of the edit.")
         }
         let (color, strength) = (copied.color, copied.strength)
         let cube = await Task.detached(priority: .userInitiated) { Cube(color, look: base, strength: strength) }.value
@@ -83,7 +83,7 @@ final class BatchEdit {
                 return (error as? PHPhotosError)?.code == .userCancelled ? nil : error.localizedDescription
             }
         }
-        if failed > 0 { return "Some photos couldn't be opened (\(failed)), so they didn't change." }
+        if failed > 0 { return String(localized: "Some photos couldn't be opened (\(failed)), so they didn't change.") }
         return problem
     }
 
@@ -95,7 +95,7 @@ final class BatchEdit {
 
     func revert(_ assets: [PHAsset], library: LibraryModel) {
         let changed = assets.filter(\.hasAdjustments)
-        guard !changed.isEmpty else { return message = "These photos are already as the camera made them." }
+        guard !changed.isEmpty else { return message = String(localized: "These photos are already as the camera made them.") }
         library.change {
             do { try await PhotoSource.revert(changed) } catch let error as PHPhotosError where error.code == .userCancelled {}
         }

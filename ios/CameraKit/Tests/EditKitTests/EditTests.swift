@@ -54,9 +54,11 @@ struct EditTests {
     @Test func curvesGoThroughTheirPoints() throws {
         var curve = Curve()
         #expect(abs(curve.value(at: 0.3) - 0.3) < 0.001)
-        let dark = try #require(curve.add(at: 0.25))
+        let first = curve.add(at: 0.25)
+        let dark = try #require(first)
         curve.move(dark, to: .init(0.25, 0.1))
-        let bright = try #require(curve.add(at: 0.75))
+        let second = curve.add(at: 0.75)
+        let bright = try #require(second)
         curve.move(bright, to: .init(0.75, 0.9))
         #expect(abs(curve.value(at: 0.25) - 0.1) < 0.001 && abs(curve.value(at: 0.75) - 0.9) < 0.001)
         // Points that rise make a line that only rises.
@@ -67,7 +69,8 @@ struct EditTests {
         #expect(curve.points[dark].x < curve.points[bright].x)
         curve.remove(0)
         #expect(curve.points.count == 4)
-        #expect(curve.add(at: curve.points[bright].x + 0.001) == nil)
+        let tooClose = curve.add(at: curve.points[bright].x + 0.001)
+        #expect(tooClose == nil)
     }
 
     @Test func curvesBecomePartOfTheLook() throws {

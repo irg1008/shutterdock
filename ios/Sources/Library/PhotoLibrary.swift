@@ -26,8 +26,9 @@ struct OwnedCamera: Identifiable, Hashable, Sendable {
 
 /// "2 photos", "1 video", or "3 items" when there are both.
 nonisolated func countText(_ count: Int, videos: Int) -> String {
-    let noun = videos == 0 ? "photo" : videos == count ? "video" : "item"
-    return count == 1 ? "1 \(noun)" : "\(count) \(noun)s"
+    if videos == 0 { return count == 1 ? String(localized: "1 photo") : String(localized: "\(count) photos") }
+    if videos == count { return count == 1 ? String(localized: "1 video") : String(localized: "\(count) videos") }
+    return String(localized: "\(count) items")
 }
 
 /// Photos live in Apple Photos, in a folder named after the app, so they survive the app expiring.

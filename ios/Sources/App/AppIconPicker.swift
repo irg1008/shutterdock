@@ -23,7 +23,7 @@ struct AppIconPicker: View {
             ForEach(AppIcon.allCases) { icon in
                 Button { choose(icon) } label: { label(icon) }
                     .buttonStyle(.plain)
-                    .accessibilityLabel("\(icon.name) icon")
+                    .accessibilityLabel("\(icon.name.translated) icon")
                     .accessibilityAddTraits(icon == current ? .isSelected : [])
             }
         }
@@ -43,7 +43,7 @@ struct AppIconPicker: View {
                         .strokeBorder(.tint, lineWidth: 3)
                         .opacity(icon == current ? 1 : 0)
                 }
-            Text(icon.name)
+            Text(icon.name.translated)
                 .font(.subheadline.weight(icon == current ? .semibold : .regular))
         }
         .contentShape(.rect)

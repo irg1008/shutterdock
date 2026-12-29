@@ -436,6 +436,35 @@ final class ScreensTest: XCTestCase {
         XCTAssert(found, "The details of an iPhone photo name its camera")
     }
 
+    /// Texts that stay English, or get cut off, only show in a picture.
+    func testSpanish() {
+        app.launchArguments = ["-AppleLanguages", "(es)", "-AppleLocale", "es_ES"]
+        app.launch()
+        XCTAssert(app.buttons["Ajustes"].waitForExistence(timeout: 20))
+        shot("95-es-start")
+        app.buttons["Ajustes"].tap()
+        XCTAssert(app.staticTexts["Tus fotos se quedan en tu iPhone"].waitForExistence(timeout: 10))
+        shot("96-es-settings")
+        app.buttons["Listo"].firstMatch.tap()
+        app.tabBars.buttons["Biblioteca"].tap()
+        allowPhotos()
+        let add = app.buttons["Añadir fotos del iPhone"]
+        XCTAssert(add.waitForExistence(timeout: 20))
+        addFromIPhone([0], with: add)
+        XCTAssert(app.buttons["Editar"].waitForExistence(timeout: 30))
+        app.buttons["Detalles de la foto"].tap()
+        XCTAssert(app.staticTexts["Exposición"].waitForExistence(timeout: 15))
+        shot("97-es-details")
+        for _ in 0..<4 where app.navigationBars["Detalles"].exists { app.swipeDown(velocity: .fast) }
+        app.buttons["Editar"].tap()
+        waitUntilEnabled(app.buttons["Filtro Dorado"])
+        shot("98-es-editor")
+        app.buttons["Ajustar"].tap()
+        shot("99-es-adjust")
+        app.buttons["Lente"].tap()
+        shot("99-es-lens")
+    }
+
     func testCurvesAndPasting() {
         app.launchArguments = []
         app.launch()
@@ -504,15 +533,15 @@ final class ScreensTest: XCTestCase {
     }
 
     /// In Apple's own picker.
-    private func addFromIPhone(_ places: [Int]) {
-        app.buttons["Add iPhone photos"].tap()
-        let choices = app.images.matching(NSPredicate(format: "label BEGINSWITH 'Photo,'"))
+    private func addFromIPhone(_ places: [Int], with button: XCUIElement? = nil) {
+        (button ?? app.buttons["Add iPhone photos"]).tap()
+        let choices = app.images.matching(NSPredicate(format: "label BEGINSWITH 'Photo,' OR label BEGINSWITH 'Foto,'"))
         if !choices.firstMatch.waitForExistence(timeout: 60) { print(app.debugDescription) }
         // Apple's picker slides in, and a photo that still moves can't be tapped by its name.
         Thread.sleep(forTimeInterval: 3)
         for place in places { choices.element(boundBy: place).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
         shot("82-picker-\(places.count)")
-        let done = app.buttons.matching(NSPredicate(format: "label IN {'Add', 'Done'}")).firstMatch
+        let done = app.buttons.matching(NSPredicate(format: "label IN {'Add', 'Done', 'Añadir', 'OK', 'Listo', 'Aceptar'}")).firstMatch
         if !done.waitForExistence(timeout: 10) { print(app.debugDescription) }
         done.tap()
     }

@@ -23,7 +23,7 @@ struct AddScreen: View {
             List {
                 Section {
                     ForEach(ImportSource.allCases, id: \.self) { source in
-                        Button(source.rawValue, systemImage: source.symbol) {
+                        Button(source.rawValue.translated, systemImage: source.symbol) {
                             choose(source)
                             dismiss()
                         }
@@ -49,7 +49,7 @@ struct AddScreen: View {
                 HStack(spacing: 6) {
                     ForEach(Connection.allCases) { connection in
                         let works = offer.works(with: connection)
-                        Text(works ? connection.rawValue : "\(connection.rawValue) soon")
+                        Text(works ? connection.rawValue : String(localized: "\(connection.rawValue) soon"))
                             .font(.caption2.weight(.medium))
                             .fixedSize()
                             .padding(.horizontal, 6)
@@ -127,7 +127,7 @@ final class FileImport {
 
     private func run(_ files: [URL]) async {
         guard await PhotoLibrary.requestAccess() else {
-            message = "Allow \(appName) to use Photos in Settings, then import again."
+            message = String(localized: "Allow \(appName) to use Photos in Settings, then import again.")
             return
         }
         let opened = files.filter { $0.startAccessingSecurityScopedResource() }
@@ -152,9 +152,9 @@ final class FileImport {
             }
             progress?.done += group.count
         }
-        var parts = ["\(saved) imported"]
-        if skipped > 0 { parts.append("\(skipped) already here") }
-        if failed > 0 { parts.append("\(failed) refused by Photos") }
+        var parts = [String(localized: "\(saved) imported")]
+        if skipped > 0 { parts.append(String(localized: "\(skipped) already here")) }
+        if failed > 0 { parts.append(String(localized: "\(failed) refused by Photos")) }
         message = parts.joined(separator: ", ") + "."
     }
 

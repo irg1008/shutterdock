@@ -44,14 +44,14 @@ final class PhotoLog {
         var next = records
         work(&next)
         guard next != records else { return }
-        guard !isLocked else { return problem = "Your posts and notes can't be read right now. Close the app and open it again." }
+        guard !isLocked else { return problem = String(localized: "Your posts and notes can't be read right now. Close the app and open it again.") }
         do {
             try FileManager.default.createDirectory(at: Self.file.deletingLastPathComponent(), withIntermediateDirectories: true)
             try JSONEncoder().encode(next).write(to: Self.file, options: .atomic)
             records = next
             version += 1
         } catch {
-            problem = "Couldn't save that. \(error.localizedDescription)"
+            problem = String(localized: "Couldn't save that. \(error.localizedDescription)")
         }
     }
 
@@ -66,7 +66,7 @@ final class PhotoLog {
             let backup = try JSONDecoder().decode(PhotoRecords.self, from: Data(contentsOf: file))
             change { $0.add(backup) }
         } catch {
-            problem = "That file isn't a backup of posts and notes."
+            problem = String(localized: "That file isn't a backup of posts and notes.")
         }
     }
 

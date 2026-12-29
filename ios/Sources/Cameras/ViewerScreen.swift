@@ -41,7 +41,7 @@ struct ViewerScreen: View {
         if let date = shot.date { rows.append(("Taken", date.formatted(date: .long, time: .shortened))) }
         if let width = shot.width, let height = shot.height { rows.append(("Dimensions", sizeText(width, height))) }
         for file in shot.files(for: .both) {
-            rows.append((file.kind.title, file.size.map { Int64($0).formatted(.byteCount(style: .file)) } ?? "Available"))
+            rows.append((file.kind.title, file.size.map { Int64($0).formatted(.byteCount(style: .file)) } ?? "Available".translated))
         }
         return rows
     }
@@ -171,7 +171,7 @@ struct DetailsSheet: View {
     var body: some View {
         NavigationStack {
             List {
-                Section { ForEach(file, id: \.name) { LabeledContent($0.name, value: $0.value) } }
+                Section { ForEach(file, id: \.name) { LabeledContent($0.name.translated, value: $0.value) } }
                 // How it was taken comes first, and shows without scrolling.
                 groups(sections.prefix(1))
                 if let photo { RecordSections(photo: photo) }
@@ -184,12 +184,17 @@ struct DetailsSheet: View {
         .presentationDetents([.medium, .large])
     }
 
+    /// Some values are several words from the file, such as "Fired, auto".
+    private static func translated(_ value: String) -> String {
+        value.components(separatedBy: ", ").map(\.translated).joined(separator: ", ")
+    }
+
     private var sections: [ShotDetails.Section] { details?.sections ?? [] }
 
     private func groups(_ sections: ArraySlice<ShotDetails.Section>) -> some View {
         ForEach(sections) { section in
-            Section(section.title) {
-                ForEach(section.rows) { LabeledContent($0.name, value: $0.value) }
+            Section(section.title.translated) {
+                ForEach(section.rows) { LabeledContent($0.name.translated, value: Self.translated($0.value)) }
             }
         }
     }

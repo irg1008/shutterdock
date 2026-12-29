@@ -70,7 +70,7 @@ struct PostScreen: View {
             }
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle(post == nil ? "Add post" : "Edit post")
-            .navigationSubtitle(photos.count == 1 ? "1 photo" : "\(photos.count) photos")
+            .navigationSubtitle(countText(photos.count, videos: 0))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close", systemImage: "xmark", role: .close) { dismiss() } } }
             .safeAreaBar(edge: .bottom) {
@@ -139,7 +139,7 @@ struct PostScreen: View {
         Button(action: pick) {
             VStack(spacing: 6) {
                 NetworkLogo(network: network, size: 46)
-                Text(name).font(.caption.weight(.medium)).lineLimit(1).minimumScaleFactor(0.8)
+                Text(name.translated).font(.caption.weight(.medium)).lineLimit(1).minimumScaleFactor(0.8)
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, 10)
@@ -148,7 +148,7 @@ struct PostScreen: View {
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(name)
+        .accessibilityLabel(name.translated)
         .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 
@@ -167,7 +167,7 @@ struct PostScreen: View {
             Divider()
             HStack(spacing: 12) {
                 Image(systemName: "calendar").foregroundStyle(.secondary).frame(width: 24)
-                DatePicker("Posted", selection: $date, in: ...Date.now.addingTimeInterval(60), displayedComponents: .date)
+                DatePicker("Posted on", selection: $date, in: ...Date.now.addingTimeInterval(60), displayedComponents: .date)
             }
             .frame(minHeight: 52)
         }
@@ -313,18 +313,18 @@ struct RecordSections: View {
         HStack(spacing: 12) {
             NetworkLogo(network: post.network)
             VStack(alignment: .leading, spacing: 1) {
-                Text(post.app)
-                Text(post.date.formatted(date: .abbreviated, time: .omitted) + (post.link == nil ? ", no link" : ""))
+                Text(post.app.translated)
+                Text(post.date.formatted(date: .abbreviated, time: .omitted) + (post.link == nil ? String(localized: ", no link") : ""))
                     .font(.footnote).foregroundStyle(.secondary)
             }
             Spacer()
             if let link = post.link {
                 Link(destination: link) { Image(systemName: "arrow.up.right").font(.headline).frame(width: 44, height: 44) }
-                    .accessibilityLabel("Open on \(post.app)")
+                    .accessibilityLabel("Open on \(post.app.translated)")
             } else {
                 Button("Add link") { editing = post }.font(.subheadline.weight(.semibold))
             }
-            Menu("Options for \(post.app)", systemImage: "ellipsis") {
+            Menu("Options for \(post.app.translated)", systemImage: "ellipsis") {
                 Button("Edit", systemImage: "pencil") { editing = post }
                 Button("Remove", systemImage: "trash", role: .destructive) { log.remove(post, from: photo) }
             }
@@ -351,7 +351,7 @@ struct LinkOffer: View {
         HStack(spacing: 12) {
             NetworkLogo(network: sent.post.network, size: 40)
             VStack(alignment: .leading, spacing: 1) {
-                Text("Shared to \(sent.post.app)").font(.subheadline.weight(.semibold))
+                Text("Shared to \(sent.post.app.translated)").font(.subheadline.weight(.semibold))
                 Text("Posted it? Add its link").font(.footnote).foregroundStyle(.secondary)
             }
             .lineLimit(1)

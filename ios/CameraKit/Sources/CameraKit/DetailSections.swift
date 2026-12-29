@@ -35,7 +35,7 @@ extension ShotDetails {
         12: "Daylight fluorescent", 13: "Day white fluorescent", 14: "Cool white fluorescent", 15: "White fluorescent",
     ]
     static let scenes = [1: "Landscape", 2: "Portrait", 3: "Night"]
-    static let distances = [1: "Macro", 2: "Close", 3: "Distant"]
+    static let distances = [1: "Macro", 2: "Close range", 3: "Distant"]
     static let contrasts = [0: "Normal", 1: "Soft", 2: "Hard"]
     static let saturations = [0: "Normal", 1: "Low", 2: "High"]
 

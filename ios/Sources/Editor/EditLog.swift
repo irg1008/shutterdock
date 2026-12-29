@@ -21,7 +21,7 @@ final class EditLog {
     /// Nil for photos as the camera made them.
     func text(for asset: PHAsset) -> String? {
         let entry = entries[asset.localIdentifier]
-        if asset.hasAdjustments { return entry?.text ?? "In another app" }
+        if asset.hasAdjustments { return entry?.text ?? String(localized: "In another app") }
         return entry?.isCopy == true ? entry?.text : nil
     }
 

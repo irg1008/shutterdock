@@ -19,7 +19,7 @@ struct AlbumPicker: View {
             ScrollView {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 2), spacing: 18) {
                     Button { isNaming = true } label: {
-                        cell("New album", count == 1 ? "With this one" : "With these \(count)") { Image(systemName: "plus").font(.title) }
+                        cell(String(localized: "New album"), count == 1 ? String(localized: "With this one") : String(localized: "With these \(count)")) { Image(systemName: "plus").font(.title) }
                     }
                     .accessibilityIdentifier("New album with these")
                     ForEach(library.albums.filter { $0.id != current }) { album in

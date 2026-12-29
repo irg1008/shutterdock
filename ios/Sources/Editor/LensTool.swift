@@ -43,7 +43,7 @@ struct LensTool: View {
                         LensTile(name: kind.name, symbol: kind.symbol, sample: model.lensSamples[kind]).frame(width: 72)
                     }
                     .contextMenu { FavoriteButton(kind: kind) }
-                    .accessibilityLabel("Favorite \(kind.name)")
+                    .accessibilityLabel("Favorite \(kind.name.translated)")
                 }
             }
             .padding(.horizontal)
@@ -68,7 +68,7 @@ struct LensTool: View {
                         }
                         .simultaneousGesture(TapGesture(count: 2).onEnded { change(layer) { $0.isHidden.toggle() } })
                         .contextMenu { options(for: layer) }
-                        .accessibilityLabel("\(layer.kind.name) layer")
+                        .accessibilityLabel("\(layer.kind.name.translated) layer")
                         .accessibilityValue(layer.isOn ? "" : "Hidden")
                         .accessibilityAddTraits(isOn ? .isSelected : [])
                         .id(layer.id)
@@ -92,7 +92,7 @@ struct LensTool: View {
                 .overlay(alignment: .topTrailing) {
                     if let tint { Circle().fill(Color(light: tint)).frame(width: 10, height: 10) }
                 }
-            Text(name).font(.caption2).lineLimit(1)
+            Text(name.translated).font(.caption2).lineLimit(1)
         }
         .frame(width: 66)
         .foregroundStyle(isOn ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
@@ -104,7 +104,7 @@ struct LensTool: View {
             ForEach(layer.kind.controls) { item in
                 let isOn = item == shownControl(layer)
                 Button { withAnimation(.snappy) { control = item } } label: {
-                    Text(item.rawValue)
+                    Text(item.rawValue.translated)
                         .font(.footnote.weight(.semibold))
                         .padding(.horizontal, 10)
                         .frame(height: 30)
@@ -175,7 +175,7 @@ struct LensTool: View {
                 .contentShape(.circle)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(name)
+        .accessibilityLabel(name.translated)
         .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 
@@ -244,7 +244,7 @@ private struct LensPicker: View {
 
     private func section(_ title: String, @ViewBuilder tiles: () -> some View) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(title).font(.headline).padding(.horizontal).accessibilityAddTraits(.isHeader)
+            Text(title.translated).font(.headline).padding(.horizontal).accessibilityAddTraits(.isHeader)
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 76), spacing: 10)], spacing: 12, content: tiles).padding(.horizontal)
         }
     }
@@ -258,7 +258,7 @@ private struct LensPicker: View {
         }
         .buttonStyle(.plain)
         .contextMenu { FavoriteButton(kind: kind) }
-        .accessibilityLabel("\(inFavorites ? "Favorite" : "Add") \(kind.name)")
+        .accessibilityLabel(inFavorites ? "Favorite \(kind.name.translated)" : "Add \(kind.name.translated)")
     }
 }
 
@@ -284,7 +284,7 @@ private struct LensTile: View {
                 .overlay(alignment: .topTrailing) {
                     if isFavorite { Image(systemName: "heart.fill").font(.caption2).foregroundStyle(.white).shadow(radius: 2).padding(6) }
                 }
-            Text(name).font(.caption).lineLimit(1)
+            Text(name.translated).font(.caption).lineLimit(1)
         }
         // Without this, the hidden sides of a wide photo take taps meant for the next one.
         .contentShape([.interaction, .accessibility, .contextMenuPreview], .rect(cornerRadius: 14))

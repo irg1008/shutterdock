@@ -61,8 +61,9 @@ public struct ShotDetails: Equatable, Sendable {
     private func gearSection(
         _ main: [Int: TIFFReader.Entry], _ photo: [Int: TIFFReader.Entry], _ notes: MakerNotes, in file: TIFFReader
     ) -> Section {
-        let focal = focalLength.map { length in
-            "\(Self.short(length)) mm" + (fullFrameFocalLength.map { " (\($0) mm in full frame)" } ?? "")
+        let focal = focalLength.map { length -> String in
+            guard let whole = fullFrameFocalLength else { return "\(Self.short(length)) mm" }
+            return String(localized: "\(Self.short(length)) mm (\(whole) mm in full frame)", bundle: .main)
         }
         // Stored as a power of the square root of two.
         let widest = photo[0x9205].flatMap { file.fraction($0) }.map { "ƒ/\(Self.short(pow(2, $0 / 2)))" }

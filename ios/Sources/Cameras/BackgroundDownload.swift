@@ -17,12 +17,12 @@ final class BackgroundDownload {
 
     func start(_ title: String, stop: @escaping () -> Void) {
         self.stop = stop
-        progress = (0, 0, "Starting")
+        progress = (0, 0, String(localized: "Starting"))
         grace = UIApplication.shared.beginBackgroundTask { [weak self] in
             MainActor.assumeIsolated { self?.endGrace() }
         }
         guard let id, register(id) else { return }
-        let request = BGContinuedProcessingTaskRequest(identifier: id, title: title, subtitle: "Starting")
+        let request = BGContinuedProcessingTaskRequest(identifier: id, title: title, subtitle: String(localized: "Starting"))
         // Without it the download still runs while the app is open.
         try? BGTaskScheduler.shared.submit(request)
     }

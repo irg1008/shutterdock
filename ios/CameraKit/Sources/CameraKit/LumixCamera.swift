@@ -177,8 +177,7 @@ actor LumixCamera: CameraSession {
                 let fields = reply.split(separator: ",", omittingEmptySubsequences: false)
                 if fields.count > 2, fields[2].trimmingCharacters(in: .whitespaces) != "remote" {
                     throw CameraError.wrongMode(
-                        "The GX8 is in \(fields[2]) mode. End its wifi connection, then choose "
-                            + "New Connection > Remote Shooting & View."
+                        String(localized: "The GX8 is in \(String(fields[2])) mode. End its wifi connection, then choose New Connection > Remote Shooting & View.", bundle: .main)
                     )
                 }
                 return

@@ -177,7 +177,7 @@ actor NikonCamera: CameraSession {
         let reply = try await channel.packet(timeout: 30)
         guard Bytes(reply).u32(0) == expected else {
             throw CameraError.wrongMode(
-                "The camera refused the connection. Turn its wifi off and on, and make sure no other phone is using it."
+                String(localized: "The camera refused the connection. Turn its wifi off and on, and make sure no other phone is using it.", bundle: .main)
             )
         }
         return reply

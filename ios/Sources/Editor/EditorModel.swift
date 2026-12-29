@@ -91,7 +91,7 @@ final class EditorModel {
         var pasted = copied.pasted(onto: edit, caption: caption)
         if let look = pasted.look, looks.cube(look) == nil {
             pasted.look = nil
-            problem = "The copied look was deleted, so this is the rest of the edit."
+            problem = String(localized: "The copied look was deleted, so this is the rest of the edit.")
         }
         paused = [:]
         edit = pasted
@@ -174,7 +174,7 @@ final class EditorModel {
     func open(_ asset: PHAsset) async {
         guard source == nil else { return }
         guard let source = await PhotoSource.open(asset) else {
-            phase = .failed("Photos couldn't open this photo.")
+            phase = .failed(String(localized: "Photos couldn't open this photo."))
             return
         }
         let context = self.context
@@ -186,7 +186,7 @@ final class EditorModel {
             return CIImage(cgImage: pixels)
         }.value
         guard let small else {
-            phase = .failed("This iPhone can't open this photo's file.")
+            phase = .failed(String(localized: "This iPhone can't open this photo's file."))
             return
         }
         self.source = source
@@ -194,7 +194,7 @@ final class EditorModel {
         isChanged = source.isChanged
         opened = source.edit ?? PhotoEdit()
         if let look = opened.look, looks.cube(look) == nil {
-            problem = "The look used last time was deleted, so it's not shown."
+            problem = String(localized: "The look used last time was deleted, so it's not shown.")
             opened.look = nil
         }
         edit = opened

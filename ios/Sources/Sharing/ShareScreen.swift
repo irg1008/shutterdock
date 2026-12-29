@@ -37,9 +37,9 @@ struct ShareScreen: View {
 
     private var ids: [String] { assets.map(\.localIdentifier) }
     private var videos: Int { assets.count { $0.mediaType == .video } }
-    private var title: String { assets.count == 1 ? "Share" : "Share \(countText(assets.count, videos: videos))" }
+    private var title: String { assets.count == 1 ? String(localized: "Share") : String(localized: "Share \(countText(assets.count, videos: videos))") }
     private var subtitle: String {
-        guard videos == 0 else { return videos == assets.count ? "Original quality" : "Videos in original quality" }
+        guard videos == 0 else { return videos == assets.count ? String(localized: "Original quality") : String(localized: "Videos in original quality") }
         return bytes[size].map { "JPEG, " + sizeText($0) } ?? "JPEG"
     }
 
@@ -129,7 +129,7 @@ struct ShareScreen: View {
             Menu {
                 ForEach(ShareStyle.Size.allCases, id: \.self) { item in
                     Toggle(isOn: Binding { size == item } set: { _ in size = item }) {
-                        Text(item.rawValue)
+                        Text(item.rawValue.translated)
                         Text(description(of: item))
                     }
                 }
@@ -138,14 +138,14 @@ struct ShareScreen: View {
                     Image(systemName: "arrow.up.left.and.arrow.down.right").foregroundStyle(.secondary).frame(width: 24)
                     Text("Size")
                     Spacer()
-                    Text(size.rawValue).foregroundStyle(.secondary)
+                    Text(size.rawValue.translated).foregroundStyle(.secondary)
                     Image(systemName: "chevron.up.chevron.down").font(.footnote).foregroundStyle(.secondary)
                 }
                 .frame(minHeight: 50)
                 .contentShape(.rect)
             }
             .tint(.primary)
-            .accessibilityLabel("Size, \(size.rawValue)")
+            .accessibilityLabel("Size, \(size.rawValue.translated)")
             Divider()
             Toggle(isOn: $includesLocation) {
                 HStack(spacing: 12) {
@@ -167,16 +167,17 @@ struct ShareScreen: View {
             let pixels = ShareStyle(size: size).pixels(of: assets[0])
             parts.append("\(Int(pixels.width)) × \(Int(pixels.height))")
         } else if let width = size.width {
-            parts.append("\(Int(width)) wide")
+            parts.append(String(localized: "\(Int(width)) wide"))
         } else {
-            parts.append("Original")
+            parts.append(String(localized: "Original"))
         }
         if videos == 0, let bytes = bytes[size] { parts.append(sizeText(bytes)) }
         return parts.joined(separator: ", ")
     }
 
     private func sizeText(_ bytes: Int) -> String {
-        (assets.count > Self.measured ? "about " : "") + bytes.formatted(.byteCount(style: .file))
+        let size = bytes.formatted(.byteCount(style: .file))
+        return assets.count > Self.measured ? String(localized: "about \(size)") : size
     }
 
     /// Makes the files once to see how large they get.

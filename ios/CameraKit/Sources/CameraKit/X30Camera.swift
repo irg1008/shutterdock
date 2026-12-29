@@ -257,11 +257,10 @@ actor X30Camera: CameraSession {
             case 0: break
             case 1:
                 throw CameraError.wrongMode(
-                    "The camera is sending photos picked on its own screen. Start WIRELESS COMMUNICATION "
-                        + "from its shooting screen or playback menu instead."
+                    String(localized: "The camera is sending photos picked on its own screen. Start WIRELESS COMMUNICATION from its shooting screen or playback menu instead.", bundle: .main)
                 )
             case 3:
-                throw CameraError.wrongMode("The camera is in PC AUTO SAVE. Use WIRELESS COMMUNICATION instead.")
+                throw CameraError.wrongMode(String(localized: "The camera is in PC AUTO SAVE. Use WIRELESS COMMUNICATION instead.", bundle: .main))
             case let state: return state
             }
             if attempt == 5 { step(.waitingForCamera) }

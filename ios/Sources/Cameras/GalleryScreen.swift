@@ -35,7 +35,7 @@ struct GalleryScreen: View {
     }
 
     private var selectionTitle: String {
-        model.selection.isEmpty ? "Select photos" : "\(model.selection.count) selected"
+        model.selection.isEmpty ? String(localized: "Select photos") : String(localized: "\(model.selection.count) selected")
     }
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
@@ -45,7 +45,7 @@ struct GalleryScreen: View {
                     ? "line.3.horizontal.decrease" : "line.3.horizontal.decrease.circle.fill") {
                     Picker("Filter", selection: $model.filter) {
                         ForEach(GalleryModel.Filter.allCases.filter { $0 != .raw || model.brand.sendsRAW }, id: \.self) {
-                            Text($0.rawValue)
+                            Text($0.rawValue.translated)
                         }
                     }
                 }
@@ -127,7 +127,7 @@ struct GalleryScreen: View {
 
     private func selectButton(_ shot: Shot) -> some View {
         let isSelected = model.selection.contains(shot.id)
-        let noun = shot.video == nil ? "photo" : "video"
+        let noun = (shot.video == nil ? "photo" : "video").translated
         return Button(isSelected ? "Deselect \(noun)" : "Select \(noun)", systemImage: isSelected ? "circle" : "checkmark.circle") {
             withAnimation { model.isSelecting = true }
             model.toggle(shot)
@@ -178,7 +178,7 @@ private struct ShotTile: View {
             .clipped()
             .overlay { if isSelected { Color.black.opacity(0.3) } }
             .overlay(alignment: .topLeading) {
-                if shot.raw != nil { rawBadge } else if shot.video != nil { VideoBadge(text: "Video") }
+                if shot.raw != nil { rawBadge } else if shot.video != nil { VideoBadge(text: "Video".translated) }
             }
             .overlay(alignment: .bottomLeading) { if model.downloaded.contains(shot.id) { savedBadge } }
             .overlay(alignment: .bottomTrailing) { if model.isSelecting { checkmark } }
@@ -281,7 +281,7 @@ extension CameraFile.Kind {
         switch self {
         case .jpeg: "JPEG"
         case .raw: "RAW"
-        case .video: "Video"
+        case .video: "Video".translated
         }
     }
 }
@@ -375,8 +375,8 @@ struct DownloadBar: View {
         let time = Duration.seconds(max(1, estimate.seconds.rounded()))
             .formatted(.units(allowed: [.hours, .minutes, .seconds], width: .narrow, maximumUnitCount: 2))
         // The time wouldn't fit after this.
-        if files.contains(where: \.isFromRAW) { return "From RAW, \(exact ? "" : "about ")\(size)" }
-        return "\(exact ? "" : "About ")\(size), \(time)"
+        if files.contains(where: \.isFromRAW) { return exact ? String(localized: "From RAW, \(size)") : String(localized: "From RAW, about \(size)") }
+        return exact ? "\(size), \(time)" : String(localized: "About \(size), \(time)")
     }
 
     private var formatMenu: some View {
@@ -468,7 +468,7 @@ struct DownloadBar: View {
                     if let speed = transfer.speed { Text("\(Int64(speed).formatted(.byteCount(style: .file)))/s") }
                 }
                 ProgressView(value: transfer.fraction)
-                Text(transfer.total == 0 ? "Getting ready" : "\(amounts[0]) of \(transfer.isExact ? "" : "about ")\(amounts[1])")
+                Text(transfer.total == 0 ? "Getting ready" : transfer.isExact ? "\(amounts[0]) of \(amounts[1])" : "\(amounts[0]) of about \(amounts[1])")
             }
             .font(.footnote)
             .foregroundStyle(.secondary)

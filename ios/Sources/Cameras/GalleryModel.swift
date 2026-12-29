@@ -3,8 +3,8 @@ import Photos
 import SwiftUI
 
 func dayTitle(_ date: Date) -> String {
-    if Calendar.current.isDateInToday(date) { return "Today" }
-    if Calendar.current.isDateInYesterday(date) { return "Yesterday" }
+    if Calendar.current.isDateInToday(date) { return String(localized: "Today") }
+    if Calendar.current.isDateInYesterday(date) { return String(localized: "Yesterday") }
     return date.formatted(.dateTime.weekday(.wide).day().month(.wide).year())
 }
 
@@ -27,7 +27,7 @@ final class GalleryModel {
         var shots: [Shot]
         /// The GX8 doesn't say when its photos were taken.
         var title: String {
-            id == .distantPast ? "Newest first" : dayTitle(id)
+            id == .distantPast ? String(localized: "Newest first") : dayTitle(id)
         }
     }
 
@@ -60,7 +60,7 @@ final class GalleryModel {
     let brand: Brand
     /// Such as "Nikon D5300", once the camera or a photo says it.
     private(set) var cameraName: String?
-    private(set) var phase = Phase.connecting("Reaching the camera…")
+    private(set) var phase = Phase.connecting(String(localized: "Reaching the camera…"))
     private(set) var shots: [Shot] = []
     private(set) var days: [Day] = []
     private(set) var reachedEnd = false
@@ -116,7 +116,7 @@ final class GalleryModel {
         guard session == nil else { return false }
         let session = ShutterDockApp.session(for: brand)
         self.session = session
-        phase = .connecting("Reaching the camera…")
+        phase = .connecting(String(localized: "Reaching the camera…"))
         shots = []
         days = []
         reachedEnd = false
@@ -138,7 +138,7 @@ final class GalleryModel {
             guard self.session === session else { return false }
             await session.disconnect()
             self.session = nil
-            phase = .failed(error is CancellationError ? "Connecting was stopped." : error.localizedDescription)
+            phase = .failed(error is CancellationError ? String(localized: "Connecting was stopped.") : error.localizedDescription)
             return false
         }
     }
@@ -157,9 +157,9 @@ final class GalleryModel {
         case .failed, .ready: return
         }
         switch step {
-        case .reaching: phase = .connecting("Reaching the camera…")
+        case .reaching: phase = .connecting(String(localized: "Reaching the camera…"))
         case .waitingForCamera: phase = .checkCamera
-        case .preparing: phase = .connecting("Reading the photos…")
+        case .preparing: phase = .connecting(String(localized: "Reading the photos…"))
         }
     }
 
@@ -346,7 +346,7 @@ final class GalleryModel {
             return
         }
         guard !wanted.isEmpty else {
-            notice = Notice(text: "Nothing new on the camera", isError: false)
+            notice = Notice(text: String(localized: "Nothing new on the camera"), isError: false)
             rememberSeen()
             return
         }
@@ -393,7 +393,7 @@ final class GalleryModel {
     /// Returns whether everything was saved.
     private func run(_ wanted: [Shot], _ format: DownloadFormat, _ session: any CameraSession) async -> Bool {
         guard await PhotoLibrary.requestAccess() else {
-            notice = Notice(text: "Allow \(appName) to use Photos in Settings, then download again.", isError: true)
+            notice = Notice(text: String(localized: "Allow \(appName) to use Photos in Settings, then download again."), isError: true)
             return false
         }
         var count = 0
@@ -403,7 +403,7 @@ final class GalleryModel {
         let sizes = wanted.map { sized($0.files(for: format)) }
         transfer = Transfer(count: wanted.count, isExact: sizes.joined().allSatisfy { $0.size != nil })
         let background = BackgroundDownload.shared
-        background.start("Photos from \(title)") { [weak self] in self?.cancelDownload() }
+        background.start(String(localized: "Photos from \(title)")) { [weak self] in self?.cancelDownload() }
         defer { background.finish(isComplete: count == wanted.count) }
         var index = 0
         var lost = 0
@@ -411,7 +411,7 @@ final class GalleryModel {
             let shot = wanted[index]
             transfer?.number = index + 1
             background.update(
-                done: transfer?.done ?? 0, total: transfer?.total ?? 0, text: "\(index + 1) of \(wanted.count)"
+                done: transfer?.done ?? 0, total: transfer?.total ?? 0, text: String(localized: "\(index + 1) of \(wanted.count)")
             )
             let later = brand.estimate(Array(sizes[(index + 1)...].joined())).bytes
             let finished = transfer?.finished ?? 0
@@ -447,19 +447,19 @@ final class GalleryModel {
     }
 
     private func finish(saved: Int, videos: Int, of count: Int, reduced: Bool, problem: (any Error)?) {
-        let result = "\(countText(saved, videos: videos)) saved"
+        let result = String(localized: "\(countText(saved, videos: videos)) saved")
         if let problem {
-            notice = Notice(text: "\(result), \(count - saved) left. \(problem.localizedDescription)", isError: true)
+            notice = Notice(text: String(localized: "\(result), \(count - saved) left. \(problem.localizedDescription)"), isError: true)
         } else if saved < count {
-            notice = Notice(text: "Stopped. \(result).", isError: false)
+            notice = Notice(text: String(localized: "Stopped. \(result)."), isError: false)
         } else if reduced, brand == .fujifilm {
             notice = Notice(
-                text: "\(result), but smaller than the originals. Turn off RESIZE IMAGE FOR SMARTPHONE on the camera.",
+                text: String(localized: "\(result), but smaller than the originals. Turn off RESIZE IMAGE FOR SMARTPHONE on the camera."),
                 isError: true
             )
         } else if reduced, brand != .fujifilm {
             notice = Notice(
-                text: "\(result). Some are smaller copies, because this iPhone can't convert their RAW files.",
+                text: String(localized: "\(result). Some are smaller copies, because this iPhone can't convert their RAW files."),
                 isError: true
             )
         } else {
@@ -529,7 +529,7 @@ final class GalleryModel {
         if let total = received.total { next.currentTotal = total }
         next.speed = Double(received.done) / max(seconds, 0.001)
         transfer = next
-        BackgroundDownload.shared.update(done: next.done, total: next.total, text: "\(next.number) of \(next.count)")
+        BackgroundDownload.shared.update(done: next.done, total: next.total, text: String(localized: "\(next.number) of \(next.count)"))
     }
 
     // MARK: - Sizes

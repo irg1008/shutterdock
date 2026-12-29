@@ -20,7 +20,7 @@ struct LibraryScreen: View {
             Group {
                 if library.access == .authorized {
                     if let downloads = library.downloads {
-                        AlbumPhotos(title: "Library", album: downloads, isDownloads: true, pick: { isPicking = true }, isSelecting: $isSelecting) { albumRow }
+                        AlbumPhotos(title: String(localized: "Library"), album: downloads, isDownloads: true, pick: { isPicking = true }, isSelecting: $isSelecting) { albumRow }
                     } else {
                         ContentUnavailableView {
                             Label("No photos yet", systemImage: "photo.on.rectangle.angled")
@@ -206,7 +206,7 @@ struct CameraPhotos: View {
 
     var body: some View {
         if let downloads = library.downloads {
-            AlbumPhotos(title: camera.name, album: downloads, isDownloads: true, camera: camera.name, isSelecting: $isSelecting) { EmptyView() }
+            AlbumPhotos(title: camera.name.translated, album: downloads, isDownloads: true, camera: camera.name, isSelecting: $isSelecting) { EmptyView() }
                 .navigationBarTitleDisplayMode(.inline)
         }
     }
@@ -331,7 +331,7 @@ private struct AlbumPhotos<Header: View>: View {
             }
             if groups.isEmpty {
                 ContentUnavailableView("No photos", systemImage: "photo", description: Text(
-                    shown != .all ? "Nothing here is \"\(shown.rawValue.lowercased())\"." : isDownloads ? "Download some from a camera." : "In Library, tap Select to add photos to this album."
+                    shown != .all ? "Nothing here is \"\(shown.rawValue.translated.lowercased())\"." : isDownloads ? "Download some from a camera." : "In Library, tap Select to add photos to this album."
                 ))
             }
         }
@@ -339,7 +339,7 @@ private struct AlbumPhotos<Header: View>: View {
 
     private var screen: some View {
         grid
-            .navigationTitle(isSelecting ? "\(selection.count) selected" : title)
+            .navigationTitle(isSelecting ? String(localized: "\(selection.count) selected") : title)
             .toolbarTitleDisplayMode(isSelecting || !isDownloads || camera != nil ? .inline : .automatic)
             .navigationBarBackButtonHidden(isSelecting)
             .toolbarVisibility(isSelecting ? .hidden : .automatic, for: .tabBar)
@@ -430,9 +430,9 @@ private struct AlbumPhotos<Header: View>: View {
 
     private func title(of asset: PHAsset, _ cameras: [String: String]) -> String {
         switch grouping {
-        case .day: asset.creationDate.map(dayTitle) ?? "No date"
-        case .month: asset.creationDate?.formatted(.dateTime.month(.wide).year()) ?? "No date"
-        case .camera: cameras[asset.localIdentifier] ?? "Other cameras"
+        case .day: asset.creationDate.map(dayTitle) ?? String(localized: "No date")
+        case .month: asset.creationDate?.formatted(.dateTime.month(.wide).year()) ?? String(localized: "No date")
+        case .camera: (cameras[asset.localIdentifier] ?? "Other cameras").translated
         case .none: ""
         }
     }
@@ -472,8 +472,17 @@ private struct AlbumPhotos<Header: View>: View {
                 }
             }
             .accessibilityElement()
-            .accessibilityLabel("\(asset.mediaType == .video ? "Video" : "Photo"), \(asset.creationDate?.formatted(date: .abbreviated, time: .shortened) ?? "")\(isEdited ? ", edited" : "")\(isPosted ? ", posted" : "")\(hasNote ? ", with a note" : "")")
+            .accessibilityLabel(label(of: asset, isEdited: isEdited, isPosted: isPosted, hasNote: hasNote))
             .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
+    }
+
+    /// Such as "Photo, 1 May 2026 at 10:00, edited".
+    private func label(of asset: PHAsset, isEdited: Bool, isPosted: Bool, hasNote: Bool) -> String {
+        var parts = [(asset.mediaType == .video ? "Video" : "Photo").translated, asset.creationDate?.formatted(date: .abbreviated, time: .shortened) ?? ""]
+        if isEdited { parts.append(String(localized: "edited")) }
+        if isPosted { parts.append(String(localized: "posted")) }
+        if hasNote { parts.append(String(localized: "with a note")) }
+        return parts.joined(separator: ", ")
     }
 
     private var selected: [PHAsset] { assets.filter { selection.contains($0.localIdentifier) } }
@@ -517,10 +526,10 @@ private struct AlbumPhotos<Header: View>: View {
 
     @ViewBuilder private var filters: some View {
         Picker("Show", selection: $shown) {
-            ForEach(Shown.allCases, id: \.self) { Label($0.rawValue, systemImage: $0.symbol) }
+            ForEach(Shown.allCases, id: \.self) { Label($0.rawValue.translated, systemImage: $0.symbol) }
         }
         Picker("Group by", selection: Binding { grouping } set: { chosenGrouping = $0 }) {
-            ForEach(Grouping.allCases.filter { camera == nil || $0 != .camera }, id: \.self) { Text($0.rawValue) }
+            ForEach(Grouping.allCases.filter { camera == nil || $0 != .camera }, id: \.self) { Text($0.rawValue.translated) }
         }
     }
 
@@ -528,7 +537,7 @@ private struct AlbumPhotos<Header: View>: View {
     @ViewBuilder private func photoMenu(_ asset: PHAsset) -> some View {
         let id = asset.localIdentifier
         if isSelecting {
-            SelectButton(id: id, noun: asset.mediaType == .video ? "video" : "photo", selection: $selection)
+            SelectButton(id: id, noun: (asset.mediaType == .video ? "video" : "photo").translated, selection: $selection)
         } else {
             Button("Share", systemImage: "square.and.arrow.up") { sharing = SharedPhotos(assets: [asset]) }
             if asset.mediaType == .image {
@@ -566,7 +575,7 @@ private struct AlbumPhotos<Header: View>: View {
         editsNext = nil
     }
 
-    private var removeTitle: String { isDownloads ? "Remove from \(appName)" : "Remove from album" }
+    private var removeTitle: String { isDownloads ? String(localized: "Remove from \(appName)") : String(localized: "Remove from album") }
 
     private func removeSelected() {
         if isDownloads { return act { try await PhotoLibrary.forget($0) } }
@@ -861,7 +870,7 @@ private struct AssetViewer: View {
         } else {
             rows.append(("Dimensions", sizeText(asset.pixelWidth, asset.pixelHeight)))
         }
-        if let text = edits.text(for: asset) { rows.append(("Edited", text)) }
+        if let text = edits.text(for: asset) { rows.append(("Changes", text)) }
         return rows
     }
 }

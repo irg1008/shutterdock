@@ -2,6 +2,18 @@
 
 Versions follow [semantic versioning](https://semver.org): the last number is for fixes, the middle one for new features. 1.0.0 will be the first App Store version. The number in brackets inside the app is the build.
 
+## 0.5.0
+
+### New
+
+- Curves for light, red, green and blue, drawn over the photo.
+- Whites, blacks and clarity.
+- Undo and redo every step of an edit.
+- Copy an edit and paste it onto one photo or many. Each photo keeps its own crop.
+- "Go back to the originals" for many photos at once.
+- Settings, with the app icon, access, help and privacy.
+- The app speaks Spanish when the iPhone does.
+
 ## 0.4.0
 
 ### New

@@ -239,7 +239,7 @@ private struct ToolBar: View {
                 Button { withAnimation(.snappy) { tool = item } } label: {
                     VStack(spacing: 3) {
                         Image(systemName: item.symbol).font(.system(size: 20, weight: .medium)).frame(height: 24)
-                        Text(item.rawValue).font(.caption2.weight(.semibold))
+                        Text(item.rawValue.translated).font(.caption2.weight(.semibold))
                     }
                     .foregroundStyle(isOn ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
                     .frame(width: 56, height: 52)
@@ -249,7 +249,7 @@ private struct ToolBar: View {
                     .contentShape(.capsule)
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(item.rawValue)
+                .accessibilityLabel(item.rawValue.translated)
                 .accessibilityAddTraits(isOn ? .isSelected : [])
             }
         }
@@ -407,12 +407,12 @@ private struct LooksTool: View {
             .frame(width: 68, height: 68)
             .clipShape(.rect(cornerRadius: 14))
             .overlay { if isOn { RoundedRectangle(cornerRadius: 14).strokeBorder(.tint, lineWidth: 3) } }
-            Text(name).font(.caption.weight(isOn ? .semibold : .regular)).lineLimit(1).frame(width: 68)
+            Text(name.translated).font(.caption.weight(isOn ? .semibold : .regular)).lineLimit(1).frame(width: 68)
         }
         // Without this, the hidden sides of a wide photo take taps meant for the next look.
         .contentShape([.interaction, .accessibility], .rect)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(name == "Add" ? "Add a look" : name == "None" ? "No look" : "Look \(name)")
+        .accessibilityLabel(name == "Add" ? "Add a look" : name == "None" ? "No look" : "Look \(name.translated)")
         .accessibilityAddTraits(isOn ? [.isButton, .isSelected] : .isButton)
     }
 
@@ -500,7 +500,7 @@ private struct AdjustTool: View {
                         Circle().fill(.tint).frame(width: 8, height: 8)
                     }
                 }
-            Text(name).font(.caption).lineLimit(1)
+            Text(name.translated).font(.caption).lineLimit(1)
         }
         .frame(width: 74)
         .foregroundStyle(isOn ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
@@ -581,7 +581,7 @@ private struct CropTool: View {
                     Button("Flip", systemImage: "arrow.left.and.right.righttriangle.left.righttriangle.right") { crop.isFlipped.toggle() }
                         .padding(.trailing, 6)
                     ForEach(Self.shapes, id: \.name) { shape in
-                        Button { crop.aspect = shape.aspect } label: { Text(shape.name).labelStyle(.titleOnly) }
+                        Button { crop.aspect = shape.aspect } label: { Text(shape.name.translated).labelStyle(.titleOnly) }
                             .tint(crop.aspect == shape.aspect ? .orange : .primary)
                             .accessibilityAddTraits(crop.aspect == shape.aspect ? .isSelected : [])
                     }
@@ -593,7 +593,7 @@ private struct CropTool: View {
             .scrollIndicators(.hidden)
             HStack(spacing: 8) {
                 ForEach(Slant.allCases, id: \.self) { item in
-                    Button(item.rawValue, systemImage: item.symbol) { slant = item }
+                    Button(item.rawValue.translated, systemImage: item.symbol) { slant = item }
                         .tint(slant == item ? .orange : .primary)
                         .accessibilityAddTraits(slant == item ? .isSelected : [])
                 }
@@ -640,7 +640,7 @@ private struct FrameTool: View {
     }
 
     private func choice(_ name: String, isOn: Bool, pick: @escaping () -> Void) -> some View {
-        Button(name) { withAnimation(.snappy) { pick() } }
+        Button(name.translated) { withAnimation(.snappy) { pick() } }
             .tint(isOn ? .orange : .primary)
             .accessibilityAddTraits(isOn ? .isSelected : [])
     }
@@ -687,7 +687,7 @@ struct LabeledSlider: View {
     }
 
     private var number: String {
-        if isPaused { return "Off" }
+        if isPaused { return "Off".translated }
         let value = model.edit[keyPath: path]
         let shown = unit.isEmpty ? value * 100 : value
         return (shown > 0.5 && range.lowerBound < 0 ? "+" : "") + shown.formatted(.number.precision(.fractionLength(0))) + unit
@@ -696,7 +696,7 @@ struct LabeledSlider: View {
     var body: some View {
         HStack(spacing: 14) {
             Slider(value: Binding { model.edit[keyPath: path] } set: { slide(to: $0) }, in: range) {
-                Text(name)
+                Text(name.translated)
             } onEditingChanged: { isTouched in
                 guard isTouched else { return }
                 // The first of two taps has the value from before both.
@@ -709,7 +709,7 @@ struct LabeledSlider: View {
                 .font(.subheadline.weight(.medium))
                 .monospacedDigit()
                 .frame(width: 48, alignment: .trailing)
-                .accessibilityLabel(isPaused ? "Turn \(name) on" : "Set \(name) back")
+                .accessibilityLabel(isPaused ? "Turn \(name.translated) on" : "Set \(name.translated) back")
         }
         .frame(height: 32)
         .padding(.horizontal)

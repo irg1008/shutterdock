@@ -240,16 +240,18 @@ public enum CameraError: LocalizedError, Equatable {
     public var errorDescription: String? {
         switch self {
         case .unreachable:
-            "The camera isn't answering. Check that this iPhone is on the camera's wifi, that any VPN is off, "
-                + "and that Local Network is allowed for this app in Settings."
-        case .notAllowed: "The camera didn't allow the connection. Press OK on the camera and try again."
+            String(localized: """
+                The camera isn't answering. Check that this iPhone is on the camera's wifi, that any VPN is off, \
+                and that Local Network is allowed for this app in Settings.
+                """, bundle: .main)
+        case .notAllowed: String(localized: "The camera didn't allow the connection. Press OK on the camera and try again.", bundle: .main)
         case .wrongMode(let help): help
-        case .connectionLost: "The connection to the camera was lost."
-        case .refused(let detail): "The camera refused a request (\(detail))."
-        case .incomplete(let name): "\(name) didn't arrive complete."
+        case .connectionLost: String(localized: "The connection to the camera was lost.", bundle: .main)
+        case .refused(let detail): String(localized: "The camera refused a request (\(detail)).", bundle: .main)
+        case .incomplete(let name): String(localized: "\(name) didn't arrive complete.", bundle: .main)
         case .noJPEG(let name):
-            "\(name) can't be made from its RAW file on this iPhone. Choose RAW to get the original."
-        case .tooLarge(let name): "\(name) is over 4 GB, too large for this camera to send over wifi."
+            String(localized: "\(name) can't be made from its RAW file on this iPhone. Choose RAW to get the original.", bundle: .main)
+        case .tooLarge(let name): String(localized: "\(name) is over 4 GB, too large for this camera to send over wifi.", bundle: .main)
         }
     }
 }
