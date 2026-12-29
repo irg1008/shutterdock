@@ -234,8 +234,9 @@ private struct LookShow: View {
     private var comparison: some View {
         Color.clear
             .frame(maxWidth: .infinity, minHeight: 260, maxHeight: .infinity)
-            .overlay { Image(.proSample).resizable().scaledToFill() }
-            .overlay {
+            // Along the bottom, so that taller screens show more sky and never less of the house.
+            .overlay(alignment: .bottom) { Image(.proSample).resizable().scaledToFill() }
+            .overlay(alignment: .bottom) {
                 if let shown, let after = large[shown.id] ?? small[shown.id] {
                     Image(decorative: after, scale: 1).resizable().scaledToFill()
                 }
@@ -245,7 +246,7 @@ private struct LookShow: View {
             .overlay {
                 GeometryReader { area in
                     Image(.proSample).resizable().scaledToFill()
-                        .frame(width: area.size.width, height: area.size.height)
+                        .frame(width: area.size.width, height: area.size.height, alignment: .bottom)
                         .clipShape(Part(share: split))
                     Rectangle().fill(.white).frame(width: 2)
                         .overlay {
