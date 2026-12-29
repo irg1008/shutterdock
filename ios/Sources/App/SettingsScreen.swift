@@ -53,7 +53,7 @@ struct SettingsScreen: View {
                 } header: {
                     Text("Privacy")
                 } footer: {
-                    Text("\(appName) has no account, no ads and no tracking. It only talks to your cameras, over their own wifi, and sends nothing to anyone. Photos leave your iPhone only when you share them.")
+                    Text("\(appName) has no account, no ads and no tracking. It only talks to your cameras, over their own wifi, and to Apple if you buy something. Photos leave your iPhone only when you share them.")
                 }
                 Section {
                     link("Source code and license", "chevron.left.forwardslash.chevron.right", "")

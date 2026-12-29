@@ -9,6 +9,7 @@ Last changed on 29 December 2026.
 | Photos and videos | From your camera to your iPhone, over the camera's own wifi. They leave your iPhone only when you share them. |
 | Edits, looks, notes and links to posts | They stay on your iPhone. |
 | Settings | They stay on your iPhone. |
+| Purchases | Apple handles them with your Apple Account. We never see your name or how you pay. |
 
 If you use iCloud Photos or iPhone backups, Apple keeps copies there under your own Apple account, as with any other app. We never see them.
 

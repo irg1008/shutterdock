@@ -36,14 +36,12 @@ extension LibraryModel {
     /// Other apps get the photo that was held. The albums here get all of them.
     func drag(_ photos: [String], holding asset: PHAsset) -> NSItemProvider {
         if dragged?.photos == photos { dragged?.holders += 1 } else { dragged = DraggedPhotos(photos: photos) }
-        log.info("drag: \(photos.count) photos, asked \(self.dragged?.holders ?? 0) times")
         let provider = DragProvider { [weak self, id = dragged?.id] in
             Task { @MainActor [weak self] in
                 // A photo that was just let go can still be on its way into an album.
                 try? await Task.sleep(for: .seconds(0.5))
                 guard let self, self.dragged?.id == id else { return }
                 self.dragged?.holders -= 1
-                log.info("drag: \(self.dragged?.holders ?? 0) left")
                 if self.dragged?.holders == 0 {
                     // Not after a long press that only opened a menu, since that would take the menu away.
                     if self.dragged?.isMoving == true { self.drags += 1 }
@@ -58,7 +56,6 @@ extension LibraryModel {
 
 private extension LibraryModel {
     func drop() -> Bool {
-        log.info("drag: dropped, known \(self.dragged != nil), over an album \(self.dragged?.target != nil)")
         guard let dragged, let target = dragged.target else { return false }
         self.dragged = nil
         drags += 1
@@ -67,7 +64,6 @@ private extension LibraryModel {
     }
 }
 
-private let log = Logger(subsystem: "com.shutterdock.app", category: "drag")
 private let photoTypes: [UTType] = [.image, .movie]
 
 extension View {
@@ -116,11 +112,9 @@ private struct PhotoTarget: ViewModifier {
 
         func validateDrop(info: DropInfo) -> Bool { library.dragged != nil }
         func dropEntered(info: DropInfo) {
-            log.info("drag: over an album, known \(library.dragged != nil)")
             library.dragged?.target = .init(id: id, take: take)
         }
         func dropExited(info: DropInfo) {
-            log.info("drag: left an album")
             if library.dragged?.target?.id == id { library.dragged?.target = nil }
         }
         func dropUpdated(info: DropInfo) -> DropProposal? { DropProposal(operation: .copy) }
