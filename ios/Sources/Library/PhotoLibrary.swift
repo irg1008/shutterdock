@@ -265,7 +265,7 @@ nonisolated enum PhotoLibrary {
             .enumerateObjects { list, _, _ in
                 if let title = list.localizedTitle, found[title] == nil { found[title] = list }
             }
-        // The app was called ShutterDock until 0.6, and its albums are still in that folder.
+        // The app was called ShutterDock until 0.5, and its albums are still in that folder.
         return found[appName] ?? found["ShutterDock"]
     }
 

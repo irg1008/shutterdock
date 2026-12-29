@@ -374,7 +374,8 @@ struct LinkOffer: View {
             .minimumScaleFactor(0.8)
             Spacer(minLength: 0)
             Button("Add link", action: add).font(.subheadline.weight(.semibold)).buttonStyle(.glass)
-            Button("Close", systemImage: "xmark", action: close).labelStyle(.iconOnly).buttonStyle(.plain).frame(width: 30, height: 44)
+            Button(action: close) { Image(systemName: "xmark").frame(width: 36, height: 44).contentShape(.rect) }
+                .buttonStyle(.plain).accessibilityLabel("Close")
         }
         .padding(.leading, 12)
         .padding(.trailing, 8)

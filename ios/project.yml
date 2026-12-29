@@ -26,7 +26,7 @@ targets:
       base:
         # Never change this: iOS would treat a new value as a different app and lose its data.
         PRODUCT_BUNDLE_IDENTIFIER: com.sunpier.app
-        MARKETING_VERSION: "0.6.0"
+        MARKETING_VERSION: "1.0.0"
         CURRENT_PROJECT_VERSION: "1"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES: AppIconDark AppIconLight AppIconOcean

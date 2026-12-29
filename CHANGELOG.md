@@ -1,8 +1,8 @@
 # What's new
 
-Versions follow [semantic versioning](https://semver.org): the last number is for fixes, the middle one for new features. 1.0.0 will be the first App Store version. The number in brackets inside the app is the build.
+Versions follow [semantic versioning](https://semver.org): the last number is for fixes, the middle one for new features. 1.0.0 is the first App Store version. The number in brackets inside the app is the build.
 
-## 0.6.0
+## 1.0.0
 
 **ShutterDock is now called Sunpier.** It installs next to the old app. Your photos and albums are in Apple Photos and show up by themselves. For your posts and notes, save them to a file in the old app's Library menu and open that file in the new one, then delete the old app.
 
@@ -11,6 +11,7 @@ Versions follow [semantic versioning](https://semver.org): the last number is fo
 - Edit many photos at once: select them, tap Edit, and swipe between them. A tick decides whether a change goes to all photos or only to the one on screen. Every photo keeps its earlier edits and its own crop.
 - Auto, in Adjust, balances light and color with one tap, and a slider sets how much. You can still change everything after it. With many photos, each gets its own balance.
 - Eight film looks of our own, from soft negatives to hard black and white.
+- Sunpier Pro, in the App Store version: the film looks and changing many photos at once. Everything else is free.
 - Filter the Library by camera, lens, look, RAW or video, and combine filters.
 - Open a photo from the Share menu of Files, or of Apple Photos, without making a second copy.
 - Drag across photos to select many, in the Library and in a camera's gallery.
@@ -35,7 +36,7 @@ Versions follow [semantic versioning](https://semver.org): the last number is fo
 - In light mode, the Library no longer turns black for a moment when the editor opens.
 - A photo let go over an album always goes into it.
 
-- Only photos that ShutterDock changed count as edited, not portraits straight from the iPhone's camera.
+- Only photos that Sunpier changed count as edited, not portraits straight from the iPhone's camera.
 - The titles of Cameras and Library start large on the page, and stay on the left of the bar while scrolling.
 - Albums are no longer cut off when you hold them, or hold a photo over them.
 - The ticks on chosen photos are always orange.
