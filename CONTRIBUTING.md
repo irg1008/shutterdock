@@ -18,6 +18,7 @@ ShutterDock may be sold on the App Store later, while its [license](LICENSE.md) 
 - [docs/app.md](docs/app.md) explains how the app works, and [docs/cameras.md](docs/cameras.md) how the cameras do.
 - You need a Mac with Xcode 26 and [XcodeGen](https://github.com/yonaskolb/XcodeGen). Run `xcodegen` in `ios/` to make the project.
 - Run the tests in `ios/CameraKit` with `swift test`. GitHub runs them for each pull request, together with the screen tests against simulated cameras.
+- The tests of a pull request from outside start once the maintainer approves them. Only the maintainer merges, after reading the change.
 
 ## Branches and releases
 

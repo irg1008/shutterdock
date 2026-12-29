@@ -544,7 +544,7 @@ final class ScreensTest: XCTestCase {
         // Moves Golden, the first one, below Cool.
         handles.element(boundBy: 0).press(forDuration: 1, thenDragTo: handles.element(boundBy: 2))
         Thread.sleep(forTimeInterval: 1)
-        app.navigationBars.buttons.firstMatch.tap()
+        app.navigationBars["Your favorites"].buttons.firstMatch.tap()
 
         // A look that isn't a favorite still shows in the row while it's in use.
         XCTAssert(app.buttons["Vivid"].waitForExistence(timeout: 10))
@@ -599,6 +599,8 @@ final class ScreensTest: XCTestCase {
         for _ in 0..<4 where app.navigationBars["Detalles"].exists { app.swipeDown(velocity: .fast) }
         app.buttons["Editar"].tap()
         waitUntilEnabled(app.buttons["Filtro Dorado"])
+        // It used to hide behind a second menu.
+        XCTAssert(app.buttons["Guardar"].isHittable)
         shot("98-es-editor")
         app.buttons["Ajustar"].tap()
         shot("99-es-adjust")

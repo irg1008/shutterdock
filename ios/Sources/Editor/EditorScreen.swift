@@ -104,7 +104,8 @@ struct EditorScreen: View {
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
         ToolbarItem(placement: .cancellationAction) {
-            Button("Cancel", role: .cancel) { if model.hasChanges { asksDiscard = true } else { dismiss() } }
+            // A symbol, since "Cancelar" next to "Guardar" doesn't fit on a small iPhone.
+            Button("Cancel", systemImage: "xmark", role: .cancel) { if model.hasChanges { asksDiscard = true } else { dismiss() } }
                 .disabled(model.phase == .saving)
                 .confirmationDialog("Discard your changes?", isPresented: $asksDiscard, titleVisibility: .visible) {
                     Button("Discard changes", role: .destructive) { dismiss() }

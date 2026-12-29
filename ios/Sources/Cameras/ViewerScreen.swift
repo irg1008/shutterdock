@@ -57,6 +57,7 @@ struct PagedPhotos<Page: View>: View {
     /// False until the current photo is really the one on screen.
     @State private var isPlaced = false
     @State private var hasStarted = false
+    @State private var isScrolling = false
 
     private struct Place: Equatable {
         let page: Int
@@ -87,7 +88,15 @@ struct PagedPhotos<Page: View>: View {
             return Place(page: width > 0 ? Int((scroll.contentOffset.x / width).rounded()) : 0, width: width)
         } action: { _, new in
             place = new
-            if isPlaced, let shown { current = shown }
+            guard isPlaced, let shown, shown != current else { return }
+            // Closing the editor or a longer list can move the photos too, and only a swipe picks another one.
+            if isScrolling { current = shown } else { isPlaced = false }
+        }
+        .onScrollPhaseChange { _, new in
+            isScrolling = new != .idle
+            // A finger wins over the photo that this still scrolls to.
+            if new == .interacting, hasStarted { isPlaced = true }
+            if new == .idle, isPlaced, let shown { current = shown }
         }
         .opacity(hasStarted ? 1 : 0)
         .onChange(of: current) { if current != shown { isPlaced = false } }
@@ -101,16 +110,17 @@ struct PagedPhotos<Page: View>: View {
     private func goToCurrent() async {
         guard !isPlaced else { return }
         var arrivals = 0
-        for _ in 0..<60 {
-            // Another photo can be picked while this still scrolls to the last one.
-            guard let current, let index = ids.firstIndex(of: current) else { return }
-            if place.width > 0 {
+        for attempt in 0... {
+            // Another photo can be picked while this still scrolls to the last one, and a new one can still be missing here.
+            if place.width > 0, let current, let index = ids.firstIndex(of: current) {
                 arrivals = place.page == index ? arrivals + 1 : 0
                 // A scroll that was asked for just before can still move it away, so it has to stay there.
                 if arrivals == 2 { break }
-                if arrivals == 0 { position.scrollTo(x: Double(index) * place.width) }
+                // Never the same place twice in a row, since asking for that again does nothing.
+                if arrivals == 0 { position.scrollTo(x: Double(index) * place.width + (attempt.isMultiple(of: 2) ? 0 : 0.01)) }
             }
-            try? await Task.sleep(for: .milliseconds(30))
+            if attempt == 60 { hasStarted = true }
+            try? await Task.sleep(for: .milliseconds(attempt < 60 ? 30 : 300))
             if Task.isCancelled { return }
         }
         isPlaced = true
