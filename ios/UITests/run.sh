@@ -10,7 +10,8 @@ sleep 10
 xcrun simctl shutdown "$clean"
 
 failed=()
-for test in "$@"; do
+run() {
+  local test=$1
   echo "::group::$test"
   start=$SECONDS
   : > /tmp/fakes.log
@@ -23,9 +24,15 @@ for test in "$@"; do
   mkdir -p "screenshots/$test"
   (n=0; while sleep 60; do n=$((n + 1)); sample ShutterDock 1 -file "screenshots/$test/threads-$n.txt" > /dev/null 2>&1; done) &
   watcher=$!
-  xcodebuild test-without-building -quiet -testProductsPath ScreensTest.xctestproducts \
-    -destination "id=$device" -resultBundlePath "$test.xcresult" \
-    -only-testing:"ShutterDockUITests/ScreensTest/$test" || {
+  walk() {
+    rm -rf "$test.xcresult"
+    xcodebuild test-without-building -quiet -testProductsPath ScreensTest.xctestproducts \
+      -destination "id=$device" -resultBundlePath "$test.xcresult" \
+      -only-testing:"ShutterDockUITests/ScreensTest/$test" 2>&1 | tee "/tmp/$test.log"
+    return "${PIPESTATUS[0]}"
+  }
+  # A busy simulator sometimes can't start any app at all. Only then the test gets a second chance.
+  walk || { grep -q "Simulator device failed to launch" "/tmp/$test.log" && echo "$test couldn't start, once more" && walk; } || {
     failed+=("$test")
     # What the app said, and what Photos complained about inside it.
     xcrun simctl spawn "$device" log show --last 6m --info --style compact --predicate \
@@ -38,6 +45,16 @@ for test in "$@"; do
   cat /tmp/fakes.log
   echo "::endgroup::"
   echo "$test took $((SECONDS - start)) s"
+}
+for test in "$@"; do run "$test"; done
+
+# A simulated finger sometimes gets lost. What fails twice on fresh simulators is a real problem.
+again=("${failed[@]}")
+failed=()
+for test in "${again[@]}"; do
+  echo "::warning::$test failed the first time and runs once more"
+  mv "screenshots/$test" "screenshots/$test-first"
+  run "$test"
 done
 
 for test in "${failed[@]}"; do

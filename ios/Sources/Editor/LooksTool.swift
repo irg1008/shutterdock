@@ -59,7 +59,6 @@ private struct LookPicker: View {
     @AppStorage("lookFavorites") private var favorites = LookFavorites()
     @State private var isImporting = false
     @State private var isNaming = false
-    @State private var name = ""
     @State private var problem: String?
     @State private var search = ""
     @State private var dragged: Look.ID?
@@ -107,13 +106,8 @@ private struct LookPicker: View {
         .fileImporter(isPresented: $isImporting, allowedContentTypes: [UTType(filenameExtension: "cube") ?? .data, .data]) {
             if case .success(let file) = $0 { open(file) }
         }
-        .alert("Name this look", isPresented: $isNaming) {
-            TextField("Name", text: $name)
-            Button("Cancel", role: .cancel) { name = "" }
-            Button("Save", action: save)
-        } message: {
-            Text("It keeps light and color, not effects, sharpness or cropping.")
-        }
+        // Not an alert: over a list with a search field, iOS closes it as soon as the keyboard comes up.
+        .sheet(isPresented: $isNaming) { LookNaming(save: save) }
         .alert("Looks", isPresented: Binding { problem != nil } set: { _ in problem = nil }) {
             Button("OK") {}
         } message: {
@@ -166,10 +160,7 @@ private struct LookPicker: View {
         }
     }
 
-    private func save() {
-        let title = name.trimmingCharacters(in: .whitespaces)
-        name = ""
-        guard !title.isEmpty else { return }
+    private func save(as title: String) {
         Task {
             do {
                 favorites.ids.insert(try model.looks.save(await model.combinedCube(), named: title), at: 0)
@@ -178,6 +169,44 @@ private struct LookPicker: View {
                 problem = error.localizedDescription
             }
         }
+    }
+}
+
+private struct LookNaming: View {
+    let save: (String) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var name = ""
+    @FocusState private var isTyping: Bool
+
+    private var title: String { name.trimmingCharacters(in: .whitespaces) }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextField("Name", text: $name)
+                        .focused($isTyping)
+                        .submitLabel(.done)
+                        .onSubmit(finish)
+                } footer: {
+                    Text("It keeps light and color, not effects, sharpness or cropping.")
+                }
+            }
+            .navigationTitle("Name this look")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button("Save", action: finish).disabled(title.isEmpty) }
+            }
+        }
+        .presentationDetents([.height(220)])
+        .onAppear { isTyping = true }
+    }
+
+    private func finish() {
+        guard !title.isEmpty else { return }
+        save(title)
+        dismiss()
     }
 }
 

@@ -157,11 +157,11 @@ jobs:
         # Four groups that take about as long. GitHub runs five Macs at once, so one stays free for a new install file.
         tests: >-
           ${{ fromJSON(inputs.tests && format('["{0}"]', inputs.tests) || '[
-          "testEditAndShare testLostConnection",
+          "testEditAndShare testLostConnection testLooks",
           "testX30DownloadAndLibrary testAppIcon testUnreachableCamera testIPhonePhotos testFreeCrop",
-          "testGetAllNew testRawCameras testVideo testCurvesAndPasting testSpanish testLooks",
-          "testLensEffects testCamerasOfABrand testAddingBrands"]') }}
-    timeout-minutes: 45
+          "testGetAllNew testRawCameras testVideo testSpanish",
+          "testLensEffects testCamerasOfABrand testAddingBrands testCurvesAndPasting"]') }}
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8

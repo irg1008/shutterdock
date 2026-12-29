@@ -542,6 +542,8 @@ final class ScreensTest: XCTestCase {
 
         // A look that isn't a favorite still shows in the row while it's in use.
         XCTAssert(app.buttons["Vivid"].waitForExistence(timeout: 10))
+        // The search field floats over the lowest ones.
+        for _ in 0..<4 where app.buttons["Vivid"].frame.maxY > app.searchFields.firstMatch.frame.minY { app.swipeUp(velocity: .slow) }
         app.buttons["Vivid"].tap()
         XCTAssert(app.buttons["Look Vivid"].waitForExistence(timeout: 10))
         XCTAssert(app.buttons["Look Vivid"].isSelected)
@@ -551,11 +553,20 @@ final class ScreensTest: XCTestCase {
         app.buttons["All looks"].tap()
         XCTAssert(app.buttons["Favorite Golden"].waitForExistence(timeout: 10))
         let make = app.buttons["Save my edit as a look"]
-        for _ in 0..<4 where !make.isHittable { app.swipeUp() }
+        // Under the search field it counts as hittable, but the field gets the tap.
+        for _ in 0..<4 where !make.exists || make.frame.maxY > app.searchFields.firstMatch.frame.minY { app.swipeUp(velocity: .slow) }
         make.tap()
-        app.alerts.textFields.firstMatch.typeText("Mine")
-        app.alerts.buttons["Save"].tap()
-        XCTAssert(app.buttons["Mine"].waitForExistence(timeout: 20))
+        let naming = app.navigationBars["Name this look"]
+        let name = app.textFields["Name"]
+        XCTAssert(name.waitForExistence(timeout: 10))
+        XCTAssert(app.keyboards.firstMatch.waitForExistence(timeout: 20))
+        name.typeText("Mine")
+        shot("58-name-a-look")
+        naming.buttons["Save"].tap()
+        XCTAssert(naming.waitForNonExistence(timeout: 10))
+        // The keyboard can scroll the list back up, and buttons further down don't exist yet.
+        for _ in 0..<4 where !app.buttons["Mine"].waitForExistence(timeout: 5) { app.swipeUp(velocity: .slow) }
+        XCTAssert(app.buttons["Mine"].exists)
         shot("56-my-looks")
         app.searchFields.firstMatch.tap()
         app.searchFields.firstMatch.typeText("noi")
@@ -609,8 +620,9 @@ final class ScreensTest: XCTestCase {
         allowPhotos()
         XCTAssert(app.buttons["Add iPhone photos"].waitForExistence(timeout: 20))
         addFromIPhone([0, 1, 2])
-        XCTAssert(app.alerts.buttons["OK"].waitForExistence(timeout: 30))
-        app.alerts.buttons["OK"].tap()
+        // The newest one opens.
+        XCTAssert(app.buttons["Edit"].waitForExistence(timeout: 30))
+        app.navigationBars.buttons.firstMatch.tap()
         wait(for: [expectation(for: NSPredicate(format: "count == 3"), evaluatedWith: photos)], timeout: 20)
         photos.firstMatch.tap()
         XCTAssert(app.buttons["Edit"].waitForExistence(timeout: 30))
@@ -673,7 +685,8 @@ final class ScreensTest: XCTestCase {
         Thread.sleep(forTimeInterval: 3)
         for place in places { choices.element(boundBy: place).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
         shot("82-picker-\(places.count)")
-        let done = app.buttons.matching(NSPredicate(format: "label IN {'Add', 'Done', 'Añadir', 'OK', 'Listo', 'Aceptar'}")).firstMatch
+        // By identifier, since the Cameras tab behind the picker has a button with the label "Add".
+        let done = app.buttons.matching(NSPredicate(format: "identifier == 'Add'")).firstMatch
         if !done.waitForExistence(timeout: 10) { print(app.debugDescription) }
         done.tap()
     }
@@ -717,7 +730,13 @@ final class ScreensTest: XCTestCase {
         // The pictures of all effects, drawn one after the other.
         Thread.sleep(forTimeInterval: 15)
         shot("78-lens-favorites")
-        longPress(app.buttons["Favorite Flare"], until: app.buttons["Remove from favorites"])
+        for _ in 0..<3 where !app.buttons["Remove from favorites"].exists {
+            // A simulated press can come through as a tap, which adds the effect.
+            if !app.buttons["Favorite Flare"].exists { app.buttons["Undo"].tap() }
+            XCTAssert(app.buttons["Favorite Flare"].waitForExistence(timeout: 10))
+            app.buttons["Favorite Flare"].press(forDuration: 1.5)
+            _ = app.buttons["Remove from favorites"].waitForExistence(timeout: 5)
+        }
         XCTAssert(app.buttons["Remove from favorites"].exists)
         app.buttons["Remove from favorites"].tap()
         XCTAssert(app.buttons["Favorite Flare"].waitForNonExistence(timeout: 10))
@@ -785,6 +804,7 @@ final class ScreensTest: XCTestCase {
         let saved = Date.now
         while brightness(at: center) < 0.6, Date.now.timeIntervalSince(saved) < 60 { Thread.sleep(forTimeInterval: 1) }
         shot("75-copy-after-saving")
+        if brightness(at: center) < 0.6 { print(app.debugDescription) }
         XCTAssertGreaterThan(brightness(at: center), 0.6)
         app.navigationBars.buttons.firstMatch.tap()
         // The copy keeps its light, so it can be moved again.
