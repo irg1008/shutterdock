@@ -22,16 +22,16 @@ ShutterDock is the app I wanted instead. It talks to the camera directly over it
 
 ## What it does
 
-- 📥 **Transfer** full-size JPEG, RAW and video, or get all new photos with one tap.
-- 🎨 **Edit** light, color, curves and crop, step by step. The original stays safe.
-- 📋 **Copy an edit** and paste it onto as many photos as you like.
-- ☀️ **Add light** with 21 lens effects in layers: sun rays, flares, window light, fog and more.
-- 🧪 **Use LUTs**: import them, make your own and export them.
-- 🖼️ **Frame** a photo with its camera and settings.
-- 📲 **Keep track** of where you posted each photo, with notes.
-- 💾 **Import** from your iPhone, an SD card or Files.
+- <img src="docs/images/icons/transfer.svg" width="20" align="center" alt=""> **Transfer** full-size JPEG, RAW and video, or get all new photos with one tap.
+- <img src="docs/images/icons/edit.svg" width="20" align="center" alt=""> **Edit** light, color, curves and crop, step by step. The original stays safe.
+- <img src="docs/images/icons/copy.svg" width="20" align="center" alt=""> **Copy an edit** and paste it onto as many photos as you like.
+- <img src="docs/images/icons/light.svg" width="20" align="center" alt=""> **Add light** with 21 lens effects in layers: sun rays, flares, window light, fog and more.
+- <img src="docs/images/icons/looks.svg" width="20" align="center" alt=""> **Use LUTs**: import them, make your own and export them.
+- <img src="docs/images/icons/frame.svg" width="20" align="center" alt=""> **Frame** a photo with its camera and settings.
+- <img src="docs/images/icons/posts.svg" width="20" align="center" alt=""> **Keep track** of where you posted each photo, with notes.
+- <img src="docs/images/icons/import.svg" width="20" align="center" alt=""> **Import** from your iPhone, an SD card or Files.
 
-🔒 In English and Spanish. No account, no ads and no cloud.
+<img src="docs/images/icons/private.svg" width="20" align="center" alt=""> In English and Spanish. No account, no ads and no cloud.
 
 It replaces Fujifilm Camera Remote, Nikon Wireless Mobile Utility and Panasonic Image App for getting your photos. It doesn't control the camera, so keep the brand's app if you shoot from your phone.
 
