@@ -214,25 +214,40 @@ private struct LensPicker: View {
     @Environment(\.dismiss) private var dismiss
     @AppStorage("lensFavorites") private var favorites = LensFavorites()
     @State private var dragged: LensLayer.Kind.ID?
+    @State private var search = ""
+
+    /// A group's name finds all of its effects.
+    private var found: [LensLayer.Kind] {
+        LensLayer.Group.allCases.flatMap { group in
+            group.kinds.filter { kind in [kind.name, group.rawValue].contains { $0.translated.localizedStandardContains(search) } }
+        }
+    }
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
-                    if !favorites.kinds.isEmpty {
-                        TileSection(title: "Favorites") {
-                            ForEach(favorites.kinds) { kind in
-                                tile(kind, inFavorites: true)
-                                    .modifier(FavoriteDrag(item: kind, name: kind.name.translated, items: $favorites.kinds, dragged: $dragged))
+                    if search.isEmpty {
+                        if !favorites.kinds.isEmpty {
+                            TileSection(title: "Favorites") {
+                                ForEach(favorites.kinds) { kind in
+                                    tile(kind, inFavorites: true)
+                                        .modifier(FavoriteDrag(item: kind, name: kind.name.translated, items: $favorites.kinds, dragged: $dragged))
+                                }
                             }
                         }
-                    }
-                    ForEach(LensLayer.Group.allCases) { group in
-                        TileSection(title: group.rawValue) { ForEach(group.kinds) { kind in tile(kind) } }
+                        ForEach(LensLayer.Group.allCases) { group in
+                            TileSection(title: group.rawValue) { ForEach(group.kinds) { kind in tile(kind) } }
+                        }
+                    } else if found.isEmpty {
+                        ContentUnavailableView.search(text: search)
+                    } else {
+                        TileSection(title: "Effects") { ForEach(found) { kind in tile(kind) } }
                     }
                 }
                 .padding(.vertical)
             }
+            .searchable(text: $search, prompt: "Search effects")
             .navigationTitle("Add an effect")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

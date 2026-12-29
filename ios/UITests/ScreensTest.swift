@@ -726,7 +726,15 @@ final class ScreensTest: XCTestCase {
         app.buttons["Add an effect"].tap()
         XCTAssert(app.navigationBars["Add an effect"].waitForExistence(timeout: 10))
         shot("68-lens-effects")
-        app.buttons["Close"].tap()
+        app.searchFields.firstMatch.tap()
+        app.searchFields.firstMatch.typeText("rai")
+        XCTAssert(app.buttons["Add Rain"].waitForExistence(timeout: 10))
+        XCTAssert(app.buttons["Add Snow"].waitForNonExistence(timeout: 10))
+        shot("68-lens-search")
+        // Leaves the search, which hides the Close button.
+        app.searchFields.firstMatch.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 3) + "\n")
+        for name in ["Cancel", "close"] where !app.buttons["Close"].firstMatch.isHittable && app.buttons[name].firstMatch.isHittable { app.buttons[name].firstMatch.tap() }
+        app.buttons["Close"].firstMatch.tap()
         XCTAssert(app.navigationBars["Add an effect"].waitForNonExistence(timeout: 10))
         app.buttons["Favorite Sun rays"].tap()
         XCTAssert(app.buttons["Sun rays layer"].waitForExistence(timeout: 10))

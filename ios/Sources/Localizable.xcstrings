@@ -3691,6 +3691,16 @@
         }
       }
     },
+    "Search effects" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscar efectos"
+          }
+        }
+      }
+    },
     "Search looks" : {
       "localizations" : {
         "es" : {
