@@ -44,7 +44,10 @@ extension LibraryModel {
                 guard let self, self.dragged?.id == id else { return }
                 self.dragged?.holders -= 1
                 log.info("drag: \(self.dragged?.holders ?? 0) left")
-                if self.dragged?.holders == 0 { self.dragged = nil }
+                if self.dragged?.holders == 0 {
+                    self.dragged = nil
+                    self.drags += 1
+                }
             }
         }
         PhotoLibrary.provide(asset, through: provider)
@@ -54,8 +57,10 @@ extension LibraryModel {
 
 private extension LibraryModel {
     func drop() -> Bool {
+        log.info("drag: dropped, known \(self.dragged != nil), over an album \(self.dragged?.target != nil)")
         guard let dragged, let target = dragged.target else { return false }
         self.dragged = nil
+        drags += 1
         target.take(dragged.photos)
         return true
     }
@@ -113,7 +118,10 @@ private struct PhotoTarget: ViewModifier {
             log.info("drag: over an album, known \(library.dragged != nil)")
             library.dragged?.target = .init(id: id, take: take)
         }
-        func dropExited(info: DropInfo) { if library.dragged?.target?.id == id { library.dragged?.target = nil } }
+        func dropExited(info: DropInfo) {
+            log.info("drag: left an album")
+            if library.dragged?.target?.id == id { library.dragged?.target = nil }
+        }
         func dropUpdated(info: DropInfo) -> DropProposal? { DropProposal(operation: .copy) }
 
         func performDrop(info: DropInfo) -> Bool {

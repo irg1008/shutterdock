@@ -1330,6 +1330,39 @@ final class ScreensTest: XCTestCase {
         app.scrollViews["Photo"].firstMatch.swipeDown()
         XCTAssert(app.buttons["Delete"].waitForNonExistence(timeout: 10))
 
+        // Tapping the open tab goes back to its start.
+        app.tabBars.buttons["Library"].tap()
+        XCTAssert(app.buttons["New album"].waitForExistence(timeout: 10))
+        checkTitle("Library", scrolls: false)
+        app.tabBars.buttons["Cameras"].tap()
+        checkTitle("Cameras", scrolls: false)
+
+        // The menu of the app's icon.
+        XCUIDevice.shared.press(.home)
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let icon = springboard.icons["ShutterDock"].firstMatch
+        XCTAssert(icon.waitForExistence(timeout: 20))
+        icon.press(forDuration: 1.5)
+        let library = springboard.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Library'")).firstMatch
+        if !library.waitForExistence(timeout: 10) { print(springboard.debugDescription) }
+        shot("95-icon-menu")
+        library.tap()
+        XCTAssert(app.buttons["New album"].waitForExistence(timeout: 20))
+    }
+
+    func testDroppingOnAlbums() {
+        app.launch()
+        app.buttons["Connect to Fujifilm"].tap()
+        XCTAssert(photo("DSCF2350").waitForExistence(timeout: 30))
+        app.buttons["Select"].tap()
+        for name in ["DSCF2350", "DSCF2349", "DSCF2348"] { photo(name).tap() }
+        app.buttons["Download"].tap()
+        allowPhotos()
+        XCTAssert(app.staticTexts.matching(NSPredicate(format: "label CONTAINS '3 photos saved'")).firstMatch.waitForExistence(timeout: 60))
+        app.navigationBars.buttons.firstMatch.tap()
+        app.tabBars.buttons["Library"].tap()
+        XCTAssert(photos.firstMatch.waitForExistence(timeout: 20))
+
         app.buttons["New album"].tap()
         app.textFields["Name"].typeText("Trip")
         app.buttons["Create"].tap()
@@ -1348,7 +1381,11 @@ final class ScreensTest: XCTestCase {
         }
         XCTAssert(album("1 photo").exists)
         shot("93-dropped-on-album", settles: false)
-        longPress(album("1 photo"), until: app.buttons["Delete album"])
+        album("1 photo").press(forDuration: 1.5)
+        _ = app.buttons["Delete album"].waitForExistence(timeout: 10)
+        // iOS once showed the menu of the dropped photo here.
+        XCTAssertFalse(app.buttons["Write a note"].exists)
+        XCTAssert(app.buttons["Delete album"].exists)
         shot("96-album-menu")
         app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.95)).tap()
         XCTAssert(app.buttons["Delete album"].waitForNonExistence(timeout: 10))
@@ -1375,25 +1412,6 @@ final class ScreensTest: XCTestCase {
         shot("94-undo", settles: false)
         app.buttons["Undo"].tap()
         wait(for: [expectation(for: NSPredicate(format: "count == 3"), evaluatedWith: photos)], timeout: 20)
-
-        // Tapping the open tab goes back to its start.
-        app.tabBars.buttons["Library"].tap()
-        XCTAssert(app.buttons["New album"].waitForExistence(timeout: 10))
-        checkTitle("Library", scrolls: false)
-        app.tabBars.buttons["Cameras"].tap()
-        checkTitle("Cameras", scrolls: false)
-
-        // The menu of the app's icon.
-        XCUIDevice.shared.press(.home)
-        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-        let icon = springboard.icons["ShutterDock"].firstMatch
-        XCTAssert(icon.waitForExistence(timeout: 20))
-        icon.press(forDuration: 1.5)
-        let library = springboard.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Library'")).firstMatch
-        if !library.waitForExistence(timeout: 10) { print(springboard.debugDescription) }
-        shot("95-icon-menu")
-        library.tap()
-        XCTAssert(app.buttons["New album"].waitForExistence(timeout: 20))
     }
 
     func testAppIcon() {
