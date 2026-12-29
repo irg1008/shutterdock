@@ -197,7 +197,7 @@ struct LensTool: View {
         var layer = LensLayer(kind)
         // A second one of a kind has its parts elsewhere.
         layer.seed += layers.count { $0.kind == kind }
-        insert(layer)
+        insert(model.edit.crop.placed(layer, in: model.turnedSize))
     }
 
     private func insert(_ layer: LensLayer) {

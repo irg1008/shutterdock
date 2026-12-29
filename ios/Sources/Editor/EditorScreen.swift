@@ -77,7 +77,8 @@ struct EditorScreen: View {
     /// Where the light of the chosen layer is. Every layer has its own.
     private var light: CGPoint? {
         guard tool == .lens, let chosen = chosenLayer, chosen.kind.hasPlace, !chosen.isHidden else { return nil }
-        return CGPoint(x: chosen.x, y: 1 - chosen.y)
+        let place = model.edit.crop.shown(CGPoint(x: chosen.x, y: chosen.y), in: model.turnedSize)
+        return CGPoint(x: place.x, y: 1 - place.y)
     }
 
     /// One finger moves the chosen light, and two also scale and turn it, as with a sticker. Effects on the edges have nothing to move.
@@ -95,7 +96,7 @@ struct EditorScreen: View {
                 return
             case .turned(let degrees): edit.lens.layers[index].turn(by: degrees)
             case .scaled(let factor): edit.lens.layers[index].grow(by: factor)
-            case .moved(let right, let up): edit.lens.layers[index].move(right, up)
+            case .moved(let right, let up): model.edit.crop.move(&edit.lens.layers[index], right, up, in: model.turnedSize)
             }
             model.edit = edit
         }

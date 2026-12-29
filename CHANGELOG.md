@@ -15,6 +15,7 @@ Versions follow [semantic versioning](https://semver.org): the last number is fo
 - "Save my edit as a look" and "Import a LUT" are together under My looks.
 - The Add screen shows the camera series of each brand, with a tick on the ones that were tested.
 - Photos added from the Cameras tab open right away, and so does the newest of several.
+- Lights of the Lens tool stay on their place in the photo when you crop, turn or flip it, and show while you do.
 - Drag anywhere to move a lens effect, also far outside the photo.
 - Sliders hold for a moment at their starting value, with a light tap you can feel.
 - Settings, with the app icon, access, help and privacy.

@@ -31,12 +31,19 @@ nonisolated struct PhotoSource: @unchecked Sendable {
     }
 
     private init(asset: PHAsset, input: PHContentEditingInput) {
+        func read(_ data: Data) -> PhotoEdit? {
+            guard var edit = try? JSONDecoder().decode(PhotoEdit.self, from: data) else { return nil }
+            if edit.needsAnchor, let photo = input.fullSizeImageURL.flatMap({ PhotoFile.open($0, longestSide: nil) }) {
+                edit.anchorLights(in: photo.extent.size)
+            }
+            return edit
+        }
         self.asset = asset
         self.input = input
         let saved = input.adjustmentData
         isChanged = asset.hasAdjustments
         edit = saved.flatMap {
-            $0.formatIdentifier == Self.format ? try? JSONDecoder().decode(PhotoEdit.self, from: $0.data) : nil
+            $0.formatIdentifier == Self.format ? read($0.data) : nil
         }
     }
 

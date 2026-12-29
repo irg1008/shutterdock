@@ -31,6 +31,7 @@ struct LibraryScreen: View {
                             Button("Add iPhone photos", systemImage: "plus") { isPicking = true }.buttonStyle(.glassProminent)
                         }
                         .navigationTitle("Library")
+                        .toolbarTitleDisplayMode(.inlineLarge)
                     }
                 } else if library.access != .notDetermined {
                     noAccess.navigationTitle("Library")
@@ -343,7 +344,7 @@ private struct AlbumPhotos<Header: View>: View {
     private var screen: some View {
         grid
             .navigationTitle(isSelecting ? String(localized: "\(selection.count) selected") : title)
-            .toolbarTitleDisplayMode(isSelecting || !isDownloads || camera != nil ? .inline : .automatic)
+            .toolbarTitleDisplayMode(isSelecting || !isDownloads || camera != nil ? .inline : .inlineLarge)
             .navigationBarBackButtonHidden(isSelecting)
             .toolbarVisibility(isSelecting ? .hidden : .automatic, for: .tabBar)
             .toolbar {

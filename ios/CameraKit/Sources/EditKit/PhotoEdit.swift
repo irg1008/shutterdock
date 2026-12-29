@@ -10,7 +10,13 @@ public struct PhotoEdit: Codable, Equatable, Sendable {
     /// The name of a look, kept outside.
     public var look: String?
     public var strength = 1.0
-    public var crop = Crop()
+    public var crop = Crop() {
+        didSet {
+            guard crop.turns != oldValue.turns || crop.isFlipped != oldValue.isFlipped else { return }
+            let now = crop
+            for index in lens.layers.indices { now.follow(&lens.layers[index], from: oldValue) }
+        }
+    }
     public var effects = Effects()
     public var lens = Lens()
     /// From 0 to 1.
@@ -76,13 +82,17 @@ public struct PhotoEdit: Codable, Equatable, Sendable {
     public func pasted(onto other: PhotoEdit, caption: Frame.Caption?) -> PhotoEdit {
         var edit = self
         edit.crop = other.crop
+        // Lights go where they were on the first photo, however this one was turned.
+        edit.lens = lens
+        edit.lens.isOnFrame = false
         if edit.frame.caption != nil { edit.frame.caption = caption }
         return edit
     }
 
     /// The grade must be the one for this edit.
     public func apply(to image: CIImage, grade: Grade) -> CIImage {
-        var result = crop.apply(to: grade.colors.apply(to: image))
+        let photo = crop.oriented(grade.colors.apply(to: image))
+        var result = crop.cut(photo)
         let extent = result.extent
         if clarity != 0 { result = clarified(result) }
         if sharpness > 0 {
@@ -93,7 +103,9 @@ public struct PhotoEdit: Codable, Equatable, Sendable {
             filter.radius = Float(max(1, max(extent.width, extent.height) / 1500))
             result = filter.outputImage?.cropped(to: extent) ?? result
         }
-        result = effects.apply(to: lens.apply(to: result))
+        result = lens.bend(result)
+        if let light = lens.light(on: photo) { result = LensLayer.screen(crop.cut(light), over: result).cropped(to: extent) }
+        result = effects.apply(to: result)
         // On top, so that a black and white look also takes the color out of flares and light leaks.
         if let look = grade.look { result = look.apply(to: result).cropped(to: extent) }
         if vignette > 0 {
@@ -171,10 +183,15 @@ public struct Crop: Codable, Equatable, Sendable {
         return point * scale / (1 - amount.x * point.x - amount.y * point.y)
     }
 
+    var tilting: (amount: SIMD2<Double>, scale: Double) {
+        let amount = SIMD2(min(1, max(-1, horizontal)), min(1, max(-1, vertical))) * 0.25
+        return (amount, 1 + abs(amount.x) + abs(amount.y))
+    }
+
     private func tilted(_ image: CIImage) -> CIImage {
         guard vertical != 0 || horizontal != 0 else { return image }
         let frame = image.extent
-        let amount = SIMD2(min(1, max(-1, horizontal)), min(1, max(-1, vertical))) * 0.25
+        let amount = tilting.amount
         func corner(_ x: Double, _ y: Double) -> CGPoint {
             // A little further out, since the tilted edge is soft.
             let place = Self.tilt(SIMD2(x, y), by: amount) * 1.005
@@ -326,11 +343,19 @@ public struct Crop: Codable, Equatable, Sendable {
         return CGPoint(x: right * cos(radians) - up * sin(radians), y: right * sin(radians) + up * cos(radians))
     }
 
-    public func apply(to photo: CIImage) -> CIImage {
+    public func apply(to photo: CIImage) -> CIImage { cut(oriented(photo)) }
+
+    /// The whole photo, flipped and turned.
+    func oriented(_ photo: CIImage) -> CIImage {
         var image = photo
         if isFlipped { image = image.transformed(by: CGAffineTransform(scaleX: -1, y: 1)) }
         if turns % 4 != 0 { image = image.transformed(by: CGAffineTransform(rotationAngle: -.pi / 2 * Double(turns))) }
-        image = tilted(image)
+        return image
+    }
+
+    /// The part that is kept, of a photo that is flipped and turned already.
+    func cut(_ photo: CIImage) -> CIImage {
+        var image = tilted(photo)
         let whole = image.extent
         let radians = angle * .pi / 180
         let kept = placement(in: whole.size)

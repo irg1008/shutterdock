@@ -757,6 +757,12 @@ final class ScreensTest: XCTestCase {
         XCTAssert(app.buttons["Orange"].isSelected)
         Thread.sleep(forTimeInterval: 5)
         shot("71-lens-color")
+        // The lights show on the whole photo while cropping.
+        app.buttons["Crop"].tap()
+        XCTAssert(app.images["Part to keep"].waitForExistence(timeout: 60))
+        shot("79-lens-while-cropping")
+        app.buttons["Lens"].tap()
+        XCTAssert(light.waitForExistence(timeout: 60))
         addLens("Window light")
         XCTAssertEqual(app.sliders.firstMatch.label, "Strength")
         picture.rotate(0.6, withVelocity: 1)

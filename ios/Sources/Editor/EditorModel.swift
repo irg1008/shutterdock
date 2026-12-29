@@ -150,7 +150,7 @@ final class EditorModel {
             shown.edit.frame = Frame()
             shown.edit.vignette = 0
             shown.edit.effects.leak = 0
-            shown.edit.lens = Lens()
+            shown.edit.lens.layers.removeAll { !$0.kind.isLight }
         } else if isPlacingLight {
             shown.edit.frame = Frame()
         }
@@ -167,6 +167,12 @@ final class EditorModel {
     init(looks: LookStore, log: EditLog) {
         self.looks = looks
         self.log = log
+    }
+
+    /// The photo's size after its quarter turns, for the places of lights.
+    var turnedSize: CGSize {
+        let size = small?.extent.size ?? CGSize(width: 3, height: 2)
+        return edit.crop.turns % 2 == 0 ? size : CGSize(width: size.height, height: size.width)
     }
 
     var hasChanges: Bool { edit != opened }

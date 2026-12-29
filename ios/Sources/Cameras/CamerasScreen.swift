@@ -61,6 +61,8 @@ struct CamerasScreen: View {
                 .animation(.snappy, value: brands)
             }
             .navigationTitle("Cameras")
+            // On the left, at the top and while scrolling, as in the Library.
+            .toolbarTitleDisplayMode(.inlineLarge)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Settings", systemImage: "gearshape") { showsSettings = true }

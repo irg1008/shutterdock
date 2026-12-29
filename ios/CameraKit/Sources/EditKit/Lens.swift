@@ -4,16 +4,20 @@ import CoreImage.CIFilterBuiltins
 /// Light, weather and lens effects, one on top of the other.
 public struct Lens: Codable, Equatable, Sendable {
     public var layers: [LensLayer] = []
+    /// Lights saved by earlier versions, which lay on the part of the photo that is kept. Now they lie on the whole photo.
+    var isOnFrame = false
 
     public init() {}
 
-    private enum Keys: String, CodingKey { case layers, rays, flare, streaks, swirl, softEdges, fringe, lightX, lightY }
+    private enum Keys: String, CodingKey { case layers, anchor, rays, flare, streaks, swirl, softEdges, fringe, lightX, lightY }
 
     /// Before there were layers, each effect was one number, and they shared a light.
     public init(from decoder: any Decoder) throws {
         let saved = try decoder.container(keyedBy: Keys.self)
+        isOnFrame = !saved.contains(.anchor)
         if let layers = try saved.decodeIfPresent([LensLayer].self, forKey: .layers) {
             self.layers = layers
+            isOnFrame = isOnFrame && !layers.isEmpty
             return
         }
         let old: [(Keys, LensLayer.Kind)] = [
@@ -27,33 +31,37 @@ public struct Lens: Codable, Equatable, Sendable {
             layer.y = try saved.decodeIfPresent(Double.self, forKey: .lightY) ?? layer.y
             layers.append(layer)
         }
+        isOnFrame = isOnFrame && !layers.isEmpty
     }
 
     public func encode(to encoder: any Encoder) throws {
         var saved = encoder.container(keyedBy: Keys.self)
         try saved.encode(layers, forKey: .layers)
+        if !isOnFrame { try saved.encode("photo", forKey: .anchor) }
     }
 
     private static let context = CIContext(options: [.cacheIntermediates: false])
 
     var isOn: Bool { layers.contains(where: \.isOn) }
+    private var bends: [LensLayer] { layers.filter { $0.isOn && !$0.kind.isLight } }
 
-    /// Sizes follow the photo's, so that the small preview looks like the finished photo.
-    func apply(to image: CIImage) -> CIImage {
-        guard isOn else { return image }
+    /// Bends the edges of the part that is kept. Light then falls on it.
+    func bend(_ image: CIImage) -> CIImage {
         let frame = image.extent
-        // What bends the photo comes first. Light then falls on it, and every light reads the photo without the others.
-        let bends = layers.filter { $0.isOn && !$0.kind.isLight }
-        let photo = bends.reduce(image) { $1.bend($0, frame) }
+        return bends.isEmpty ? image : bends.reduce(image) { $1.bend($0, frame) }.cropped(to: frame)
+    }
+
+    /// All lights of the whole photo, on black, or nil without any. Every light reads the photo without the others.
+    /// Sizes follow the photo's, so that the small preview looks like the finished photo.
+    func light(on image: CIImage) -> CIImage? {
         let lights = layers.filter { $0.isOn && $0.kind.isLight }
-        guard !lights.isEmpty else { return photo.cropped(to: frame) }
+        guard !lights.isEmpty else { return nil }
+        let frame = image.extent
         // Light is soft, so all of it is made on one small copy of the photo. Several lights on a large photo would take many times longer.
         let scale = min(1, 1500 / max(frame.width, frame.height))
         let size = CGRect(x: frame.minX * scale, y: frame.minY * scale, width: frame.width * scale, height: frame.height * scale)
-        let start = image.clampedToExtent().transformed(by: CGAffineTransform(scaleX: scale, y: scale), highQualityDownsample: true)
+        let small = image.clampedToExtent().transformed(by: CGAffineTransform(scaleX: scale, y: scale), highQualityDownsample: true)
             .cropped(to: size).insertingIntermediate()
-        // Bent again at this size, since reading the large bent photo here would work out its blurs many times.
-        let small = bends.reduce(start) { $1.bend($0, size) }.insertingIntermediate()
         var light = lights.compactMap { $0.shine(on: small, size) }
             .reduce(CIImage(color: .black).cropped(to: size)) { LensLayer.screen($1, over: $0) }
             .cropped(to: size).insertingIntermediate()
@@ -64,8 +72,7 @@ public struct Lens: Codable, Equatable, Sendable {
             light = CIImage(cgImage: drawn).transformed(by: CGAffineTransform(translationX: size.integral.minX, y: size.integral.minY))
                 .cropped(to: size)
         }
-        light = light.clampedToExtent().transformed(by: CGAffineTransform(scaleX: 1 / scale, y: 1 / scale)).cropped(to: frame)
-        return LensLayer.screen(light, over: photo).cropped(to: frame)
+        return light.clampedToExtent().transformed(by: CGAffineTransform(scaleX: 1 / scale, y: 1 / scale)).cropped(to: frame)
     }
 }
 
@@ -260,7 +267,7 @@ extension LensLayer {
         return limit.outputImage
     }
 
-    fileprivate static func screen(_ light: CIImage?, over image: CIImage) -> CIImage {
+    static func screen(_ light: CIImage?, over image: CIImage) -> CIImage {
         let filter = CIFilter.screenBlendMode()
         filter.inputImage = light
         filter.backgroundImage = image
