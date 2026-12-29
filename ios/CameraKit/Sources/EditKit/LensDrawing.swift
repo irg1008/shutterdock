@@ -233,7 +233,7 @@ struct LensDrawing {
         for _ in 0..<110 {
             // Thickest at its height, and thinner away from it.
             let height = light.y + (random.next(-1...1) + random.next(-1...1)) * 0.17 * Self.side * scale
-            let place = CGPoint(x: random.next(-0.1...1.1) * frame.width, y: height)
+            let place = CGPoint(x: anywhere(0.2, light.x / frame.width) * frame.width, y: height)
             let width = random.next(0.12...0.42) * scale
             line(place, random.next(-0.12...0.12), width, width * random.next(0.22...0.5), (0.93, 0.96, 1), random.next(0.09...0.26))
         }
@@ -241,7 +241,7 @@ struct LensDrawing {
 
     private mutating func bokeh() {
         for _ in 0..<26 {
-            let place = CGPoint(x: random.next(0...1) * frame.width, y: random.next(0...1) * frame.height)
+            let place = anywhere()
             let size = random.next(0.016...0.055) * scale
             let color = random.next(0...1) < 0.7 ? Self.hue(random.next(0.04...0.13), 0.6) : Self.hue(random.next(0.5...0.95), 0.45)
             let alpha = random.next(0.12...0.55)
@@ -252,7 +252,7 @@ struct LensDrawing {
 
     private mutating func specks(_ count: Int, _ sizes: ClosedRange<Double>, _ alphas: ClosedRange<Double>, _ color: Color) {
         for _ in 0..<count {
-            let place = CGPoint(x: random.next(0...1) * frame.width, y: random.next(0...1) * frame.height)
+            let place = anywhere()
             // Many small ones, and a few large and faint ones close to the lens.
             let near = pow(random.next(0...1), 4)
             let size = (sizes.lowerBound + (sizes.upperBound - sizes.lowerBound) * near) * scale
@@ -264,7 +264,7 @@ struct LensDrawing {
 
     private mutating func rain() {
         for _ in 0..<230 {
-            let place = CGPoint(x: random.next(-0.05...1.05) * frame.width, y: random.next(-0.05...1.05) * frame.height)
+            let place = anywhere()
             let near = pow(random.next(0...1), 2.5)
             line(
                 place, 0.46 * .pi + turn + random.next(-0.03...0.03), (0.03 + 0.09 * near) * scale, (0.0016 + 0.0026 * near) * scale,
@@ -274,6 +274,17 @@ struct LensDrawing {
     }
 
     // MARK: Shapes. Sizes are shares of the longest side.
+
+    /// Moves with the layer. What leaves on one side comes back on the other, just outside the photo so that nothing pops up.
+    private mutating func anywhere(_ margin: Double, _ moved: Double) -> Double {
+        let share = random.next(0...1) + (moved - 0.5) / (1 + 2 * margin)
+        return (share - share.rounded(.down)) * (1 + 2 * margin) - margin
+    }
+
+    private mutating func anywhere() -> CGPoint {
+        let (x, y) = (anywhere(0.08, light.x / frame.width), anywhere(0.08, light.y / frame.height))
+        return CGPoint(x: x * frame.width, y: y * frame.height)
+    }
 
     /// A place on the line from the light through the middle of the photo. 1 is the middle.
     private func across(_ share: Double) -> CGPoint {

@@ -464,6 +464,33 @@ struct EditTests {
         #expect(first != Self.bytes(through(black) { $0 = one }))
     }
 
+    @Test func fingersMoveScaleAndTurnALayer() {
+        let black = CIImage(color: .black).cropped(to: CGRect(x: 0, y: 0, width: 300, height: 200))
+        func drawn(_ layer: LensLayer) -> Data? { Self.bytes(through(black) { $0.layers = [layer] }) }
+        for kind in LensLayer.Kind.allCases where kind.drifts || kind == .fog {
+            let start = LensLayer(kind)
+            var moved = start
+            moved.move(0.2, 0)
+            #expect(drawn(moved) != drawn(start), "\(kind)")
+        }
+        // Rain never runs out, and a light stops at the edge of its reach.
+        var rain = LensLayer(.rain)
+        for _ in 0..<7 { rain.move(0.4, -0.4) }
+        #expect((0...1).contains(rain.x) && (0...1).contains(rain.y))
+        var flare = LensLayer(.flare)
+        flare.move(9, -9)
+        #expect(flare.x == 1.5 && flare.y == -0.5)
+        // Fingers twice as far apart make it twice as large.
+        let before = rain.scale
+        rain.grow(by: 2)
+        #expect(abs(rain.scale / before - 2) < 0.001)
+        rain.turn(by: 170)
+        rain.turn(by: 20)
+        #expect(abs(rain.turn + 170) < 0.001)
+        flare.turn(by: 20)
+        #expect(flare.turn == 0)
+    }
+
     private static func bytes(_ image: CIImage) -> Data? {
         CIContext().createCGImage(image, from: image.extent)?.dataProvider?.data as Data?
     }

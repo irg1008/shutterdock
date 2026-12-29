@@ -8,7 +8,7 @@ Versions follow [semantic versioning](https://semver.org): the last number is fo
 
 - Lens layers: put up to ten effects on top of each other, each with its own strength, size, turn, softness and color. Double tap a layer to hide it.
 - 21 lens effects, among them beams, window light, sunstar, cinema flare, halo, prism, star filter, fog, bokeh, snow and rain. Pick them from pictures of your own photo.
-- The light can sit outside the photo, and two fingers turn effects such as window light, beams and streaks.
+- The light can sit outside the photo, and two fingers move, scale and turn an effect.
 - After "Save as a copy", the copy shows.
 - Add photos from this iPhone, and edit, share and note them like the others. They aren't copied, and they show under the camera that took them.
 - "Remove from ShutterDock" takes a photo out of the app and leaves it in Apple Photos.

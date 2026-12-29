@@ -61,6 +61,9 @@ public struct LensLayer: Codable, Equatable, Identifiable, Sendable {
         /// Comes from a place that can be moved.
         public var hasPlace: Bool { group == .sun || group == .flare || self == .lines || self == .fog }
 
+        /// Covers the whole photo, so moving it brings in more from the other side.
+        public var drifts: Bool { [.bokeh, .snow, .rain, .dust].contains(self) }
+
         /// Has parts that lie anywhere, so they can be mixed again.
         public var canShuffle: Bool {
             switch self {
@@ -106,6 +109,31 @@ public struct LensLayer: Codable, Equatable, Identifiable, Sendable {
         id = UUID()
         self.kind = kind
         if kind == .fog { (x, y) = (0.5, 0.3) }
+        if kind.drifts { (x, y) = (0.5, 0.5) }
+    }
+
+    /// By shares of the photo, to the right and up.
+    public mutating func move(_ right: Double, _ up: Double) {
+        if kind.drifts {
+            func around(_ place: Double) -> Double { place - place.rounded(.down) }
+            (x, y) = (around(x + right), around(y + up))
+        } else if kind.hasPlace {
+            func within(_ place: Double) -> Double { min(Self.reach.upperBound, max(Self.reach.lowerBound, place)) }
+            (x, y) = (within(x + right), within(y + up))
+        }
+    }
+
+    /// Twice as large for 2.
+    public mutating func grow(by factor: Double) {
+        guard factor > 0 else { return }
+        size = min(1, max(0, size + log(factor) / log(3) / 2))
+    }
+
+    /// In degrees to the left. It goes all the way around.
+    public mutating func turn(by degrees: Double) {
+        guard kind.controls.contains(.turn) else { return }
+        turn += degrees
+        if turn > 180 { turn -= 360 } else if turn < -180 { turn += 360 }
     }
 
     /// The same settings as a layer of its own.

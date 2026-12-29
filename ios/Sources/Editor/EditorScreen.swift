@@ -80,14 +80,24 @@ struct EditorScreen: View {
         }
     }
 
-    /// Turns the chosen layer, and shows its angle.
-    private var turned: ((Double) -> Void)? {
-        guard tool == .lens, let chosen = chosenLayer, chosen.kind.controls.contains(.turn), !chosen.isHidden else { return nil }
-        return { degrees in
-            // Goes all the way around.
-            let turn = model.edit.lens[chosen.id, .turn] + degrees
-            model.set(\.lens[chosen.id, .turn], to: turn > 180 ? turn - 360 : turn < -180 ? turn + 360 : turn)
-            lensControl = .turn
+    /// Two fingers move, scale and turn the chosen light, as with a sticker. Effects on the edges have nothing to move.
+    private var handled: ((ZoomStage.Handling) -> Void)? {
+        guard tool == .lens, let chosen = chosenLayer, chosen.kind.isLight, !chosen.isHidden else { return nil }
+        return { handling in
+            guard let index = model.edit.lens.layers.firstIndex(where: { $0.id == chosen.id }) else { return }
+            var edit = model.edit
+            switch handling {
+            case .startsTurning:
+                if chosen.kind.controls.contains(.turn) { lensControl = .turn }
+                return
+            case .startsScaling:
+                lensControl = .size
+                return
+            case .turned(let degrees): edit.lens.layers[index].turn(by: degrees)
+            case .scaled(let factor): edit.lens.layers[index].grow(by: factor)
+            case .moved(let right, let up): edit.lens.layers[index].move(right, up)
+            }
+            model.edit = edit
         }
     }
 
@@ -141,7 +151,7 @@ struct EditorScreen: View {
                 } else if let picture = model.picture {
                     ZoomStage(
                         picture: picture, original: model.before, covered: covered, margin: tool == .lens ? 36 : 0,
-                        light: light, turned: turned, showsOriginal: $showsOriginal
+                        light: light, handled: handled, showsOriginal: $showsOriginal
                     )
                         .transition(.opacity)
                 } else {
