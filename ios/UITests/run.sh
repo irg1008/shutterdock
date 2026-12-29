@@ -10,7 +10,8 @@ sleep 10
 xcrun simctl shutdown "$clean"
 
 xcrun simctl list runtimes
-older=
+# Newer ones can ignore the pretend App Store, so buying is tested on iOS 26.2.
+older=$(xcrun simctl list runtimes | grep -oE 'com.apple.CoreSimulator.SimRuntime.iOS-26-2$' | tail -1)
 failed=()
 run() {
   local test=$1
@@ -56,8 +57,6 @@ for test in "$@"; do run "$test"; done
 
 # A simulated finger sometimes gets lost. What fails twice on fresh simulators is a real problem.
 again=("${failed[@]}")
-# iOS 26.5 can ignore the pretend App Store.
-older=$(xcrun simctl list runtimes | grep -oE 'com.apple.CoreSimulator.SimRuntime.iOS-26-[0-4]$' | tail -1)
 failed=()
 for test in "${again[@]}"; do
   echo "::warning::$test failed the first time and runs once more"
