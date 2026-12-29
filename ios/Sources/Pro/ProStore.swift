@@ -33,6 +33,24 @@ final class ProStore {
     var offered: Product? { Date.now < offerEnds ? forever ?? yearly : yearly ?? forever }
     var isLocked: Bool { isLocking && !isOwned }
 
+    /// What the sheet says about money. Nil until the App Store answers.
+    struct Price: Equatable {
+        let text: String
+        let isOnce: Bool
+        /// What it costs after the launch offer.
+        var later: String?
+    }
+
+    var price: Price? {
+        if let offered { return Price(text: offered.displayPrice, isOnce: offered.subscription == nil, later: yearly?.displayPrice) }
+        #if DEBUG || TRYOUT
+        // These versions can't always ask the App Store, and the sheet has to be judged with a price on it.
+        return Price(text: "$1.99", isOnce: true, later: "$4.99")
+        #else
+        return nil
+        #endif
+    }
+
     init() {
         var locks = false
         #if DEBUG

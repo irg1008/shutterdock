@@ -597,7 +597,7 @@ final class ScreensTest: XCTestCase {
         photos.element(boundBy: 0).tap()
         photos.element(boundBy: 1).tap()
         app.buttons["Edit"].tap()
-        let buy = app.buttons["Get Pro"]
+        let buy = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Get Pro'")).firstMatch
         let price = app.descendants(matching: .any)["Pro price"].firstMatch
         XCTAssert(price.waitForExistence(timeout: 30))
         XCTAssert(price.label.contains(".99"), price.label)

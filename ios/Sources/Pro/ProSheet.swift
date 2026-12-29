@@ -43,20 +43,24 @@ struct ProSheet: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    LookComparison(look: look)
-                    if let product = pro.offered { ProTicket(product: product) }
-                    VStack(alignment: .leading, spacing: 10) {
-                        Label("Every film look", systemImage: "film")
-                        Label("Edit many photos at once", systemImage: "photo.stack")
-                        Text("Everything else stays free.").font(.footnote).foregroundStyle(.secondary)
+            GeometryReader { space in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 16) {
+                        // Takes the room that is left, so that nothing stays empty.
+                        LookShow(tapped: look)
+                        VStack(alignment: .leading, spacing: 8) {
+                            Label("Every film look", systemImage: "film")
+                            Label("Edit many photos at once", systemImage: "photo.stack")
+                        }
+                        .labelStyle(ProLine())
+                        if let price = pro.price { ProTicket(price: price, ends: pro.offerEnds) }
                     }
-                    .labelStyle(ProLine())
+                    .padding(.horizontal)
+                    .padding(.bottom, 12)
+                    .frame(minHeight: space.size.height)
                 }
-                .padding([.horizontal, .bottom])
+                .scrollBounceBehavior(.basedOnSize)
             }
-            .scrollBounceBehavior(.basedOnSize)
             .navigationTitle("\(appName) Pro")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close", role: .close) { dismiss() } } }
@@ -76,17 +80,21 @@ struct ProSheet: View {
 
     private var buttons: some View {
         VStack(spacing: 10) {
-            if hasLoaded, pro.offered == nil {
+            if hasLoaded, pro.price == nil {
                 Text("The App Store can't be reached right now. Try again later.")
                     .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
             }
             Button {
                 Task { await buy() }
             } label: {
-                Group { if isBusy { ProgressView() } else { Text("Get Pro") } }.font(.headline).frame(maxWidth: .infinity, minHeight: 32)
+                Group {
+                    if isBusy { ProgressView() } else if let price = pro.price { Text("Get Pro for \(price.text)") } else { Text("Get Pro") }
+                }
+                .font(.headline).frame(maxWidth: .infinity, minHeight: 32)
             }
             .buttonStyle(.glassProminent)
             .disabled(isBusy || pro.offered == nil)
+            Text("Everything else stays free.").font(.footnote).foregroundStyle(.secondary)
             HStack(spacing: 18) {
                 Button("Restore purchases") { Task { await restore() } }.disabled(isBusy)
                 if let terms = URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/") { Link("Terms", destination: terms) }
@@ -138,26 +146,24 @@ struct ProSheet: View {
 
 /// The price, as a ticket.
 private struct ProTicket: View {
-    @Environment(ProStore.self) private var pro
-    let product: Product
-
-    private var isOnce: Bool { product.subscription == nil }
+    let price: ProStore.Price
+    let ends: Date
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 10) {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(isOnce ? "Launch price" : "One year").font(.caption.weight(.semibold))
-                    Text(isOnce ? "Pay once, yours forever" : "Renews every year until you cancel").font(.subheadline)
+                    Text(price.isOnce ? "Launch price" : "One year").font(.caption.weight(.semibold))
+                    Text(price.isOnce ? "Pay once, yours forever" : "Renews every year until you cancel").font(.subheadline)
                 }
                 Spacer()
-                Text(product.displayPrice).font(.largeTitle.bold()).minimumScaleFactor(0.6).lineLimit(1)
+                Text(price.text).font(.largeTitle.bold()).minimumScaleFactor(0.6).lineLimit(1)
             }
-            if isOnce, let yearly = pro.yearly {
+            if price.isOnce, let later = price.later {
                 Line().stroke(style: StrokeStyle(lineWidth: 1.5, dash: [5, 5])).frame(height: 1)
                     .overlay(alignment: .leading) { bite.offset(x: -25) }
                     .overlay(alignment: .trailing) { bite.offset(x: 25) }
-                Text("Until \(pro.offerEnds.formatted(date: .long, time: .omitted)). Then \(yearly.displayPrice) a year.").font(.footnote)
+                Text("Until \(ends.formatted(date: .long, time: .omitted)). Then \(later) a year.").font(.footnote)
             }
         }
         .foregroundStyle(.black)
@@ -185,27 +191,63 @@ private struct ProLine: LabelStyle {
     }
 }
 
-/// A sample photo without and with a look, with a line to drag between them. Never the user's own photo.
-private struct LookComparison: View {
+/// The film looks on a sample photo, with a line to drag. Never on the user's own photo, which would give the look away.
+private struct LookShow: View {
     @Environment(LookStore.self) private var looks
-    let look: Look?
-    @State private var after: CGImage?
-    @State private var split = 0.5
+    let tapped: Look?
+    @State private var chosen: Look.ID?
+    @State private var small: [Look.ID: CGImage] = [:]
+    @State private var large: [Look.ID: CGImage] = [:]
+    @State private var split = 0.35
 
-    private var shown: Look? { look ?? looks.looks.first { $0.group == .film } }
+    private var film: [Look] { looks.looks.filter { $0.group == .film } }
+    /// Without one, a look that everybody notices.
+    private var shown: Look? { film.first { $0.id == chosen } ?? tapped ?? film.first { $0.name == "Matinee" } }
 
     var body: some View {
+        VStack(spacing: 12) {
+            comparison
+            ScrollViewReader { row in
+                ScrollView(.horizontal) {
+                    HStack(spacing: 10) { ForEach(film) { look in tile(look).id(look.id) } }.padding(.horizontal)
+                }
+                .scrollIndicators(.hidden)
+                .padding(.horizontal, -16)
+                .onAppear { row.scrollTo(shown?.id, anchor: .center) }
+            }
+        }
+        .sensoryFeedback(.selection, trigger: chosen)
+        .task {
+            for look in film { small[look.id] = await render(look, size: 200) }
+        }
+        .task(id: shown?.id) {
+            guard let shown, large[shown.id] == nil else { return }
+            large[shown.id] = await render(shown, size: 1400)
+        }
+    }
+
+    private func tile(_ look: Look) -> some View {
+        Button { chosen = look.id } label: { PhotoTile(name: look.name, sample: small[look.id], isOn: look.id == shown?.id).frame(width: 64) }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Try \(look.name.translated)")
+    }
+
+    private var comparison: some View {
         Color.clear
-            .aspectRatio(1.4, contentMode: .fit)
+            .frame(maxWidth: .infinity, minHeight: 220, maxHeight: .infinity)
             .overlay { Image(.proSample).resizable().scaledToFill() }
             .overlay {
-                if let after {
+                if let shown, let after = large[shown.id] ?? small[shown.id] {
                     Image(decorative: after, scale: 1).resizable().scaledToFill()
-                        .mask { GeometryReader { area in Rectangle().offset(x: area.size.width * split) } }
                 }
             }
+            .clipped()
+            // The part without the look lies on top, up to the line.
             .overlay {
                 GeometryReader { area in
+                    Image(.proSample).resizable().scaledToFill()
+                        .frame(width: area.size.width, height: area.size.height)
+                        .clipShape(Part(share: split))
                     Rectangle().fill(.white).frame(width: 2)
                         .overlay {
                             Image(systemName: "arrow.left.and.right").font(.footnote.bold()).foregroundStyle(.black)
@@ -224,7 +266,11 @@ private struct LookComparison: View {
             .accessibilityLabel("Before and after")
             .accessibilityValue(shown?.name.translated ?? "")
             .accessibilityIdentifier("Pro comparison")
-            .task { after = await render() }
+    }
+
+    private struct Part: Shape {
+        let share: Double
+        func path(in rect: CGRect) -> Path { Path(CGRect(x: rect.minX, y: rect.minY, width: rect.width * share, height: rect.height)) }
     }
 
     private func tag(_ text: Text) -> some View {
@@ -234,11 +280,11 @@ private struct LookComparison: View {
             .padding(10)
     }
 
-    private func render() async -> CGImage? {
-        guard let shown, let cube = looks.cube(shown.id), let sample = UIImage(resource: .proSample).cgImage else { return nil }
+    private func render(_ look: Look, size: Double) async -> CGImage? {
+        guard let cube = looks.cube(look.id), let sample = UIImage(resource: .proSample).cgImage else { return nil }
         return await Task.detached(priority: .userInitiated) {
             let edit = PhotoEdit()
-            let result = edit.apply(to: CIImage(cgImage: sample), grade: Grade(edit, look: cube))
+            let result = edit.apply(to: CIImage(cgImage: sample).fitted(to: size), grade: Grade(edit, look: cube))
             return CIContext().createCGImage(result, from: result.extent)
         }.value
     }

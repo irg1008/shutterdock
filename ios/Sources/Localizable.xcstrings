@@ -2051,6 +2051,16 @@
         }
       }
     },
+    "Get Pro for %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Consigue Pro por %@"
+          }
+        }
+      }
+    },
     "Get all new" : {
       "localizations" : {
         "es" : {
@@ -4917,6 +4927,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Hoy"
+          }
+        }
+      }
+    },
+    "Try %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Probar %@"
           }
         }
       }
