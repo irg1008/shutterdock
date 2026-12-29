@@ -151,7 +151,7 @@ struct DragPreview: View {
                         .foregroundStyle(.white)
                         .padding(.horizontal, 8)
                         .frame(minHeight: 24)
-                        .background(Color.accentColor, in: .capsule)
+                        .background(.orange, in: .capsule)
                         .padding(6)
                 }
             }

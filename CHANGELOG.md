@@ -18,6 +18,12 @@ Versions follow [semantic versioning](https://semver.org): the last number is fo
 - Search finds a lens effect by its name or its group.
 - You can feel it when you pick a look, turn or crop, move a favorite, select photos, or save.
 
+### Fixed
+
+- The titles of Cameras and Library stay on the left while scrolling.
+- Albums are no longer cut off when you hold them, or hold a photo over them.
+- The ticks on chosen photos are always orange.
+
 ## 0.5.0
 
 The first version to download. It moves photos from a Fujifilm X30, Nikon D5300, Nikon 1 V3 or Panasonic GX8 to your iPhone over wifi, edits them, and keeps track of where you posted them. The versions below were test builds.

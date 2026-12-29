@@ -92,9 +92,13 @@ final class LibraryModel {
         reload()
     }
 
+    /// How many times something was undone.
+    private(set) var undone = 0
+
     func undo() {
         guard let undo = notice?.undo else { return }
         notice = nil
+        undone += 1
         change(undo)
     }
 

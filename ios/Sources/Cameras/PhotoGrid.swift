@@ -32,7 +32,8 @@ extension View {
                         .font(.system(size: 11, weight: .medium))
                         .foregroundStyle(.white)
                         .frame(width: 22, height: 22)
-                        .background(Color.accentColor, in: .circle)
+                        // Not the accent color, which follows whatever the photo is in.
+                        .background(.orange, in: .circle)
                         .overlay { Circle().strokeBorder(.white, lineWidth: 1.5) }
                         .padding(6)
                         .transition(.scale.combined(with: .opacity))

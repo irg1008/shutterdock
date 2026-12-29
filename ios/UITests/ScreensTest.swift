@@ -49,6 +49,30 @@ final class ScreensTest: XCTestCase {
         brightness(at: CGPoint(x: app.frame.midX, y: app.buttons["Cancel"].firstMatch.frame.maxY + 30))
     }
 
+    /// The title stays on the left while scrolling.
+    private func checkTitle(_ name: String) {
+        let title = app.navigationBars[name].staticTexts[name].firstMatch
+        XCTAssert(title.waitForExistence(timeout: 10))
+        XCTAssertLessThan(title.frame.minX, 40)
+        app.scrollViews.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7))
+            .press(forDuration: 0.05, thenDragTo: app.scrollViews.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)), withVelocity: .slow, thenHoldForDuration: 0)
+        shot("97-title-\(name)", settles: false)
+        XCTAssertLessThan(title.frame.minX, 40)
+        XCTAssertEqual(app.navigationBars[name].staticTexts.matching(NSPredicate(format: "label == %@", name)).count, 1)
+    }
+
+    /// The tick of a chosen photo is orange.
+    private func checkTick(on photo: XCUIElement) {
+        let screen = app.screenshot().image
+        let scale = CGFloat(screen.cgImage!.width) / app.frame.width
+        // Beside the check mark, inside the circle.
+        let spot = screen.cgImage!.cropping(to: CGRect(x: (photo.frame.maxX - 24) * scale, y: (photo.frame.maxY - 22) * scale, width: 2, height: 2))!
+        var pixel: [UInt8] = [0, 0, 0, 0]
+        let context = CGContext(data: &pixel, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        context.draw(spot, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+        XCTAssert(pixel[0] > 200 && (100...190).contains(pixel[1]) && pixel[2] < 110, "The tick is \(pixel)")
+    }
+
     private func brightness(at place: CGPoint) -> Double {
         let screen = app.screenshot().image
         let scale = CGFloat(screen.cgImage!.width) / app.frame.width
@@ -542,6 +566,8 @@ final class ScreensTest: XCTestCase {
 
         // A look that isn't a favorite still shows in the row while it's in use.
         XCTAssert(app.buttons["Vivid"].waitForExistence(timeout: 10))
+        // The search field floats over the lowest ones.
+        for _ in 0..<4 where app.buttons["Vivid"].frame.maxY > app.searchFields.firstMatch.frame.minY { app.swipeUp(velocity: .slow) }
         app.buttons["Vivid"].tap()
         XCTAssert(app.buttons["Look Vivid"].waitForExistence(timeout: 10))
         XCTAssert(app.buttons["Look Vivid"].isSelected)
@@ -611,8 +637,9 @@ final class ScreensTest: XCTestCase {
         allowPhotos()
         XCTAssert(app.buttons["Add iPhone photos"].waitForExistence(timeout: 20))
         addFromIPhone([0, 1, 2])
-        XCTAssert(app.alerts.buttons["OK"].waitForExistence(timeout: 30))
-        app.alerts.buttons["OK"].tap()
+        // The newest one opens.
+        XCTAssert(app.buttons["Edit"].waitForExistence(timeout: 30))
+        app.navigationBars.buttons.firstMatch.tap()
         wait(for: [expectation(for: NSPredicate(format: "count == 3"), evaluatedWith: photos)], timeout: 20)
         photos.firstMatch.tap()
         XCTAssert(app.buttons["Edit"].waitForExistence(timeout: 30))
@@ -675,7 +702,8 @@ final class ScreensTest: XCTestCase {
         Thread.sleep(forTimeInterval: 3)
         for place in places { choices.element(boundBy: place).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
         shot("82-picker-\(places.count)")
-        let done = app.buttons.matching(NSPredicate(format: "label IN {'Add', 'Done', 'Añadir', 'OK', 'Listo', 'Aceptar'}")).firstMatch
+        // By identifier, since the Cameras tab behind the picker has a button with the label "Add".
+        let done = app.buttons.matching(NSPredicate(format: "identifier == 'Add'")).firstMatch
         if !done.waitForExistence(timeout: 10) { print(app.debugDescription) }
         done.tap()
     }
@@ -795,6 +823,7 @@ final class ScreensTest: XCTestCase {
         let saved = Date.now
         while brightness(at: center) < 0.6, Date.now.timeIntervalSince(saved) < 60 { Thread.sleep(forTimeInterval: 1) }
         shot("75-copy-after-saving")
+        if brightness(at: center) < 0.6 { print(app.debugDescription) }
         XCTAssertGreaterThan(brightness(at: center), 0.6)
         app.navigationBars.buttons.firstMatch.tap()
         // The copy keeps its light, so it can be moved again.
@@ -1072,6 +1101,7 @@ final class ScreensTest: XCTestCase {
         photo("DSCF2350").press(forDuration: 0.05, thenDragTo: photo("DSCF2348"))
         XCTAssert(app.navigationBars["3 selected"].waitForExistence(timeout: 10))
         shot("92-drag-select")
+        checkTick(on: photo("DSCF2349"))
         photo("DSCF2349").press(forDuration: 0.05, thenDragTo: photo("DSCF2348"))
         XCTAssert(app.navigationBars["1 selected"].waitForExistence(timeout: 10))
         photo("DSCF2349").press(forDuration: 0.05, thenDragTo: photo("DSCF2348"))
@@ -1100,10 +1130,16 @@ final class ScreensTest: XCTestCase {
         photos.element(boundBy: 0).press(forDuration: 1, thenDragTo: album("0 photos"), withVelocity: .slow, thenHoldForDuration: 1)
         XCTAssert(album("1 photo").waitForExistence(timeout: 15))
         shot("93-dropped-on-album", settles: false)
+        longPress(album("1 photo"), until: app.buttons["Delete album"])
+        shot("96-album-menu")
+        app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.95)).tap()
+        XCTAssert(app.buttons["Delete album"].waitForNonExistence(timeout: 10))
         // The chosen ones together, onto the albums that come up at the bottom.
         app.buttons["Select"].tap()
         photos.element(boundBy: 1).press(forDuration: 0.05, thenDragTo: photos.element(boundBy: 2))
         XCTAssert(app.navigationBars["2 selected"].waitForExistence(timeout: 10))
+        Thread.sleep(forTimeInterval: 1)
+        checkTick(on: photos.element(boundBy: 1))
         let shelf = app.windows.firstMatch.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 147, dy: 690))
         photos.element(boundBy: 1).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
             .press(forDuration: 1, thenDragTo: shelf, withVelocity: .slow, thenHoldForDuration: 2)
@@ -1122,7 +1158,9 @@ final class ScreensTest: XCTestCase {
         // Tapping the open tab goes back to its start.
         app.tabBars.buttons["Library"].tap()
         XCTAssert(app.buttons["New album"].waitForExistence(timeout: 10))
+        checkTitle("Library")
         app.tabBars.buttons["Cameras"].tap()
+        checkTitle("Cameras")
 
         // The menu of the app's icon.
         XCUIDevice.shared.press(.home)
