@@ -3271,6 +3271,16 @@
         }
       }
     },
+    "Only in the first month. Then %@ a year." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo durante el primer mes. Después, %@ al año."
+          }
+        }
+      }
+    },
     "Only you see this" : {
       "localizations" : {
         "es" : {

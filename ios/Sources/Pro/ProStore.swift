@@ -26,11 +26,16 @@ final class ProStore {
     var isLocking: Bool {
         didSet { UserDefaults.standard.set(isLocking, forKey: Self.lockKey) }
     }
-    /// The end of the launch offer's last day, where the person is.
-    let offerEnds = DateComponents(calendar: Calendar(identifier: .gregorian), year: 2027, month: 1, day: 31, hour: 23, minute: 59).date ?? .distantPast
+    /// The day it comes out in the App Store, set right before that version goes to Apple.
+    private static let launch: DateComponents? = nil
+    /// The launch offer lasts a month from that day.
+    let offerEnds: Date? = {
+        let calendar = Calendar(identifier: .gregorian)
+        return launch.flatMap(calendar.date).flatMap { calendar.date(byAdding: .month, value: 1, to: $0) }
+    }()
 
     /// Once the offer is over it isn't shown anymore, even if Apple still sells it for a while.
-    var offered: Product? { Date.now < offerEnds ? forever ?? yearly : yearly ?? forever }
+    var offered: Product? { offerEnds.map { Date.now < $0 } ?? true ? forever ?? yearly : yearly ?? forever }
     var isLocked: Bool { isLocking && !isOwned }
 
     /// What the sheet says about money. Nil until the App Store answers.

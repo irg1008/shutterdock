@@ -147,7 +147,7 @@ struct ProSheet: View {
 /// The price, as a ticket.
 private struct ProTicket: View {
     let price: ProStore.Price
-    let ends: Date
+    let ends: Date?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -163,7 +163,14 @@ private struct ProTicket: View {
                 Line().stroke(style: StrokeStyle(lineWidth: 1.5, dash: [5, 5])).frame(height: 1)
                     .overlay(alignment: .leading) { bite.offset(x: -25) }
                     .overlay(alignment: .trailing) { bite.offset(x: 25) }
-                Text("Until \(ends.formatted(date: .long, time: .omitted)). Then \(later) a year.").font(.footnote)
+                Group {
+                    if let ends {
+                        Text("Until \(ends.formatted(date: .long, time: .omitted)). Then \(later) a year.")
+                    } else {
+                        Text("Only in the first month. Then \(later) a year.")
+                    }
+                }
+                .font(.footnote)
             }
         }
         .foregroundStyle(.black)
