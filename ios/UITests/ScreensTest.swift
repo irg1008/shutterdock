@@ -542,6 +542,8 @@ final class ScreensTest: XCTestCase {
 
         // A look that isn't a favorite still shows in the row while it's in use.
         XCTAssert(app.buttons["Vivid"].waitForExistence(timeout: 10))
+        // The search field floats over the lowest ones.
+        for _ in 0..<4 where app.buttons["Vivid"].frame.maxY > app.searchFields.firstMatch.frame.minY { app.swipeUp(velocity: .slow) }
         app.buttons["Vivid"].tap()
         XCTAssert(app.buttons["Look Vivid"].waitForExistence(timeout: 10))
         XCTAssert(app.buttons["Look Vivid"].isSelected)
@@ -609,8 +611,9 @@ final class ScreensTest: XCTestCase {
         allowPhotos()
         XCTAssert(app.buttons["Add iPhone photos"].waitForExistence(timeout: 20))
         addFromIPhone([0, 1, 2])
-        XCTAssert(app.alerts.buttons["OK"].waitForExistence(timeout: 30))
-        app.alerts.buttons["OK"].tap()
+        // The newest one opens.
+        XCTAssert(app.buttons["Edit"].waitForExistence(timeout: 30))
+        app.navigationBars.buttons.firstMatch.tap()
         wait(for: [expectation(for: NSPredicate(format: "count == 3"), evaluatedWith: photos)], timeout: 20)
         photos.firstMatch.tap()
         XCTAssert(app.buttons["Edit"].waitForExistence(timeout: 30))
