@@ -71,7 +71,7 @@ public struct Lens: Codable, Equatable, Sendable {
 
     private func addFringe(to image: CIImage, _ frame: CGRect) -> CIImage {
         let center = CGPoint(x: frame.midX, y: frame.midY)
-        let factor = 1 + 0.01 * fringe
+        let factor = 1 + 0.007 * fringe
         func part(_ x: Double, _ y: Double, _ z: Double, scale: Double) -> CIImage? {
             let filter = CIFilter.colorMatrix()
             filter.inputImage = image.clampedToExtent().transformed(by: Self.around(center) { $0.scaledBy(x: scale, y: scale) })
@@ -110,7 +110,8 @@ public struct Lens: Codable, Equatable, Sendable {
             let bright = Self.lights(of: image, above: 0.6)
             // Leaves out large bright areas, such as the sky, which would turn all blue.
             let less = CIFilter.subtractBlendMode()
-            less.inputImage = bright.clampedToExtent().applyingGaussianBlur(sigma: side * 0.02).cropped(to: image.extent)
+            let around = bright.clampedToExtent().applyingGaussianBlur(sigma: side * 0.02).cropped(to: image.extent)
+            less.inputImage = Self.tinted(around, 1.5, 1.5, 1.5)
             less.backgroundImage = bright
             let limit = CIFilter.colorClamp()
             limit.inputImage = less.outputImage
