@@ -158,15 +158,22 @@ private struct AlbumDialogs: ViewModifier {
                     if !name.isEmpty { library.change { [id = album.id] in try await PhotoLibrary.rename(id, to: name) } }
                 }
             }
-            .alert("Delete this album?", isPresented: Binding { options.deleted != nil } set: { if !$0 { options.deleted = nil } }, presenting: options.deleted) { album in
-                Button("Cancel", role: .cancel) {}
-                Button("Delete album", role: .destructive) {
-                    library.change { [id = album.id] in try await PhotoLibrary.delete(id) }
-                    deleted()
-                }
-            } message: { _ in
-                Text("The photos stay in your library.")
+            .onChange(of: options.deleted?.id) { _, id in
+                guard let id else { return }
+                options.deleted = nil
+                delete(id)
             }
+    }
+
+    /// iOS asks first, so the app doesn't.
+    private func delete(_ album: String) {
+        Task {
+            do {
+                if try await PhotoLibrary.delete(album) { deleted() }
+            } catch {
+                library.problem = error.localizedDescription
+            }
+        }
     }
 }
 

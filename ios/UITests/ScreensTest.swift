@@ -175,8 +175,12 @@ final class ScreensTest: XCTestCase {
         longPress(renamed, until: app.buttons["Delete album"])
         shot("64-album-long-press")
         app.buttons["Delete album"].tap()
-        XCTAssert(app.alerts.buttons["Delete album"].waitForExistence(timeout: 10))
-        app.alerts.buttons["Delete album"].tap()
+        // Only iOS asks, not the app too.
+        let sure = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Delete"]
+        XCTAssert(sure.waitForExistence(timeout: 30))
+        shot("65-delete-album")
+        XCTAssertEqual(app.alerts.count, 0)
+        sure.tap()
         XCTAssert(renamed.waitForNonExistence(timeout: 20))
         let before = photos.count
 
@@ -184,7 +188,6 @@ final class ScreensTest: XCTestCase {
         photos.firstMatch.tap()
         XCTAssert(app.buttons["Delete"].waitForExistence(timeout: 10))
         app.buttons["Delete"].tap()
-        let sure = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Delete"]
         XCTAssert(sure.waitForExistence(timeout: 30))
         sure.tap()
         XCTAssert(sure.waitForNonExistence(timeout: 30))

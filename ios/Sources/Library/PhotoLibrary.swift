@@ -158,11 +158,16 @@ nonisolated enum PhotoLibrary {
         }
     }
 
-    /// Deletes the album, not its photos.
-    static func delete(_ album: String) async throws {
-        try await PHPhotoLibrary.shared().performChanges {
-            guard let collection = collection(album) else { return }
-            PHAssetCollectionChangeRequest.deleteAssetCollections([collection] as NSArray)
+    /// Deletes the album, not its photos. iOS asks first. Returns false when the answer was no.
+    static func delete(_ album: String) async throws -> Bool {
+        do {
+            try await PHPhotoLibrary.shared().performChanges {
+                guard let collection = collection(album) else { return }
+                PHAssetCollectionChangeRequest.deleteAssetCollections([collection] as NSArray)
+            }
+            return true
+        } catch let error as PHPhotosError where error.code == .userCancelled {
+            return false
         }
     }
 
