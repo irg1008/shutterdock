@@ -77,6 +77,7 @@ With a free Apple ID, the app stops opening after 7 days. That is Apple's limit.
 - `ios/Tests/fake_cameras.py` simulates all four cameras, so the whole app can be tested without one.
 - `camera-tests/` has one Python script per camera model, to learn how a real one behaves.
 - `design/` draws the logo and the app icons.
+- [docs/app.md](docs/app.md) explains what isn't obvious from the code.
 
 The bundle identifier still says `wificam`. Don't change it, or iOS will treat the update as a different app.
 

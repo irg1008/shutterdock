@@ -94,3 +94,11 @@ If the camera doesn't answer, run it again with `--host` and the default gateway
 ## Automated tests
 
 `camera-tests/` holds one script for each camera model, and the tests of those scripts. A new camera starts with a script there, before any app work. `python -m unittest discover camera-tests` checks the scripts against simulated cameras, which the iPhone app's tests use too. That catches mistakes in the scripts, not differences in the real cameras.
+
+## Still to find out
+
+- **GX8 dates:** its list has none. A GX80 write-up says a HEAD request on the file returns an `X-REC_DATE_TIME` header. The script tries it, but hasn't run on the camera since.
+- **GX8 RAW-only photos:** the camera lists those as `DO*.RAW`, not `DO*.RW2`, and downloading one hasn't been tried.
+- **GX8 JPEG from RAW:** nobody checked whether its RAW files hold a full-size JPEG. D5300 and V3 files do.
+- **X30 viewing copies:** libfuji says setting `0xD226` makes the camera send copies of 400 to 800 KB. The app asks for it, and otherwise loads the original in about 3 seconds.
+- **X30 and GX8 details:** whether they send just the start of a file, which the app reads for the shutter speed and ISO. The D5300 does.
