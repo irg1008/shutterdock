@@ -56,8 +56,14 @@ final class ScreensTest: XCTestCase {
         wait(for: [expectation(for: NSPredicate(format: "exists == true AND isEnabled == true"), evaluatedWith: button)], timeout: 60)
     }
 
-    /// The simulator draws photos about 20 times slower than the Mac it runs on, and large ones take a minute.
-    private func waitUntilSaved() {
+    private func save(_ choice: String) {
+        app.buttons["Save"].tap()
+        // A tap is lost while the menu still opens.
+        XCTAssert(app.buttons[choice].waitForExistence(timeout: 10))
+        Thread.sleep(forTimeInterval: 1)
+        app.buttons[choice].tap()
+        if !app.buttons[choice].waitForNonExistence(timeout: 10) { app.buttons[choice].tap() }
+        // The simulator draws photos about 20 times slower than the Mac it runs on, and large ones take a minute.
         XCTAssert(app.buttons["Cancel"].waitForNonExistence(timeout: 180))
     }
 
@@ -450,9 +456,7 @@ final class ScreensTest: XCTestCase {
         shot("59-crop-guides", settles: false)
         app.images["Part to keep"].swipeRight()
         shot("68-crop-moved")
-        app.buttons["Save"].tap()
-        app.buttons["Save as a copy"].tap()
-        waitUntilSaved()
+        save("Save as a copy")
         app.navigationBars.buttons.firstMatch.tap()
         let both = expectation(for: NSPredicate(format: "count == 2"), evaluatedWith: photos)
         wait(for: [both], timeout: 30)
@@ -467,9 +471,7 @@ final class ScreensTest: XCTestCase {
         XCTAssert(app.buttons["Look Mono"].isSelected)
         shot("60-copy-edited-again")
         app.buttons["Look Golden"].tap()
-        app.buttons["Save"].tap()
-        app.buttons["Save to this photo"].tap()
-        waitUntilSaved()
+        save("Save to this photo")
         app.buttons["Edit"].tap()
         waitUntilEnabled(app.buttons["Look Golden"])
         XCTAssert(app.buttons["Look Golden"].isSelected)
@@ -492,9 +494,7 @@ final class ScreensTest: XCTestCase {
         caption.switches.firstMatch.tap()
         shot("51-frame")
         waitUntilEnabled(app.buttons["Save"].firstMatch)
-        app.buttons["Save"].tap()
-        app.buttons["Save to this photo"].tap()
-        waitUntilSaved()
+        save("Save to this photo")
         shot("40-changed")
 
         app.buttons["Share"].tap()
