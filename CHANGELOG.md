@@ -4,6 +4,8 @@ Versions follow [semantic versioning](https://semver.org): the last number is fo
 
 ## 0.6.0
 
+**ShutterDock is now called Sunpier.** It installs next to the old app. Your photos and albums are in Apple Photos and show up by themselves. For your posts and notes, save them to a file in the old app's Library menu and open that file in the new one, then delete the old app.
+
 ### New
 
 - Edit many photos at once: select them, tap Edit, and swipe between them. A tick decides whether a change goes to all photos or only to the one on screen. Every photo keeps its earlier edits and its own crop.
@@ -15,7 +17,7 @@ Versions follow [semantic versioning](https://semver.org): the last number is fo
 - Pinch the photos to see more or fewer in a row. They follow your fingers, and the photo between them stays there.
 - Drag the scroll handle to go through a long list fast, with the day beside it.
 - Hold a photo and drag it into an album, or into another app. Chosen photos go into an album together.
-- Undo, after removing photos from an album or from ShutterDock.
+- Undo, after removing photos from an album or from Sunpier.
 - Hold the app's icon on the Home Screen to connect to your last camera, open the Library or add photos.
 - Tap an open tab again to go back to its start.
 - Looks you try stay in the row until you close the editor, so you can compare them.

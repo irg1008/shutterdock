@@ -227,7 +227,7 @@ actor X30Camera: CameraSession {
     private func introduce(step: @Sendable (ConnectionStep) -> Void) async throws {
         guard let channel else { throw CameraError.connectionLost }
         var name = Data()
-        for unit in "ShutterDock".utf16 { name.append(le: unit) }
+        for unit in "Sunpier".utf16 { name.append(le: unit) }
         name.append(Data(count: 54 - name.count))
         let hello = Data(le: [82, 1, 0x8F53_E4F2, 0x5D48_A5AD, 0x0B7F_B287, 0xD0DE_D5D3, 0]) + name
         // It answers "busy" for a few seconds, or until someone presses OK on it.

@@ -12,8 +12,8 @@ final class ProStore {
     static let isIncluded = true
     #endif
     /// Apple never lets these change once they were used.
-    private static let foreverID = "shutterdock.pro.forever"
-    private static let yearlyID = "shutterdock.pro.yearly"
+    private static let foreverID = "sunpier.pro.forever"
+    private static let yearlyID = "sunpier.pro.yearly"
     private static let ownedKey = "ownsPro"
     private static let lockKey = "testsPro"
 

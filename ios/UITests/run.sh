@@ -29,13 +29,13 @@ run() {
   xcrun simctl bootstatus "$device" -b > /dev/null
   # Where the app is stuck, if it is: what each of its threads does, once a minute.
   mkdir -p "screenshots/$test"
-  (n=0; while sleep 60; do n=$((n + 1)); sample ShutterDock 1 -file "screenshots/$test/threads-$n.txt" > /dev/null 2>&1; done) &
+  (n=0; while sleep 60; do n=$((n + 1)); sample Sunpier 1 -file "screenshots/$test/threads-$n.txt" > /dev/null 2>&1; done) &
   watcher=$!
   walk() {
     rm -rf "$test.xcresult"
     xcodebuild test-without-building -quiet -testProductsPath ScreensTest.xctestproducts \
       -destination "id=$device" -resultBundlePath "$test.xcresult" \
-      -only-testing:"ShutterDockUITests/ScreensTest/$test" 2>&1 | tee "/tmp/$test.log"
+      -only-testing:"SunpierUITests/ScreensTest/$test" 2>&1 | tee "/tmp/$test.log"
     return "${PIPESTATUS[0]}"
   }
   # A busy simulator sometimes can't start any app at all. Only then the test gets a second chance.
@@ -43,7 +43,7 @@ run() {
     failed+=("$test")
     # What the app said, and what Photos complained about inside it.
     xcrun simctl spawn "$device" log show --last 6m --info --style compact --predicate \
-      'subsystem == "com.shutterdock.app" OR (process == "ShutterDock" AND subsystem CONTAINS "photo" AND messageType == error)' | tail -80 | sed 's/^/LOG /'
+      'subsystem == "com.sunpier.app" OR (process == "Sunpier" AND subsystem CONTAINS "photo" AND messageType == error)' | tail -80 | sed 's/^/LOG /'
   }
   xcrun xcresulttool export attachments --path "$test.xcresult" --output-path "screenshots/$test"
   [ "$test" = testLaunchTime ] && xcrun xcresulttool get test-results metrics --path "$test.xcresult"
@@ -69,7 +69,7 @@ for test in "${failed[@]}"; do
   xcrun xcresulttool get test-results summary --path "$test.xcresult" | grep failureText | sed 's/^/error: /'
 done
 [ ${#failed[@]} -eq 0 ] && exit 0
-for report in ~/Library/Logs/DiagnosticReports/ShutterDock-*.ips; do
+for report in ~/Library/Logs/DiagnosticReports/Sunpier-*.ips; do
   [ -e "$report" ] || break
   python3 - "$report" <<'END'
 import json, sys

@@ -10,7 +10,7 @@ public struct Cube: Equatable, Sendable {
         public var errorDescription: String? {
             switch self {
             case .notACube: String(localized: "This file isn't a complete .cube LUT.", bundle: .main)
-            case .oneDimensional: String(localized: "This is a 1D LUT, which only changes brightness. ShutterDock needs a 3D one.", bundle: .main)
+            case .oneDimensional: String(localized: "This is a 1D LUT, which only changes brightness. Sunpier needs a 3D one.", bundle: .main)
             }
         }
     }

@@ -4901,12 +4901,12 @@
         }
       }
     },
-    "This is a 1D LUT, which only changes brightness. ShutterDock needs a 3D one." : {
+    "This is a 1D LUT, which only changes brightness. Sunpier needs a 3D one." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Este es un LUT 1D, que solo cambia el brillo. ShutterDock necesita uno 3D."
+            "value" : "Este es un LUT 1D, que solo cambia el brillo. Sunpier necesita uno 3D."
           }
         }
       }

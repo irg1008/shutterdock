@@ -1,5 +1,5 @@
 name: Camera report
-description: Test your camera with ShutterDock, in about 10 minutes. Good news counts too.
+description: Test your camera with Sunpier, in about 10 minutes. Good news counts too.
 title: "[Camera] Brand and model"
 labels: ["camera report"]
 body:
@@ -12,7 +12,7 @@ body:
         **Prepare:** charge the battery. In the camera's wifi settings, turn off any option that makes photos smaller. Turn off any VPN on the iPhone.
 
         1. **Take 12 photos and a short video.** Hold the camera on its side for one photo. If it shoots RAW, take one as RAW + JPEG and one as RAW only.
-        2. **Connect.** Join the camera's wifi in iOS Settings, then tap Connect in ShutterDock.
+        2. **Connect.** Join the camera's wifi in iOS Settings, then tap Connect in Sunpier.
         3. **Look at the list.** Compare the newest photos, their dates and the sideways one with the camera's screen.
         4. **Download one JPEG, one RAW and the video.** Time the RAW, or the JPEG if there is no RAW.
         5. **Check the size.** In the Library, open the JPEG and tap ⓘ. The dimensions should match the camera's largest size.
@@ -39,7 +39,7 @@ body:
   - type: input
     id: version
     attributes:
-      label: ShutterDock version
+      label: Sunpier version
       description: It's below the app icons.
       placeholder: 0.3.0 (70)
     validations:

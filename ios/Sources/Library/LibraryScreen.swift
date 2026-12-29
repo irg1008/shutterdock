@@ -531,7 +531,7 @@ private struct AlbumPhotos<Header: View>: View {
             .sheet(isPresented: $isPosting, onDismiss: finishIfSaved) { PostScreen(photos: selected.map(\.localIdentifier)) }
             .sheet(isPresented: $isWriting, onDismiss: finishIfSaved) { if let photo = selection.first { NoteScreen(photo: photo) } }
             .sheet(item: $linking, onDismiss: { sent = nil }) { PostScreen(photos: $0.photos, post: $0.post) }
-            .fileExporter(isPresented: $isBackingUp, document: log.backup, contentType: .json, defaultFilename: "ShutterDock posts and notes") { _ in }
+            .fileExporter(isPresented: $isBackingUp, document: log.backup, contentType: .json, defaultFilename: "Sunpier posts and notes") { _ in }
             .fileImporter(isPresented: $isRestoring, allowedContentTypes: [.json]) { if case .success(let file) = $0 { log.restore(from: file) } }
             .task(id: contents) { await load() }
             .alert("New album", isPresented: $isNamingAlbum) {

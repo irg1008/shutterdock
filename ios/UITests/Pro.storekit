@@ -7,13 +7,13 @@
       "internalID": "6E0A0001",
       "localizations": [
         {
-          "description": "Every film look, and editing many photos at once",
-          "displayName": "ShutterDock Pro",
+          "description": "All film looks and batch editing",
+          "displayName": "Sunpier Pro",
           "locale": "en_US"
         }
       ],
-      "productID": "shutterdock.pro.forever",
-      "referenceName": "ShutterDock Pro",
+      "productID": "sunpier.pro.forever",
+      "referenceName": "Sunpier Pro",
       "familyShareable": false,
       "type": "NonConsumable"
     }
@@ -33,13 +33,13 @@
           "internalID": "6E0A0002",
           "localizations": [
             {
-              "description": "Every film look, and editing many photos at once",
-              "displayName": "ShutterDock Pro for a year",
+              "description": "All film looks and batch editing",
+              "displayName": "Sunpier Pro for a year",
               "locale": "en_US"
             }
           ],
-          "productID": "shutterdock.pro.yearly",
-          "referenceName": "ShutterDock Pro for a year",
+          "productID": "sunpier.pro.yearly",
+          "referenceName": "Sunpier Pro for a year",
           "adHocOffers": [],
           "codeOffers": [],
           "familyShareable": false,

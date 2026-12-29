@@ -260,15 +260,13 @@ nonisolated enum PhotoLibrary {
     }
 
     private static func folder() -> PHCollectionList? {
-        var found: PHCollectionList?
+        var found: [String: PHCollectionList] = [:]
         PHCollectionList.fetchCollectionLists(with: .folder, subtype: .any, options: nil)
-            .enumerateObjects { list, _, stop in
-                if list.localizedTitle == appName {
-                    found = list
-                    stop.pointee = true
-                }
+            .enumerateObjects { list, _, _ in
+                if let title = list.localizedTitle, found[title] == nil { found[title] = list }
             }
-        return found
+        // The app was called ShutterDock until 0.6, and its albums are still in that folder.
+        return found[appName] ?? found["ShutterDock"]
     }
 
     private static func collection(_ id: String) -> PHAssetCollection? {

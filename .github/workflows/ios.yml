@@ -43,20 +43,20 @@ jobs:
       - name: Build
         run: |
           xcodebuild build -quiet \
-            -project ShutterDock.xcodeproj -scheme ShutterDock -configuration Release \
+            -project Sunpier.xcodeproj -scheme Sunpier -configuration Release \
             -destination "generic/platform=iOS" -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO CURRENT_PROJECT_VERSION=${{ github.run_number }} \
             SWIFT_ACTIVE_COMPILATION_CONDITIONS=${{ github.ref == 'refs/heads/main' && 'FREE' || 'TRYOUT' }}
       - name: Package the IPA
         run: |
           mkdir Payload
-          cp -R build/Build/Products/Release-iphoneos/ShutterDock.app Payload/
-          plutil -p Payload/ShutterDock.app/Info.plist
-          zip -qry ShutterDock.ipa Payload
+          cp -R build/Build/Products/Release-iphoneos/Sunpier.app Payload/
+          plutil -p Payload/Sunpier.app/Info.plist
+          zip -qry Sunpier.ipa Payload
       - uses: actions/upload-artifact@v7
         with:
-          name: ShutterDock
-          path: ios/ShutterDock.ipa
+          name: Sunpier
+          path: ios/Sunpier.ipa
           if-no-files-found: error
 
   camera-tests:
@@ -92,7 +92,7 @@ jobs:
       - run: |
           command -v xcodegen || brew install xcodegen
           xcodegen generate
-          xcodebuild -exportLocalizations -project ShutterDock.xcodeproj -localizationPath texts -exportLanguage es \
+          xcodebuild -exportLocalizations -project Sunpier.xcodeproj -localizationPath texts -exportLanguage es \
             CODE_SIGNING_ALLOWED=NO > export.log 2>&1 || { tail -40 export.log; exit 1; }
           python3 Tests/translations.py texts/es.xcloc/Localized\ Contents/es.xliff
 
@@ -136,7 +136,7 @@ jobs:
         run: |
           command -v xcodegen || brew install xcodegen
           xcodegen generate
-          xcodebuild build-for-testing -quiet -project ShutterDock.xcodeproj -scheme ShutterDock \
+          xcodebuild build-for-testing -quiet -project Sunpier.xcodeproj -scheme Sunpier \
             -destination "generic/platform=iOS Simulator" -derivedDataPath build ARCHS=arm64 \
             -testProductsPath ScreensTest.xctestproducts
           tar -czf screens.tgz ScreensTest.xctestproducts

@@ -495,7 +495,7 @@ final class ScreensTest: XCTestCase {
         app.navigationBars.buttons.firstMatch.tap()
         wait(for: [expectation(for: NSPredicate(format: "count == 3"), evaluatedWith: photos)], timeout: 20)
         shot("86-iphone-library")
-        let remove = app.buttons["Remove from ShutterDock"]
+        let remove = app.buttons["Remove from Sunpier"]
         longPress(photos.firstMatch, until: remove)
         shot("87-remove")
         remove.tap()
@@ -950,16 +950,16 @@ final class ScreensTest: XCTestCase {
         share.tap()
         Thread.sleep(forTimeInterval: 8)
         shot("111-share-menu")
-        let ours = apple.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'ShutterDock'")).firstMatch
+        let ours = apple.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Sunpier'")).firstMatch
         if !ours.waitForExistence(timeout: 20) { print(apple.debugDescription) }
-        XCTAssert(ours.exists, "Photos doesn't list ShutterDock")
+        XCTAssert(ours.exists, "Photos doesn't list Sunpier")
         ours.tap()
         XCTAssert(app.wait(for: .runningForeground, timeout: 60))
         XCTAssert(app.buttons["Edit"].waitForExistence(timeout: 60))
         shot("112-shared-photo")
         // Only photos that were on the iPhone before can be removed without deleting them.
         app.buttons["Remove or delete"].tap()
-        XCTAssert(app.buttons["Remove from ShutterDock"].waitForExistence(timeout: 10))
+        XCTAssert(app.buttons["Remove from Sunpier"].waitForExistence(timeout: 10))
     }
 
     /// In Apple's own picker.
@@ -1149,7 +1149,7 @@ final class ScreensTest: XCTestCase {
             return times.map { $0.formatted(.number.precision(.fractionLength(2))) }.joined(separator: " ")
         }
         let contacts = XCUIApplication(bundleIdentifier: "com.apple.MobileAddressBook")
-        let text = "ShutterDock \(seconds(app, until: app.tabBars.buttons["Library"]))\nContacts \(seconds(contacts, until: contacts.navigationBars.firstMatch))"
+        let text = "Sunpier \(seconds(app, until: app.tabBars.buttons["Library"]))\nContacts \(seconds(contacts, until: contacts.navigationBars.firstMatch))"
         let note = XCTAttachment(string: text)
         note.name = "launch"
         note.lifetime = .keepAlways
@@ -1428,7 +1428,7 @@ final class ScreensTest: XCTestCase {
         // The menu of the app's icon.
         XCUIDevice.shared.press(.home)
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-        let icon = springboard.icons["ShutterDock"].firstMatch
+        let icon = springboard.icons["Sunpier"].firstMatch
         XCTAssert(icon.waitForExistence(timeout: 20))
         icon.press(forDuration: 1.5)
         let library = springboard.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Library'")).firstMatch
@@ -1523,7 +1523,7 @@ final class ScreensTest: XCTestCase {
         }
         shot("14-app-icon")
         // The version hides something.
-        let version = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'ShutterDock '")).firstMatch
+        let version = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Sunpier '")).firstMatch
         for _ in 0..<5 where !version.exists || !version.isHittable { app.swipeUp() }
         for _ in 0..<7 { version.tap() }
         XCTAssert(version.label.contains("Rainbow"))

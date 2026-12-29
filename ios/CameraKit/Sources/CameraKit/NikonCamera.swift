@@ -152,7 +152,7 @@ actor NikonCamera: CameraSession {
         let channel = try await TCPChannel.open(endpoint)
         self.channel = channel
         var hello = Data(Self.clientID)
-        for unit in "ShutterDock\0".utf16 { hello.append(le: unit) }
+        for unit in "Sunpier\0".utf16 { hello.append(le: unit) }
         hello.append(le: UInt32(0x10000))
         let number = Bytes(try await exchange(channel, Packet.introduce, hello, Packet.introduced)).u32(4)
 

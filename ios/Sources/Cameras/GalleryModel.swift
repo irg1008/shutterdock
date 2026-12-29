@@ -114,7 +114,7 @@ final class GalleryModel {
     @discardableResult
     func connect() async -> Bool {
         guard session == nil else { return false }
-        let session = ShutterDockApp.session(for: brand)
+        let session = SunpierApp.session(for: brand)
         self.session = session
         phase = .connecting(String(localized: "Reaching the camera…"))
         shots = []

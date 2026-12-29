@@ -2,10 +2,10 @@ import CameraKit
 import SwiftUI
 
 /// The name shown inside the app and used for its folder in Photos.
-let appName = "ShutterDock"
+let appName = "Sunpier"
 
 @main
-struct ShutterDockApp: App {
+struct SunpierApp: App {
     @State private var library = LibraryModel()
     @State private var log = PhotoLog()
     @State private var looks = LookStore()

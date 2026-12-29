@@ -2,7 +2,7 @@
 
 Last changed on 29 December 2026.
 
-**ShutterDock collects nothing about you.** There is no account, no advertising and no tracking.
+**Sunpier collects nothing about you.** There is no account, no advertising and no tracking.
 
 | What | Where it goes |
 | --- | --- |
