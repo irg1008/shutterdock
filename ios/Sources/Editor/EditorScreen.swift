@@ -553,7 +553,10 @@ struct LabeledSlider: View {
     @State private var touched: (value: Double, at: Date)?
     @State private var quietUntil = Date.distantPast
     @State private var toggles = 0
+    @State private var isTouched = false
 
+    private var magnet: Magnet { Magnet(range: range, usual: usual) }
+    private var isUsual: Bool { model.edit[keyPath: path] == usual }
     private var isPaused: Bool { model.paused[path] != nil }
 
     private func slide(to value: Double) {
@@ -586,16 +589,22 @@ struct LabeledSlider: View {
 
     var body: some View {
         HStack(spacing: 14) {
-            Slider(value: Binding { model.edit[keyPath: path] } set: { slide(to: $0) }, in: range) {
+            Slider(value: Binding { magnet.place(of: model.edit[keyPath: path]) } set: { slide(to: magnet.value(at: $0)) }, in: range) {
                 Text(name.translated)
             } onEditingChanged: { isTouched in
-                guard isTouched else { return }
+                self.isTouched = isTouched
+                guard isTouched else {
+                    // The knob stops under the finger, so a new slider puts it on the usual value. Not after a tap, which can be the first of two.
+                    if isUsual, let touched, Date.now.timeIntervalSince(touched.at) > 0.3 { toggles += 1 }
+                    return
+                }
                 // The first of two taps has the value from before both.
                 if let touched, Date.now.timeIntervalSince(touched.at) < 0.6 { return }
                 touched = (model.edit[keyPath: path], .now)
             }
             .id(toggles)
             .simultaneousGesture(TapGesture(count: 2).onEnded(toggle))
+            .sensoryFeedback(.selection, trigger: isUsual) { _, isUsual in isUsual && isTouched }
             Button(number) { if isPaused { model.togglePause(path) } else { model.set(path, to: usual) } }
                 .font(.subheadline.weight(.medium))
                 .monospacedDigit()
