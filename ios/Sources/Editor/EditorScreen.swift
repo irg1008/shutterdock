@@ -35,6 +35,10 @@ struct EditorScreen: View {
         }
     }
 
+    /// Whether the crop's edges can be dragged. A shape that isn't in the list was made that way.
+    @State private var isFreeCrop = false
+    private var cropsFreely: Bool { isFreeCrop || !CropTool.shapes.contains { $0.aspect == model.edit.crop.aspect } }
+
     init(asset: PHAsset, looks: LookStore, log: EditLog, saved: @escaping (String?) -> Void) {
         self.asset = asset
         self.saved = saved
@@ -172,7 +176,7 @@ struct EditorScreen: View {
             let covered = space.safeAreaInsets
             ZStack {
                 if let whole = model.whole {
-                    CropStage(whole: whole, crop: $model.edit.crop, covered: covered).transition(.opacity)
+                    CropStage(whole: whole, crop: $model.edit.crop, isFree: cropsFreely, covered: covered).transition(.opacity)
                 } else if let picture = model.picture {
                     ZoomStage(
                         picture: picture, original: model.before, covered: covered, margin: tool == .lens ? 36 : 0,
@@ -209,7 +213,7 @@ struct EditorScreen: View {
                 case .adjust: AdjustTool(model: model, settings: Setting.adjust, showsCurves: $showsCurves, channel: $channel).id(tool)
                 case .effects: AdjustTool(model: model, settings: Setting.effects).id(tool)
                 case .lens: LensTool(model: model, picked: $layer, control: $lensControl, chosen: chosenLayer)
-                case .crop: CropTool(model: model, crop: $model.edit.crop)
+                case .crop: CropTool(model: model, crop: $model.edit.crop, isFree: Binding { cropsFreely } set: { isFreeCrop = $0 })
                 case .frame: FrameTool(frame: $model.edit.frame, caption: model.caption)
                 }
             }
@@ -433,6 +437,7 @@ private struct AdjustTool: View {
 private struct CropTool: View {
     let model: EditorModel
     @Binding var crop: Crop
+    @Binding var isFree: Bool
     @State private var slant = Slant.straighten
 
     private enum Slant: String, CaseIterable {
@@ -455,7 +460,7 @@ private struct CropTool: View {
         }
     }
 
-    private static let shapes: [(name: String, aspect: Double?)] = [
+    static let shapes: [(name: String, aspect: Double?)] = [
         ("Original", nil), ("Square", 1), ("4:5", 4.0 / 5), ("9:16", 9.0 / 16), ("3:4", 3.0 / 4),
         ("16:9", 16.0 / 9), ("3:2", 3.0 / 2),
     ]
@@ -464,11 +469,12 @@ private struct CropTool: View {
         VStack(spacing: 14) {
             ScrollView(.horizontal) {
                 HStack(spacing: 2) {
-                    action("Turn right", "rotate.right") { withAnimation { crop.turns = (crop.turns + 1) % 4 } }
+                    action("Turn right", "rotate.right") { withAnimation { if isFree { crop.turnWithFrame() } else { crop.turns = (crop.turns + 1) % 4 } } }
                     action("Flip", "arrow.left.and.right.righttriangle.left.righttriangle.right") { crop.isFlipped.toggle() }
                     Divider().frame(height: 18).padding(.horizontal, 6)
                     ForEach(Self.shapes, id: \.name) { shape in
-                        ChoiceButton(name: shape.name, isOn: crop.aspect == shape.aspect) { crop.aspect = shape.aspect }
+                        ChoiceButton(name: shape.name, isOn: !isFree && crop.aspect == shape.aspect) { pick(shape.aspect) }
+                        if shape.aspect == nil { ChoiceButton(name: "Free", isOn: isFree) { isFree = true } }
                     }
                 }
                 .padding(.horizontal, 10)
@@ -485,6 +491,13 @@ private struct CropTool: View {
                 LabeledSlider(model: model, name: slant.rawValue, path: slant.path, range: -1...1)
             }
         }
+    }
+
+    private func pick(_ aspect: Double?) {
+        // A free crop's size and place belong to its own shape.
+        if isFree { (crop.zoom, crop.x, crop.y) = (1, 0, 0) }
+        crop.aspect = aspect
+        isFree = false
     }
 
     private func action(_ name: LocalizedStringKey, _ symbol: String, work: @escaping () -> Void) -> some View {

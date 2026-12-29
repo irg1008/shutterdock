@@ -128,7 +128,7 @@ jobs:
         tests: >-
           ${{ fromJSON(inputs.tests && format('["{0}"]', inputs.tests) || '[
           "testEditAndShare testLostConnection",
-          "testX30DownloadAndLibrary testAppIcon testUnreachableCamera testIPhonePhotos",
+          "testX30DownloadAndLibrary testAppIcon testUnreachableCamera testIPhonePhotos testFreeCrop",
           "testGetAllNew testRawCameras testVideo testCurvesAndPasting testSpanish testLooks",
           "testLensEffects testCamerasOfABrand testAddingBrands"]') }}
     timeout-minutes: 45

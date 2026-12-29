@@ -231,9 +231,87 @@ public struct Crop: Codable, Equatable, Sendable {
     public mutating func zoom(by factor: Double, at place: CGSize, in whole: CGSize, shownWidth: Double) {
         let before = placement(in: whole)
         let old = inPhoto(place, scale: shownWidth / before.size.width)
-        zoom = min(5, max(1, zoom * factor))
+        // Dragging the edges can go closer than fingers do.
+        zoom = min(max(5, zoom), max(1, zoom * factor))
         let new = inPhoto(place, scale: shownWidth / placement(in: whole).size.width)
         center(on: CGPoint(x: before.center.x + old.x - new.x, y: before.center.y + old.y - new.y), in: whole)
+    }
+
+    /// The sides of the frame that a finger holds. Right and up are 1, left and down are -1.
+    public struct Sides: Equatable, Sendable {
+        public let x, y: Double
+
+        public init(x: Double, y: Double) { (self.x, self.y) = (x, y) }
+    }
+
+    /// Drags sides of the frame, to any shape. The other sides stay where they are, and it stops at the photo's edge.
+    /// The distance is the whole way the finger went, as on a screen.
+    public func resized(_ sides: Sides, by distance: CGSize, in whole: CGSize, shownWidth: Double) -> Crop {
+        let kept = placement(in: whole)
+        let scale = shownWidth / kept.size.width
+        let growth = CGSize(width: sides.x * distance.width / scale, height: -sides.y * distance.height / scale)
+        let least = min(whole.width, whole.height) * 0.08
+        let radians = angle * .pi / 180
+        let (cosine, sine) = (abs(cos(radians)), abs(sin(radians)))
+
+        func frame(_ width: Double, _ height: Double) -> (size: CGSize, center: CGPoint) {
+            let size = CGSize(
+                width: max(min(least, kept.size.width), kept.size.width + width),
+                height: max(min(least, kept.size.height), kept.size.height + height)
+            )
+            let step = CGSize(
+                width: sides.x * (size.width - kept.size.width) / 2, height: -sides.y * (size.height - kept.size.height) / 2)
+            let moved = inPhoto(step, scale: 1)
+            return (size, CGPoint(x: kept.center.x + moved.x, y: kept.center.y + moved.y))
+        }
+        func fits(_ frame: (size: CGSize, center: CGPoint)) -> Bool {
+            let across = frame.size.width * cosine + frame.size.height * sine
+            let along = frame.size.width * sine + frame.size.height * cosine
+            return across / 2 + abs(frame.center.x) <= whole.width / 2 + 0.01
+                && along / 2 + abs(frame.center.y) <= whole.height / 2 + 0.01
+        }
+        /// How much of the way stays inside the photo.
+        func most(_ isInside: (Double) -> Bool) -> Double {
+            if isInside(1) { return 1 }
+            var (low, high) = (0.0, 1.0)
+            for _ in 0..<30 {
+                let middle = (low + high) / 2
+                if isInside(middle) { low = middle } else { high = middle }
+            }
+            return low
+        }
+        // One after the other, so that a corner can slide along an edge.
+        let width = growth.width * most { fits(frame(growth.width * $0, 0)) }
+        let height = growth.height * most { fits(frame(width, growth.height * $0)) }
+        let next = frame(width, height)
+
+        var result = self
+        // What placement(in:) takes off a turned frame.
+        let trim = angle == 0 ? 0.0 : 3
+        result.aspect = (next.size.width + trim) / (next.size.height + trim)
+        result.zoom = 1
+        result.zoom = max(1, (result.placement(in: whole).size.width + trim) / (next.size.width + trim))
+        result.center(on: next.center, in: whole)
+        return result
+    }
+
+    /// Turns the photo with its frame, so that the same part is kept.
+    public mutating func turnWithFrame() {
+        turns = (turns + 1) % 4
+        aspect = aspect.map { 1 / $0 }
+        (x, y) = (y, -x)
+    }
+
+    /// A known shape such as "3:2", or else how much longer the long side is, such as "1.43:1".
+    public static func ratio(of size: CGSize) -> String {
+        let isWide = size.width >= size.height
+        let value = max(size.width, size.height) / max(1, min(size.width, size.height))
+        let known = [(1, 1), (5, 4), (4, 3), (7, 5), (3, 2), (16, 10), (16, 9), (2, 1), (21, 9)]
+        if let (long, short) = known.first(where: { abs(value / (Double($0.0) / Double($0.1)) - 1) < 0.005 }) {
+            return isWide ? "\(long):\(short)" : "\(short):\(long)"
+        }
+        let number = value.formatted(.number.precision(.fractionLength(2)))
+        return isWide ? "\(number):1" : "1:\(number)"
     }
 
     private mutating func center(on point: CGPoint, in whole: CGSize) {

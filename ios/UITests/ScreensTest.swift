@@ -447,6 +447,64 @@ final class ScreensTest: XCTestCase {
         XCTAssert(found, "The details of an iPhone photo name its camera")
     }
 
+    func testFreeCrop() {
+        app.launch()
+        app.tabBars.buttons["Library"].tap()
+        allowPhotos()
+        XCTAssert(app.buttons["Add iPhone photos"].waitForExistence(timeout: 20))
+        addFromIPhone([0])
+        XCTAssert(app.buttons["Edit"].waitForExistence(timeout: 30))
+        app.buttons["Edit"].tap()
+        waitUntilEnabled(app.buttons["Look Golden"])
+        app.buttons["Crop"].tap()
+        let part = app.images["Part to keep"]
+        XCTAssert(part.waitForExistence(timeout: 90))
+        let original = part.frame
+        // With a fixed shape, the edges stay.
+        drag(part, from: CGVector(dx: 0.99, dy: 0.5), to: CGVector(dx: 0.6, dy: 0.5))
+        XCTAssertEqual(part.frame.width / part.frame.height, original.width / original.height, accuracy: 0.02)
+        let whole = part.value as? String
+
+        app.buttons["Free"].tap()
+        XCTAssert(app.buttons["Free"].isSelected)
+        drag(part, from: CGVector(dx: 0.99, dy: 0.5), to: CGVector(dx: 0.5, dy: 0.5))
+        shot("60-free-crop-ratio", settles: false)
+        Thread.sleep(forTimeInterval: 1)
+        shot("61-free-crop")
+        let narrow = part.frame.width / part.frame.height
+        XCTAssertEqual(narrow, original.width / original.height / 2, accuracy: 0.12)
+        XCTAssertNotEqual(part.value as? String, whole)
+        // A corner changes both sides.
+        drag(part, from: CGVector(dx: 0.02, dy: 0.01), to: CGVector(dx: 0.3, dy: 0.5))
+        Thread.sleep(forTimeInterval: 1)
+        shot("62-free-crop-corner")
+        XCTAssertNotEqual(part.frame.width / part.frame.height, narrow, accuracy: 0.05)
+        XCTAssert(app.buttons["Free"].isSelected)
+
+        // It is still free after saving, and "Original" shows the whole photo again.
+        save("Save to this photo")
+        XCTAssert(app.buttons["Edit"].waitForExistence(timeout: 30))
+        shot("63-free-crop-saved")
+        app.buttons["Edit"].tap()
+        waitUntilEnabled(app.buttons["Look Golden"])
+        app.buttons["Crop"].tap()
+        XCTAssert(part.waitForExistence(timeout: 90))
+        XCTAssert(app.buttons["Free"].isSelected)
+        app.buttons["Original"].tap()
+        XCTAssertFalse(app.buttons["Free"].isSelected)
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertEqual(part.value as? String, whole)
+    }
+
+    private func drag(_ item: XCUIElement, from start: CGVector, to end: CGVector) {
+        // Both places first, since the item changes while it's dragged.
+        let (frame, screen) = (item.frame, app.coordinate(withNormalizedOffset: .zero))
+        func place(_ share: CGVector) -> XCUICoordinate {
+            screen.withOffset(CGVector(dx: frame.minX + frame.width * share.dx, dy: frame.minY + frame.height * share.dy))
+        }
+        place(start).press(forDuration: 0.05, thenDragTo: place(end), withVelocity: .slow, thenHoldForDuration: 0.2)
+    }
+
     func testLooks() {
         app.launch()
         app.tabBars.buttons["Library"].tap()

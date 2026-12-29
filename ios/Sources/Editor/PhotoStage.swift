@@ -277,9 +277,29 @@ private final class LightHandle: UIView {
 struct CropStage: View {
     let whole: EditorModel.Whole
     @Binding var crop: Crop
+    /// Whether the edges can be dragged.
+    let isFree: Bool
     /// What the buttons and tools cover.
     let covered: EdgeInsets
     @State private var isMoving = false
+    /// While an edge is dragged, the photo stays still and only the frame changes.
+    @State private var resizing: Resizing?
+
+    private struct Resizing {
+        let start: Crop
+        let sides: Crop.Sides
+        let scale: Double
+    }
+
+    /// From the middle of the screen, so that the edges that aren't dragged stay in place.
+    private func shift(of kept: Crop.Placement) -> CGSize {
+        guard let resizing else { return .zero }
+        let old = resizing.start.placement(in: whole.size).size
+        return CGSize(
+            width: resizing.sides.x * (kept.size.width - old.width) / 2 * resizing.scale,
+            height: -resizing.sides.y * (kept.size.height - old.height) / 2 * resizing.scale
+        )
+    }
 
     var body: some View {
         GeometryReader { space in
@@ -289,7 +309,8 @@ struct CropStage: View {
                 height: max(1, space.size.height - covered.top - covered.bottom - 36)
             )
             let kept = crop.placement(in: whole.size)
-            let scale = min(free.width / kept.size.width, free.height / kept.size.height)
+            let scale = resizing?.scale ?? min(free.width / kept.size.width, free.height / kept.size.height)
+            let moved = shift(of: kept)
             let frame = CGSize(width: kept.size.width * scale, height: kept.size.height * scale)
             ZStack {
                 placed(whole.blurred, kept, scale, frame)
@@ -302,10 +323,12 @@ struct CropStage: View {
                     .overlay { CropGuides(crop: crop) }
                     .accessibilityElement()
                     .accessibilityLabel("Part to keep")
+                    .accessibilityValue(Crop.ratio(of: kept.size))
                     .accessibilityAddTraits(.isImage)
+                if isFree { RatioLabel(ratio: Crop.ratio(of: kept.size), isResizing: resizing != nil) }
             }
             .frame(width: frame.width, height: frame.height)
-            .position(x: free.midX, y: free.midY)
+            .position(x: free.midX + moved.width, y: free.midY + moved.height)
             CropPad(
                 middle: CGPoint(x: free.midX, y: free.midY),
                 moving: { now in withAnimation(.easeOut(duration: 0.25)) { isMoving = now } },
@@ -313,7 +336,15 @@ struct CropStage: View {
                 thrown: { distance in
                     withAnimation(.smooth(duration: 0.5)) { crop.move(by: distance, in: whole.size, shownWidth: frame.width) }
                 },
-                zoomed: { crop.zoom(by: $0, at: $1, in: whole.size, shownWidth: frame.width) }
+                zoomed: { crop.zoom(by: $0, at: $1, in: whole.size, shownWidth: frame.width) },
+                frame: isFree ? CGRect(x: free.midX - frame.width / 2, y: free.midY - frame.height / 2, width: frame.width, height: frame.height) : nil,
+                grabbed: { resizing = Resizing(start: crop, sides: $0, scale: scale) },
+                dragged: { distance in
+                    guard let resizing else { return }
+                    let width = resizing.start.placement(in: whole.size).size.width * resizing.scale
+                    crop = resizing.start.resized(resizing.sides, by: distance, in: whole.size, shownWidth: width)
+                },
+                released: { withAnimation(.smooth(duration: 0.35)) { resizing = nil } }
             )
             .accessibilityHidden(true)
         }
@@ -329,6 +360,29 @@ struct CropStage: View {
     }
 }
 
+/// The shape of a free crop, shown when it's chosen and while it changes.
+private struct RatioLabel: View {
+    let ratio: String
+    let isResizing: Bool
+    @State private var isShown = true
+
+    var body: some View {
+        Text(ratio)
+            .font(.subheadline.weight(.semibold)).monospacedDigit()
+            .fixedSize()
+            .padding(.horizontal, 12).padding(.vertical, 6)
+            .background(.black.opacity(0.6), in: .capsule)
+            .opacity(isShown || isResizing ? 1 : 0)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+            .task(id: ratio) {
+                isShown = true
+                try? await Task.sleep(for: .seconds(1.5))
+                if !Task.isCancelled { withAnimation(.easeOut(duration: 0.3)) { isShown = false } }
+            }
+    }
+}
+
 /// Drags and pinches at the same time, which SwiftUI's own gestures can't do smoothly.
 private struct CropPad: UIViewRepresentable {
     let middle: CGPoint
@@ -337,6 +391,22 @@ private struct CropPad: UIViewRepresentable {
     let thrown: (CGSize) -> Void
     /// How much closer, and where the fingers are, from the middle of the frame.
     let zoomed: (Double, CGSize) -> Void
+    /// Where the edges to drag are. Nil when the shape is fixed.
+    let frame: CGRect?
+    let grabbed: (Crop.Sides) -> Void
+    /// The whole way since the edge was grabbed.
+    let dragged: (CGSize) -> Void
+    let released: () -> Void
+
+    /// The edges near a finger. They are easier to hit from outside than their thin line.
+    func sides(at point: CGPoint) -> Crop.Sides? {
+        guard let frame, frame.insetBy(dx: -30, dy: -30).contains(point) else { return nil }
+        // Leaves room to move the photo inside of a small frame.
+        let (across, along) = (min(30, frame.width / 4), min(30, frame.height / 4))
+        let x: Double = point.x < frame.minX + across ? -1 : point.x > frame.maxX - across ? 1 : 0
+        let y: Double = point.y < frame.minY + along ? 1 : point.y > frame.maxY - along ? -1 : 0
+        return x == 0 && y == 0 ? nil : Crop.Sides(x: x, y: y)
+    }
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
@@ -361,9 +431,38 @@ private struct CropPad: UIViewRepresentable {
             didSet { if (active > 0) != (oldValue > 0) { pad.moving(active > 0) } }
         }
 
+        /// Where the first finger came down. A drag only counts after a short way, which can be off the edge already.
+        private var touch = CGPoint.zero
+        private var isResizing = false
+
         init(_ pad: CropPad) { self.pad = pad }
 
+        func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+            if gesture is UIPanGestureRecognizer, gesture.numberOfTouches == 0 { self.touch = touch.location(in: gesture.view) }
+            return true
+        }
+
+        private func resize(_ gesture: UIPanGestureRecognizer) {
+            switch gesture.state {
+            case .changed:
+                let way = gesture.translation(in: gesture.view)
+                pad.dragged(CGSize(width: way.x, height: way.y))
+            case .ended, .cancelled, .failed:
+                isResizing = false
+                active = max(0, active - 1)
+                pad.released()
+            default: break
+            }
+        }
+
         @objc func pan(_ gesture: UIPanGestureRecognizer) {
+            if gesture.state == .began, gesture.numberOfTouches == 1, let sides = pad.sides(at: touch) {
+                isResizing = true
+                active += 1
+                pad.grabbed(sides)
+                return
+            }
+            if isResizing { return resize(gesture) }
             switch gesture.state {
             case .began: active += 1
             case .changed:
@@ -383,6 +482,7 @@ private struct CropPad: UIViewRepresentable {
             switch gesture.state {
             case .began: active += 1
             case .changed:
+                guard !isResizing else { return gesture.scale = 1 }
                 let place = gesture.location(in: gesture.view)
                 pad.zoomed(gesture.scale, CGSize(width: place.x - pad.middle.x, height: place.y - pad.middle.y))
                 gesture.scale = 1

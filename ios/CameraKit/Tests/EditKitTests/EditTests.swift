@@ -247,6 +247,64 @@ struct EditTests {
         #expect(crop.zoom == 1)
     }
 
+    @Test(arguments: [0.0, 12, -20]) func draggingAnEdgeLeavesTheOthers(angle: Double) {
+        let whole = CGSize(width: 1200, height: 800)
+        var start = Crop()
+        (start.angle, start.zoom, start.x, start.y) = (angle, 2, 0.3, -0.2)
+        let before = start.placement(in: whole)
+        let shownWidth = 300.0
+        let scale = shownWidth / before.size.width
+        /// A corner of the frame, in the photo.
+        func corner(_ kept: Crop.Placement, _ x: Double, _ y: Double) -> SIMD2<Double> {
+            let (right, up, turn) = (x * kept.size.width / 2, y * kept.size.height / 2, angle * .pi / 180)
+            return SIMD2(kept.center.x + right * cos(turn) - up * sin(turn), kept.center.y + right * sin(turn) + up * cos(turn))
+        }
+        for (x, y) in [(1.0, 0.0), (-1, 0), (0, 1), (0, -1), (1, 1), (-1, 1), (1, -1), (-1, -1)] {
+            // Inwards, so there is room, and then far out, where the photo ends.
+            for reach in [-40.0, 9000] {
+                let result = start.resized(.init(x: x, y: y), by: CGSize(width: x * reach, height: -y * reach), in: whole, shownWidth: shownWidth)
+                let after = result.placement(in: whole)
+                // The corner across from the finger.
+                let (fixedX, fixedY) = (x == 0 ? 1 : -x, y == 0 ? 1 : -y)
+                let moved = corner(after, fixedX, fixedY) - corner(before, fixedX, fixedY)
+                #expect(abs(moved.x) < 0.6 && abs(moved.y) < 0.6)
+                if reach < 0 {
+                    #expect(abs(after.size.width - before.size.width - (x == 0 ? 0 : reach / scale)) < 0.1)
+                    #expect(abs(after.size.height - before.size.height - (y == 0 ? 0 : reach / scale)) < 0.1)
+                } else {
+                    #expect(after.size.width * after.size.height > before.size.width * before.size.height)
+                }
+                for (a, b) in [(1.0, 1.0), (1, -1), (-1, 1), (-1, -1)] {
+                    let place = corner(after, a, b)
+                    #expect(abs(place.x) < 600.6 && abs(place.y) < 400.6)
+                }
+            }
+        }
+        // It can't be closed.
+        let closed = start.resized(.init(x: 1, y: 1), by: CGSize(width: -9000, height: 9000), in: whole, shownWidth: shownWidth)
+        #expect(closed.placement(in: whole).size.width > 50 && closed.placement(in: whole).size.height > 50)
+    }
+
+    @Test func turningAFreeCropKeepsTheSamePart() {
+        let whole = CGSize(width: 1200, height: 800)
+        var crop = Crop()
+        (crop.aspect, crop.zoom, crop.x, crop.y, crop.angle) = (2.2, 1.7, 0.4, 0.6, 5)
+        let before = crop.placement(in: whole)
+        crop.turnWithFrame()
+        let after = crop.placement(in: CGSize(width: 800, height: 1200))
+        #expect(abs(after.size.width - before.size.height) < 0.01 && abs(after.size.height - before.size.width) < 0.01)
+        #expect(abs(after.center.x - before.center.y) < 0.01 && abs(after.center.y + before.center.x) < 0.01)
+    }
+
+    @Test func ratiosHaveTheirUsualNames() {
+        #expect(Crop.ratio(of: CGSize(width: 6000, height: 4000)) == "3:2")
+        #expect(Crop.ratio(of: CGSize(width: 1080, height: 1350)) == "4:5")
+        #expect(Crop.ratio(of: CGSize(width: 501, height: 500)) == "1:1")
+        let odd = 1.43.formatted(.number.precision(.fractionLength(2)))
+        #expect(Crop.ratio(of: CGSize(width: 1430, height: 1000)) == "\(odd):1")
+        #expect(Crop.ratio(of: CGSize(width: 1000, height: 1430)) == "1:\(odd)")
+    }
+
     @Test func croppingKeepsTheShapeAndStaysInside() {
         let photo = CIImage(color: .red).cropped(to: CGRect(x: 0, y: 0, width: 600, height: 400))
         var crop = Crop()
