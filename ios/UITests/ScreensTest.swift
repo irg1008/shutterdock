@@ -644,7 +644,7 @@ final class ScreensTest: XCTestCase {
         app.buttons["App icon"].tap()
         XCTAssert(app.buttons["Orange icon"].waitForExistence(timeout: 10))
         XCTAssert(app.buttons["Orange icon"].isSelected)
-        for name in ["Light icon", "Dark icon"] {
+        for name in ["Light icon", "Dark icon", "Ocean icon"] {
             app.buttons[name].tap()
             // iOS confirms every icon change with its own message.
             let confirm = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["OK"]

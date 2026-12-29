@@ -14,10 +14,10 @@ SCALE = 3  # Drawn larger, then made smaller for smooth edges.
 SHARE = 0.66  # How much of the icon the logo fills.
 
 STYLES = {
-    # background from top to bottom, the sun, the boat, and whether they are glass
-    "Orange": (["ff9a2b", "ff7416", "f2541a"], "ffe58f", "fff4e2", True),
-    "Light": (["f6f1e7"], "ff7a1a", "1c1613", False),
-    "Dark": (["17130f"], "ff8a24", "fff4e2", True),
+    # background from top to bottom, the sun, the boat, and how much they look like glass
+    "Orange": (["ff9a2b", "ff7416", "f2541a"], "fff4e2", "fff4e2", 0),
+    "Light": (["f6f1e7"], "ff7a1a", "1c1613", 0.45),
+    "Dark": (["17130f"], "ff8a24", "fff4e2", 1),
 }
 
 # A boat at sunset. Every edge is part of a circle, and up is negative.
@@ -119,16 +119,16 @@ def light(part, radius):
     return (down * 0.8 + right * 0.6)[..., None]
 
 
-def glassy(picture, part, colour):
+def glassy(picture, part, colour, amount):
     """Lets some of the background through, with thin light along the edges, brightest at the top left."""
     y = np.linspace(0, 1, SIZE)[:, None, None]
     ink = rgb(colour)
-    picture = picture * (1 - 0.20 * np.roll(blurred(part, 20), 14, 0) * (1 - part))  # the shadow
+    picture = picture * (1 - 0.20 * amount * np.roll(blurred(part, 20), 14, 0) * (1 - part))  # the shadow
     # Less see-through on black, where the colours would only turn gray.
-    clear = (0.06 + 0.34 * np.clip((y - 0.2) / 0.6, 0, 1)) * (0.35 + 0.65 * picture.mean(2, keepdims=True))
+    clear = amount * (0.06 + 0.34 * np.clip((y - 0.2) / 0.6, 0, 1)) * (0.35 + 0.65 * picture.mean(2, keepdims=True))
     body = ink * (1 - clear) + picture * clear
-    body += (1 - body) * np.clip(light(part, 26) * 30, 0, 1) * 0.30  # a soft glow inside
-    edge = light(part, 2) * 7
+    body += (1 - body) * np.clip(light(part, 26) * 30, 0, 1) * 0.30 * amount  # a soft glow inside
+    edge = light(part, 2) * 7 * amount
     rim = np.clip(edge, 0, 1) * 0.95 + np.clip(-edge, 0, 1) * 0.55
     body += (1 - body) * rim * (0.35 + 0.65 * ink.mean())
     return picture * (1 - part) + body.clip(0, 1) * part
@@ -141,7 +141,7 @@ def draw(background, sun, boat, glass):
     picture = np.repeat(column[:, None], SIZE, 1)
     for shape, colour in zip(PARTS, (sun, boat, boat)):
         part = cover(*shape)
-        picture = glassy(picture, part, colour) if glass else picture * (1 - part) + rgb(colour) * part
+        picture = glassy(picture, part, colour, glass) if glass else picture * (1 - part) + rgb(colour) * part
     return Image.fromarray((picture.clip(0, 1) * 255).round().astype("uint8"))
 
 
@@ -161,13 +161,14 @@ def vector():
     )
 
 
-test = Path(sys.argv[1]) if len(sys.argv) > 1 else None
-assets = Path(__file__).parent.parent / "ios/Sources/Assets.xcassets"
-((test or Path(__file__).parent) / "logo.svg").write_text(vector(), newline="\n")
-for name, style in STYLES.items():
-    icon = draw(*style)
-    if test:
-        icon.save(test / f"{name}.png")
-    else:
-        icon.save(assets / f"AppIcon{'' if name == 'Orange' else name}.appiconset/icon.png")
-        icon.save(assets / f"IconPreview{name}.imageset/icon.png")
+if __name__ == "__main__":
+    test = Path(sys.argv[1]) if len(sys.argv) > 1 else None
+    assets = Path(__file__).parent.parent / "ios/Sources/Assets.xcassets"
+    ((test or Path(__file__).parent) / "logo.svg").write_text(vector(), newline="\n")
+    for name, style in STYLES.items():
+        icon = draw(*style)
+        if test:
+            icon.save(test / f"{name}.png")
+        else:
+            icon.save(assets / f"AppIcon{'' if name == 'Orange' else name}.appiconset/icon.png")
+            icon.save(assets / f"IconPreview{name}.imageset/icon.png")

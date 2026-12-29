@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum AppIcon: String, CaseIterable, Identifiable {
-    case orange, light, dark
+    case orange, light, dark, ocean
 
     var id: Self { self }
     var name: String { rawValue.capitalized }
@@ -21,7 +21,7 @@ struct AppIconPicker: View {
 
     var body: some View {
         NavigationStack {
-            HStack(spacing: 20) {
+            HStack(spacing: 12) {
                 ForEach(AppIcon.allCases) { icon in
                     Button { choose(icon) } label: { label(icon) }
                         .buttonStyle(.plain)
@@ -44,10 +44,10 @@ struct AppIconPicker: View {
             Image(icon.preview)
                 .resizable()
                 .aspectRatio(1, contentMode: .fit)
-                .clipShape(.rect(cornerRadius: 22))
+                .clipShape(.rect(cornerRadius: 16))
                 .padding(5)
                 .overlay {
-                    RoundedRectangle(cornerRadius: 27)
+                    RoundedRectangle(cornerRadius: 21)
                         .strokeBorder(.tint, lineWidth: 3)
                         .opacity(icon == current ? 1 : 0)
                 }
