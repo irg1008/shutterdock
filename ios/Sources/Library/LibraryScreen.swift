@@ -452,9 +452,6 @@ private struct AlbumPhotos<Header: View>: View {
     private var selected: [PHAsset] { assets.filter { selection.contains($0.localIdentifier) } }
 
     @ToolbarContentBuilder private var browsingBar: some ToolbarContent {
-        if let pick {
-            ToolbarItem(placement: .topBarLeading) { Button("Add iPhone photos", systemImage: "plus", action: pick) }
-        }
         ToolbarItem(placement: .topBarTrailing) {
             if let options {
                 // One button for both, since a third one would cut the album's name off.
@@ -483,6 +480,11 @@ private struct AlbumPhotos<Header: View>: View {
                     }
                 }
             }
+        }
+        // In the same corner as on the Cameras screen.
+        if let pick {
+            ToolbarSpacer(.fixed, placement: .topBarTrailing)
+            ToolbarItem(placement: .topBarTrailing) { Button("Add iPhone photos", systemImage: "plus", action: pick) }
         }
     }
 
