@@ -1,4 +1,5 @@
 import CoreImage
+import CoreImage.CIFilterBuiltins
 import Foundation
 import ImageIO
 import Testing
@@ -64,6 +65,36 @@ struct EditTests {
         #expect(throws: Cube.Problem.self) { try Cube(text: "LUT_3D_SIZE 2\n0 0 0\n") }
         #expect(throws: Cube.Problem.self) { try Cube(text: "LUT_1D_SIZE 2\n0 0 0\n1 1 1\n") }
         #expect(throws: Cube.Problem.self) { try Cube(text: "not a lut") }
+    }
+
+    /// Sliders must feel instant, so no single change may be slow to draw.
+    @Test func everyChangeDrawsFast() throws {
+        let context = CIContext()
+        let noise = try #require(CIFilter.randomGenerator().outputImage).cropped(to: CGRect(x: 0, y: 0, width: 2200, height: 1467))
+        let photo = CIImage(cgImage: try #require(context.createCGImage(noise, from: noise.extent)))
+        let cube = Cube(ColorEdit())
+        let changes: [(String, (inout PhotoEdit) -> Void)] = [
+            ("nothing", { _ in }), ("tilt", { $0.crop.vertical = 0.9 }), ("angle", { $0.crop.angle = 8 }), ("square", { $0.crop.aspect = 1 }),
+            ("sharpness", { $0.sharpness = 0.5 }), ("dark vignette", { $0.vignette = 0.9 }), ("white vignette", { $0.vignette = -0.9 }),
+            ("leak", { $0.effects.leak = 0.6 }), ("haze", { $0.effects.haze = 0.6 }), ("no haze", { $0.effects.haze = -0.6 }),
+            ("glow", { $0.effects.glow = 0.6 }), ("halation", { $0.effects.halation = 0.6 }), ("grain", { $0.effects.grain = 0.6 }),
+            ("leak, vignette, tilt", { ($0.effects.leak, $0.vignette, $0.crop.vertical) = (0.6, -0.9, 0.9) }),
+        ]
+        for (name, change) in changes {
+            var edit = PhotoEdit()
+            change(&edit)
+            var times: [Duration] = []
+            for _ in 0..<3 {
+                times.append(try ContinuousClock().measure {
+                    let result = edit.apply(to: photo, cube: cube)
+                    let drawn = try #require(context.createCGImage(result, from: result.extent))
+                    // Makes sure that it is really drawn.
+                    #expect(drawn.dataProvider?.data != nil)
+                })
+            }
+            print("time: \(name) \(times.map { $0.formatted(.units(allowed: [.milliseconds])) })")
+            #expect(times.min()! < .seconds(1), "\(name)")
+        }
     }
 
     /// The camera was held on its side: 60 by 40 pixels with a note to turn them, and red where the top belongs.
