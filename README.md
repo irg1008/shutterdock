@@ -19,7 +19,7 @@
 - 📥 **Transfer** full-size JPEG, RAW and video
 - ⚡ **Get all new** photos with one tap
 - 🎨 **Edit** light, color and crop. The original stays safe
-- ☀️ **Lens effects** in the style of Lens Distortions
+- ☀️ **21 lens effects** in layers, in the style of Lens Distortions
 - 🧪 **LUTs**: import, make and export your own
 - 🖼️ **Frames** with your camera and settings
 - 📲 **Track your posts** on Instagram, TikTok and more
@@ -82,7 +82,7 @@ The bundle identifier still says `wificam`. Don't change it, or iOS will treat t
 
 ## What's next
 
-More brands, Bluetooth, more lens effects, editing photos from the iPhone's own library, then the App Store and Google Play.
+More brands, Bluetooth, more lens effects, then the App Store and Google Play.
 
 ## Credits
 
