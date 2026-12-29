@@ -664,6 +664,11 @@ final class ScreensTest: XCTestCase {
         for _ in 0..<3 where golden.frame.minX < app.buttons["Look Cool"].frame.minX {
             golden.press(forDuration: 1, thenDragTo: soft, withVelocity: .slow, thenHoldForDuration: 1)
             Thread.sleep(forTimeInterval: 2)
+            // A busy simulator can miss the drag, and the menu that holding opens would be in the way of the next try.
+            if app.buttons["Remove from favorites"].exists {
+                app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.15)).tap()
+                _ = app.buttons["Remove from favorites"].waitForNonExistence(timeout: 10)
+            }
         }
         shot("54-look-moved")
         XCTAssertGreaterThan(golden.frame.minX, app.buttons["Look Cool"].frame.minX)
