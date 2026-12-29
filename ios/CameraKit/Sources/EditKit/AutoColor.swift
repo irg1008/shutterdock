@@ -42,13 +42,13 @@ extension ColorEdit {
         // Halfway to a middle brightness, so that a night stays a night. Bright parts must not burn out.
         let wanted = log2(light(0.46) / light(brightness(0.5, after: edit))) / 2
         let room = log2(1.15 / light(brightness(0.98, after: edit))) / 2
-        edit.exposure = limited(min(wanted * 0.5, max(0, room)), -0.25, 0.4)
+        edit.exposure = limited(min(wanted * 0.5, max(0, room)), -0.25, 0.3)
 
         let (dark, bright) = (brightness(0.1, after: edit), brightness(0.95, after: edit))
         edit.shadows = limited((0.14 - dark) * 3, 0, 0.35)
         edit.highlights = limited((0.9 - bright) * 3, -0.3, 0)
         edit.blacks = limited((0.03 - brightness(0.01, after: edit)) * 5, -0.6, 0)
-        edit.whites = limited((0.93 - brightness(0.99, after: edit)) * 3, 0, 0.6)
+        edit.whites = limited((0.93 - brightness(0.99, after: edit)) * 3, 0, 0.4)
         let spread = brightness(0.9, after: edit) - brightness(0.1, after: edit)
         edit.contrast = limited((0.62 - spread) * 1.2, 0, 0.45)
 
