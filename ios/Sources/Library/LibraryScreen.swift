@@ -782,8 +782,12 @@ private struct AlbumPhotos<Header: View>: View {
                     }
                 }
                 Button("Paste edit", systemImage: "doc.on.clipboard") {
-                    if let edit = clipboard.edit { changing(photos) { paste(edit, onto: photos) } }
-                    finish()
+                    guard let edit = clipboard.edit else { return }
+                    // The photos stay chosen when the Pro sheet is closed again.
+                    changing(photos) {
+                        paste(edit, onto: photos)
+                        finish()
+                    }
                 }
                 .disabled(clipboard.edit == nil || photos.isEmpty || photos.count > 1 && !ProStore.isIncluded || batch.progress != nil)
                 Divider()
