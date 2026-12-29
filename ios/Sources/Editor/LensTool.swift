@@ -209,7 +209,7 @@ private struct LensPicker: View {
                     ForEach(LensLayer.Group.allCases) { group in
                         VStack(alignment: .leading, spacing: 10) {
                             Text(group.rawValue).font(.headline).padding(.horizontal).accessibilityAddTraits(.isHeader)
-                            LazyVGrid(columns: [GridItem(.adaptive(minimum: 100), spacing: 10)], spacing: 12) {
+                            LazyVGrid(columns: [GridItem(.adaptive(minimum: 76), spacing: 10)], spacing: 12) {
                                 ForEach(group.kinds) { kind in tile(kind) }
                             }
                             .padding(.horizontal)

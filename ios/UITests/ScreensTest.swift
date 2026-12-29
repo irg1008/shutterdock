@@ -538,8 +538,9 @@ final class ScreensTest: XCTestCase {
     private func addLens(_ name: String) {
         app.buttons["Add an effect"].tap()
         let tile = app.buttons["Add \(name)"]
-        XCTAssert(tile.waitForExistence(timeout: 10))
-        for _ in 0..<6 where !tile.isHittable { app.swipeUp() }
+        XCTAssert(app.buttons["Add Sun rays"].waitForExistence(timeout: 10))
+        // Tiles further down only exist once they are near the screen.
+        for _ in 0..<6 where !tile.exists || !tile.isHittable { app.swipeUp() }
         tile.tap()
         XCTAssert(app.buttons["\(name) layer"].waitForExistence(timeout: 10))
     }
