@@ -559,7 +559,10 @@ final class ScreensTest: XCTestCase {
         XCTAssert(app.alerts.textFields.firstMatch.waitForExistence(timeout: 10))
         app.alerts.textFields.firstMatch.typeText("Mine")
         app.alerts.buttons["Save"].tap()
-        XCTAssert(app.buttons["Mine"].waitForExistence(timeout: 20))
+        XCTAssert(app.alerts.firstMatch.waitForNonExistence(timeout: 10))
+        // The keyboard can scroll the list back up, and buttons further down don't exist yet.
+        for _ in 0..<4 where !app.buttons["Mine"].waitForExistence(timeout: 5) { app.swipeUp(velocity: .slow) }
+        XCTAssert(app.buttons["Mine"].exists)
         shot("56-my-looks")
         app.searchFields.firstMatch.tap()
         app.searchFields.firstMatch.typeText("noi")
@@ -723,7 +726,13 @@ final class ScreensTest: XCTestCase {
         // The pictures of all effects, drawn one after the other.
         Thread.sleep(forTimeInterval: 15)
         shot("78-lens-favorites")
-        longPress(app.buttons["Favorite Flare"], until: app.buttons["Remove from favorites"])
+        for _ in 0..<3 where !app.buttons["Remove from favorites"].exists {
+            // A simulated press can come through as a tap, which adds the effect.
+            if !app.buttons["Favorite Flare"].exists { app.buttons["Undo"].tap() }
+            XCTAssert(app.buttons["Favorite Flare"].waitForExistence(timeout: 10))
+            app.buttons["Favorite Flare"].press(forDuration: 1.5)
+            _ = app.buttons["Remove from favorites"].waitForExistence(timeout: 5)
+        }
         XCTAssert(app.buttons["Remove from favorites"].exists)
         app.buttons["Remove from favorites"].tap()
         XCTAssert(app.buttons["Favorite Flare"].waitForNonExistence(timeout: 10))

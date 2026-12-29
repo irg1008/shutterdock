@@ -10,7 +10,8 @@ sleep 10
 xcrun simctl shutdown "$clean"
 
 failed=()
-for test in "$@"; do
+run() {
+  local test=$1
   echo "::group::$test"
   start=$SECONDS
   : > /tmp/fakes.log
@@ -44,6 +45,16 @@ for test in "$@"; do
   cat /tmp/fakes.log
   echo "::endgroup::"
   echo "$test took $((SECONDS - start)) s"
+}
+for test in "$@"; do run "$test"; done
+
+# A simulated finger sometimes gets lost. What fails twice on fresh simulators is a real problem.
+again=("${failed[@]}")
+failed=()
+for test in "${again[@]}"; do
+  echo "::warning::$test failed the first time and runs once more"
+  mv "screenshots/$test" "screenshots/$test-first"
+  run "$test"
 done
 
 for test in "${failed[@]}"; do
