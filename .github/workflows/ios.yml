@@ -26,9 +26,9 @@ defaults:
     working-directory: ios
 
 jobs:
-  # The install file and the quick tests: about 3 minutes, on every push.
+  # The install file and the quick tests: about 3 minutes, on every push. A pull request from here had its push already.
   build:
-    if: github.event_name != 'workflow_dispatch'
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.fork
     runs-on: macos-26
     timeout-minutes: 20
     steps:
@@ -57,7 +57,7 @@ jobs:
           if-no-files-found: error
 
   camera-tests:
-    if: github.event_name != 'workflow_dispatch'
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.fork
     runs-on: macos-26
     timeout-minutes: 15
     steps:
@@ -81,7 +81,7 @@ jobs:
 
   # Xcode knows every text in the app, so a new one without its translation shows here.
   translations:
-    if: github.event_name != 'workflow_dispatch'
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.fork
     runs-on: macos-26
     timeout-minutes: 15
     steps:
@@ -93,7 +93,7 @@ jobs:
             CODE_SIGNING_ALLOWED=NO > export.log 2>&1 || { tail -40 export.log; exit 1; }
           python3 Tests/translations.py texts/es.xcloc/Localized\ Contents/es.xliff
 
-  # The screen tests are slow, so they only run for main and when started by hand. They share one build.
+  # The screen tests are slow, so they only run for main, for pull requests and when started by hand. They share one build.
   screens-build:
     if: github.event_name != 'push' || github.ref == 'refs/heads/main'
     runs-on: macos-26

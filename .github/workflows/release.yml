@@ -1,0 +1,39 @@
+name: Release
+
+# git tag v0.5.0 && git push origin v0.5.0, on a commit of main whose tests passed.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: The tag has the version of the app
+        run: |
+          grep -qF "MARKETING_VERSION: \"${TAG#v}\"" ios/project.yml || { echo "::error::ios/project.yml has another version than $TAG"; exit 1; }
+      - name: The text comes from the changelog
+        run: |
+          awk -v v="## ${TAG#v}" '$0 == v { on = 1; next } /^## / { on = 0 } on' CHANGELOG.md > news.md
+          grep -q '[^[:space:]]' news.md || { echo "::error::CHANGELOG.md has nothing about ${TAG#v}"; exit 1; }
+          cat .github/release-install.md news.md > notes.md
+      # The same file that the tests of main ran with, not a new build.
+      - name: Get the tested install file
+        run: |
+          run=$(gh run list --workflow ios.yml --branch main --event push --commit "$GITHUB_SHA" --status success --json databaseId --jq '.[0].databaseId // empty')
+          [ -n "$run" ] || { echo "::error::The tests of this commit haven't passed on main"; exit 1; }
+          gh run download "$run" --name ShutterDock
+      # Until the App Store version, every release is an early one.
+      - name: Publish
+        run: |
+          case "$TAG" in v0.*) early=--prerelease ;; *) early= ;; esac
+          gh release create "$TAG" ShutterDock.ipa --verify-tag --title "ShutterDock ${TAG#v}" --notes-file notes.md $early
