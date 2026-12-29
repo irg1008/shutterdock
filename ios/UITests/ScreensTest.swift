@@ -25,6 +25,15 @@ final class ScreensTest: XCTestCase {
         XCTAssert(button.exists)
     }
 
+    /// A busy simulator can lose the tap that opens the menu.
+    private func chooseLayerOption(_ name: String) {
+        for _ in 0..<3 where !app.buttons[name].exists {
+            app.buttons["Layer options"].tap()
+            _ = app.buttons[name].waitForExistence(timeout: 10)
+        }
+        app.buttons[name].tap()
+    }
+
     private func shot(_ name: String, settles: Bool = true) {
         // Lets animations and thumbnails settle.
         if settles { Thread.sleep(forTimeInterval: 1.5) }
@@ -687,15 +696,12 @@ final class ScreensTest: XCTestCase {
         XCTAssertGreaterThan(app.sliders.firstMatch.normalizedSliderPosition, 0.55)
         Thread.sleep(forTimeInterval: 5)
         shot("77-window-light-larger")
-        app.buttons["Layer options"].tap()
-        app.buttons["Delete layer"].tap()
+        chooseLayerOption("Delete layer")
         addLens("Bokeh")
         XCTAssertFalse(light.exists)
-        app.buttons["Layer options"].tap()
-        app.buttons["Hide"].tap()
+        chooseLayerOption("Hide")
         XCTAssertEqual(app.buttons["Bokeh layer"].value as? String, "Hidden")
-        app.buttons["Layer options"].tap()
-        app.buttons["Delete layer"].tap()
+        chooseLayerOption("Delete layer")
         XCTAssertFalse(app.buttons["Bokeh layer"].waitForExistence(timeout: 2))
         save("Save as a copy")
         // The new copy shows, not the photo it was made from.
