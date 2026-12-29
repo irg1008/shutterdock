@@ -27,6 +27,7 @@ struct GalleryScreen: View {
             ViewerScreen(model: model, start: shot).navigationTransition(.zoom(sourceID: shot.id, in: zoom))
         }
         .sensoryFeedback(.warning, trigger: model.phase) { _, new in new == .checkCamera }
+        .sensoryFeedback(.selection, trigger: model.selection) { _, _ in model.isSelecting }
         .task { await connect() }
     }
 

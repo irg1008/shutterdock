@@ -346,6 +346,8 @@ private struct AlbumPhotos<Header: View>: View {
             .navigationTitle(isSelecting ? String(localized: "\(selection.count) selected") : title)
             .toolbarTitleDisplayMode(isSelecting || !isDownloads || camera != nil ? .inline : .inlineLarge)
             .navigationBarBackButtonHidden(isSelecting)
+            .sensoryFeedback(.selection, trigger: selection) { _, _ in isSelecting }
+            .sensoryFeedback(.success, trigger: clipboard.edit)
             .toolbarVisibility(isSelecting ? .hidden : .automatic, for: .tabBar)
             .toolbar {
                 if isSelecting { selectionBar } else { browsingBar }

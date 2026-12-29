@@ -49,6 +49,7 @@ struct LooksTool: View {
             }
         }
         .sheet(isPresented: $isPicking) { LookPicker(model: model) }
+        .sensoryFeedback(.selection, trigger: favorites)
     }
 }
 

@@ -20,6 +20,7 @@ The first version to download. It moves photos from a Fujifilm X30, Nikon D5300,
 - Lights of the Lens tool stay on their place in the photo when you crop, turn or flip it, and show while you do.
 - Drag anywhere to move a lens effect, also far outside the photo.
 - Sliders hold for a moment at their starting value, with a light tap you can feel.
+- You can feel it when you pick a look, turn or crop, move a favorite, select photos, or save.
 - Settings, with the app icon, access, help and privacy.
 - Something is hidden in the app. Keep tapping.
 - The app speaks Spanish when the iPhone does.

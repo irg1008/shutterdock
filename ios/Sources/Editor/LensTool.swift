@@ -31,6 +31,7 @@ struct LensTool: View {
         }
         .sheet(isPresented: $isAdding) { LensPicker(model: model, picked: add) }
         .sensoryFeedback(.selection, trigger: picked)
+        .sensoryFeedback(.selection, trigger: favorites)
     }
 
     /// All effects behind the first button, and then the favorites, in the same way as the looks.

@@ -364,6 +364,9 @@ private struct RatioLabel: View {
 
     var body: some View {
         Text(ratio)
+            // Grabbing an edge, and passing a known shape such as 3:2.
+            .sensoryFeedback(.impact(weight: .light), trigger: isResizing) { _, new in new }
+            .sensoryFeedback(.selection, trigger: ratio) { _, new in isResizing && new.allSatisfy { $0.isNumber || $0 == ":" } }
             .font(.subheadline.weight(.semibold)).monospacedDigit()
             .fixedSize()
             .padding(.horizontal, 12).padding(.vertical, 6)

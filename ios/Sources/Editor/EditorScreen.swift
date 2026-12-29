@@ -18,6 +18,7 @@ struct EditorScreen: View {
     @State private var asksDiscard = false
     @State private var showsCurves = false
     @State private var channel = CurveChannel.all
+    @State private var saves = 0
     @Environment(EditClipboard.self) private var clipboard
 
     enum Tool: String, CaseIterable {
@@ -67,6 +68,10 @@ struct EditorScreen: View {
         }
         .sensoryFeedback(.selection, trigger: tool)
         .sensoryFeedback(.impact, trigger: model.paused)
+        .sensoryFeedback(.selection, trigger: model.edit.look)
+        .sensoryFeedback(.success, trigger: saves)
+        .sensoryFeedback(.success, trigger: clipboard.edit)
+        .sensoryFeedback(.error, trigger: model.problem) { _, problem in problem != nil }
         .onChange(of: tool) { model.isCropping = tool == .crop }
         .onChange(of: placesLight) { model.isPlacingLight = placesLight }
     }
@@ -160,6 +165,7 @@ struct EditorScreen: View {
     private func finish(_ work: @escaping () async -> Bool) {
         Task {
             guard await work() else { return }
+            saves += 1
             saved(model.copy)
             dismiss()
         }
@@ -486,6 +492,11 @@ private struct CropTool: View {
                 LabeledSlider(model: model, name: slant.rawValue, path: slant.path, range: -1...1)
             }
         }
+        .sensoryFeedback(.impact(weight: .light), trigger: crop.turns)
+        .sensoryFeedback(.impact(weight: .light), trigger: crop.isFlipped)
+        .sensoryFeedback(.selection, trigger: isFree)
+        // Dragging the edges changes the shape all the time, and has its own feedback.
+        .sensoryFeedback(.selection, trigger: crop.aspect) { _, _ in !isFree }
     }
 
     private func pick(_ aspect: Double?) {
@@ -529,6 +540,8 @@ private struct FrameTool: View {
                 .disabled(frame.color == nil || caption == nil && frame.caption == nil)
                 .padding(.horizontal, 24)
         }
+        .sensoryFeedback(.selection, trigger: frame.color)
+        .sensoryFeedback(.selection, trigger: frame.aspect)
     }
 }
 
