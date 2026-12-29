@@ -45,18 +45,19 @@ nonisolated struct PhotoSource: @unchecked Sendable {
     /// Changes the photo itself.
     func save(_ edit: PhotoEdit, cube: Cube, with context: CIContext) async throws {
         guard let original = image() else { throw CocoaError(.fileReadCorruptFile) }
+        try await save(edit) { try PhotoFile.write(edit.apply(to: original, cube: cube), like: original, to: $0, with: context) }
+    }
+
+    private func save(_ edit: PhotoEdit, picture: (URL) throws -> Void) async throws {
         let output = PHContentEditingOutput(contentEditingInput: input)
-        output.adjustmentData = try Self.settings(edit)
-        let target = try output.renderedContentURL(for: .jpeg)
-        try PhotoFile.write(edit.apply(to: original, cube: cube), like: original, to: target, with: context)
+        output.adjustmentData = PHAdjustmentData(
+            formatIdentifier: Self.format, formatVersion: Self.version, data: try JSONEncoder().encode(edit)
+        )
+        try picture(output.renderedContentURL(for: .jpeg))
         let box = Output(value: output)
         try await PHPhotoLibrary.shared().performChanges { [asset] in
             PHAssetChangeRequest(for: asset).contentEditingOutput = box.value
         }
-    }
-
-    private static func settings(_ edit: PhotoEdit) throws -> PHAdjustmentData {
-        PHAdjustmentData(formatIdentifier: format, formatVersion: version, data: try JSONEncoder().encode(edit))
     }
 
     /// Leaves the photo alone and adds a second one with the edit on it. Returns the new one's id.
@@ -72,9 +73,14 @@ nonisolated struct PhotoSource: @unchecked Sendable {
         if edit != PhotoEdit() { try PhotoFile.write(edit.apply(to: original, cube: cube), like: original, to: picture, with: context) }
         let id = asset.localIdentifier
         let camera = await PhotoLibrary.cameras(of: [id])[id] ?? "Other cameras"
-        return try await PhotoLibrary.save(
-            [copy], from: camera, taken: asset.creationDate, edit: edit == PhotoEdit() ? nil : (Self.settings(edit), picture)
-        )
+        let new = try await PhotoLibrary.save([copy], from: camera, taken: asset.creationDate)
+        guard edit != PhotoEdit() else { return new }
+        // In a second step. A photo added together with its edit shows the edit in the grid, but not when it's opened.
+        guard let added = PHAsset.fetchAssets(withLocalIdentifiers: [new], options: nil).firstObject,
+            let source = await Self.open(added)
+        else { throw CocoaError(.fileReadUnknown) }
+        try await source.save(edit) { try FileManager.default.copyItem(at: picture, to: $0) }
+        return new
     }
 
     func revert() async throws {
