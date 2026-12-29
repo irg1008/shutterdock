@@ -721,6 +721,16 @@
         }
       }
     },
+    "Batch editing" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edición por lotes"
+          }
+        }
+      }
+    },
     "Beams" : {
       "localizations" : {
         "es" : {
@@ -1627,16 +1637,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Editar antes"
-          }
-        }
-      }
-    },
-    "Edit many photos at once" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Edita muchas fotos a la vez"
           }
         }
       }

@@ -50,7 +50,7 @@ struct ProSheet: View {
                         LookShow(tapped: look)
                         VStack(alignment: .leading, spacing: 8) {
                             Label("Every film look", systemImage: "film")
-                            Label("Edit many photos at once", systemImage: "photo.stack")
+                            Label("Batch editing", systemImage: "photo.stack")
                         }
                         .labelStyle(ProLine())
                         if let price = pro.price { ProTicket(price: price, ends: pro.offerEnds) }
