@@ -305,7 +305,7 @@ public struct Crop: Codable, Equatable, Sendable {
     /// A known shape such as "3:2", or else how much longer the long side is, such as "1.43:1".
     public static func ratio(of size: CGSize) -> String {
         let isWide = size.width >= size.height
-        let value = max(size.width, size.height) / max(1, min(size.width, size.height))
+        let value = Double(max(size.width, size.height)) / Double(max(1, min(size.width, size.height)))
         let known = [(1, 1), (5, 4), (4, 3), (7, 5), (3, 2), (16, 10), (16, 9), (2, 1), (21, 9)]
         if let (long, short) = known.first(where: { abs(value / (Double($0.0) / Double($0.1)) - 1) < 0.005 }) {
             return isWide ? "\(long):\(short)" : "\(short):\(long)"
