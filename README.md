@@ -8,52 +8,43 @@
 
 **One place for transfer, editing and tracking your posts.**
 
-[Install](#install) · [Is your camera compatible?](CAMERAS.md) · [What's new](CHANGELOG.md)
+[Install](#install) · [Is your camera compatible?](CAMERAS.md) · [What's new](CHANGELOG.md) · [Discussions](https://github.com/irg1008/shutterdock/discussions)
 
 <img src="docs/images/screens.png" width="800" alt="Four screens: the cameras, a camera's photos, a lens effect with a light to drag, and a photo in a white frame">
 
 </div>
 
+## Why
+
+I own four cameras from three brands. Each brand has its own app, and most of them are slow, lose the connection or haven't been cared for in years. So I kept carrying an SD card reader.
+
+ShutterDock is the app I wanted instead. It talks to the camera directly over its wifi, and the photos go straight into Apple Photos.
+
 ## What it does
 
-- 📥 **Transfer** full-size JPEG, RAW and video
-- ⚡ **Get all new** photos with one tap
-- 🎨 **Edit** light, color and crop. The original stays safe
-- ☀️ **21 lens effects** in layers, in the style of Lens Distortions
-- 🧪 **LUTs**: import, make and export your own
-- 🖼️ **Frames** with your camera and settings
-- 📲 **Track your posts** on Instagram, TikTok and more
-- 📝 **Notes** on any photo
-- 💾 **Import** from your iPhone, an SD card or Files
+- **Transfer** full-size JPEG, RAW and video, or get all new photos with one tap.
+- **Edit** light, color and crop. The original stays safe.
+- **Add light** with 21 lens effects in layers: sun rays, flares, window light, fog and more.
+- **Use LUTs**: import them, make your own and export them.
+- **Frame** a photo with its camera and settings.
+- **Keep track** of where you posted each photo, with notes.
+- **Import** from your iPhone, an SD card or Files.
 
-🔒 No account. No ads. No cloud. Your photos stay in Apple Photos.
+No account, no ads and no cloud.
 
-## Apps you can stop juggling
-
-| For | Instead of | Now |
-| --- | --- | --- |
-| 📷 Fujifilm transfers | Camera Remote | ⛵ ShutterDock |
-| 📷 Nikon transfers | Wireless Mobile Utility | ⛵ ShutterDock |
-| 📷 Panasonic transfers | Image App | ⛵ ShutterDock |
-| 🎨 Editing | A photo editor | ⛵ ShutterDock |
-| 🧪 Looks | A LUT app | ⛵ ShutterDock |
-| 🖼️ Borders | A frame app | ⛵ ShutterDock |
-| 📲 Posts | A spreadsheet | ⛵ ShutterDock |
-
-Still need to shoot from your phone? Keep the camera's own app for that. ShutterDock doesn't do remote control.
+It replaces Fujifilm Camera Remote, Nikon Wireless Mobile Utility and Panasonic Image App for getting your photos. It doesn't control the camera, so keep the brand's app if you shoot from your phone.
 
 ## Is your camera compatible?
 
-| Brand | ✅ Confirmed |
+| Brand | Works on the real camera |
 | --- | --- |
 | Fujifilm | X30 |
 | Nikon | D5300, 1 V3 |
 | Panasonic | GX8 |
-| Canon, Sony, OM System, Leica, GoPro, DJI | 🔜 |
 
-### 👉 [See the full list, by series and model](CAMERAS.md)
+The [full list](CAMERAS.md) shows what was tested on each one. Yours isn't there? Other models with wifi from these brands may work too. [Try it and tell us](https://github.com/irg1008/shutterdock/issues/new?template=camera.yml), it takes about 10 minutes.
 
-📷 Yours isn't there? It may still work. [Try it and tell us](https://github.com/irg1008/shutterdock/issues/new?template=camera.yml).
+Canon, Sony, OM System, Leica, GoPro and DJI come later.
 
 ## Install
 
@@ -81,15 +72,15 @@ With a free Apple ID, the app stops opening after 7 days. That is Apple's limit.
 
 The bundle identifier still says `wificam`. Don't change it, or iOS will treat the update as a different app.
 
-## What's next
+## Get involved
 
-More brands, Bluetooth, more lens effects, then the App Store and Google Play.
+- **Something broke?** [Report a bug](https://github.com/irg1008/shutterdock/issues/new?template=bug.yml).
+- **A question or an idea?** [Start a discussion](https://github.com/irg1008/shutterdock/discussions).
+- **Want to change the code?** Read [CONTRIBUTING.md](CONTRIBUTING.md) first.
 
 ## License
 
 [PolyForm Noncommercial 1.0.0](LICENSE.md). You can use, change, fork and share the code for anything that doesn't make money. Selling it, or an app made from it, isn't allowed. The ShutterDock name, logo and app icons aren't part of the license, so give your version its own.
-
-Before sending a change, open an issue first, since ShutterDock itself may be sold later.
 
 ## Credits
 
