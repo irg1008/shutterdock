@@ -56,6 +56,11 @@ final class ScreensTest: XCTestCase {
         wait(for: [expectation(for: NSPredicate(format: "exists == true AND isEnabled == true"), evaluatedWith: button)], timeout: 60)
     }
 
+    /// The simulator draws photos about 20 times slower than the Mac it runs on, and large ones take a minute.
+    private func waitUntilSaved() {
+        XCTAssert(app.buttons["Cancel"].waitForNonExistence(timeout: 180))
+    }
+
     private func allowPhotos() {
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let allow = springboard.buttons["Allow Full Access"]
@@ -435,18 +440,19 @@ final class ScreensTest: XCTestCase {
         app.sliders.firstMatch.adjust(toNormalizedSliderPosition: 0.1)
         shot("44-effects")
         app.buttons["Crop"].tap()
+        XCTAssert(app.images["Part to keep"].waitForExistence(timeout: 90))
         app.buttons["Square"].tap()
         app.buttons["Vertical"].tap()
         app.sliders.firstMatch.adjust(toNormalizedSliderPosition: 0.9)
         shot("58-tilt-guides", settles: false)
         shot("38-crop")
-        app.descendants(matching: .any)["Edited photo"].firstMatch.pinch(withScale: 1.6, velocity: 1)
+        app.images["Part to keep"].pinch(withScale: 1.6, velocity: 1)
         shot("59-crop-guides", settles: false)
-        app.descendants(matching: .any)["Edited photo"].firstMatch.swipeRight()
+        app.images["Part to keep"].swipeRight()
         shot("68-crop-moved")
         app.buttons["Save"].tap()
         app.buttons["Save as a copy"].tap()
-        XCTAssert(app.buttons["Save"].waitForNonExistence(timeout: 60))
+        waitUntilSaved()
         app.navigationBars.buttons.firstMatch.tap()
         let both = expectation(for: NSPredicate(format: "count == 2"), evaluatedWith: photos)
         wait(for: [both], timeout: 30)
@@ -463,7 +469,7 @@ final class ScreensTest: XCTestCase {
         app.buttons["Look Golden"].tap()
         app.buttons["Save"].tap()
         app.buttons["Save to this photo"].tap()
-        XCTAssert(app.buttons["Save"].waitForNonExistence(timeout: 60))
+        waitUntilSaved()
         app.buttons["Edit"].tap()
         waitUntilEnabled(app.buttons["Look Golden"])
         XCTAssert(app.buttons["Look Golden"].isSelected)
@@ -488,7 +494,7 @@ final class ScreensTest: XCTestCase {
         waitUntilEnabled(app.buttons["Save"].firstMatch)
         app.buttons["Save"].tap()
         app.buttons["Save to this photo"].tap()
-        XCTAssert(app.buttons["Save"].waitForNonExistence(timeout: 60))
+        waitUntilSaved()
         shot("40-changed")
 
         app.buttons["Share"].tap()

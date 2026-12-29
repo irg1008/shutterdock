@@ -161,7 +161,7 @@ struct CropStage: View {
                     .clipped()
                     .overlay { CropGuides(crop: crop) }
                     .accessibilityElement()
-                    .accessibilityLabel("Edited photo")
+                    .accessibilityLabel("Part to keep")
                     .accessibilityAddTraits(.isImage)
             }
             .frame(width: frame.width, height: frame.height)
