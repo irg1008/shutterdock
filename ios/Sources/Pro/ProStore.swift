@@ -11,7 +11,7 @@ final class ProStore {
     private static let ownedKey = "ownsPro"
     private static let lockKey = "testsPro"
 
-    /// The launch offer, paid once. Gone when Apple no longer sells it, and then the yearly one takes over by itself.
+    /// The launch offer, paid once. The yearly one takes over after its last day.
     private(set) var forever: Product?
     private(set) var yearly: Product?
     /// From last time until Apple answers, so that nothing looks locked for a moment.
@@ -20,10 +20,11 @@ final class ProStore {
     var isLocking: Bool {
         didSet { UserDefaults.standard.set(isLocking, forKey: Self.lockKey) }
     }
-    /// The last day of the launch offer, once it's decided.
-    let offerEnds: Date? = nil
+    /// The end of the launch offer's last day, where the person is.
+    let offerEnds = DateComponents(calendar: Calendar(identifier: .gregorian), year: 2027, month: 1, day: 31, hour: 23, minute: 59).date ?? .distantPast
 
-    var offered: Product? { forever ?? yearly }
+    /// Once the offer is over it isn't shown anymore, even if Apple still sells it for a while.
+    var offered: Product? { Date.now < offerEnds ? forever ?? yearly : yearly ?? forever }
     var isLocked: Bool { isLocking && !isOwned }
 
     init() {

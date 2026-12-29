@@ -531,16 +531,6 @@
         }
       }
     },
-    "After the launch, %@ a year." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tras el lanzamiento, %@ al año."
-          }
-        }
-      }
-    },
     "Album options" : {
       "localizations" : {
         "es" : {

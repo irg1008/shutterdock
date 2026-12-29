@@ -157,14 +157,7 @@ private struct ProTicket: View {
                 Line().stroke(style: StrokeStyle(lineWidth: 1.5, dash: [5, 5])).frame(height: 1)
                     .overlay(alignment: .leading) { bite.offset(x: -25) }
                     .overlay(alignment: .trailing) { bite.offset(x: 25) }
-                Group {
-                    if let end = pro.offerEnds {
-                        Text("Until \(end.formatted(date: .long, time: .omitted)). Then \(yearly.displayPrice) a year.")
-                    } else {
-                        Text("After the launch, \(yearly.displayPrice) a year.")
-                    }
-                }
-                .font(.footnote)
+                Text("Until \(pro.offerEnds.formatted(date: .long, time: .omitted)). Then \(yearly.displayPrice) a year.").font(.footnote)
             }
         }
         .foregroundStyle(.black)
