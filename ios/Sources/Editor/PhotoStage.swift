@@ -90,7 +90,7 @@ struct ZoomStage: UIViewRepresentable {
             addGestureRecognizer(hold)
             let drag = UIPanGestureRecognizer(target: self, action: #selector(dragLight))
             handle.addGestureRecognizer(drag)
-            for (hand, action) in zip(hands, [#selector(turn), #selector(scale), #selector(move)]) {
+            for (hand, action) in zip(hands, [#selector(turnEffect), #selector(scaleEffect), #selector(moveEffect)]) {
                 hand.addTarget(self, action: action)
                 hand.delegate = alongside
                 hand.isEnabled = false
@@ -172,19 +172,19 @@ struct ZoomStage: UIViewRepresentable {
             panGestureRecognizer.maximumNumberOfTouches = handled == nil ? .max : 1
         }
 
-        @objc private func turn(_ hand: UIRotationGestureRecognizer) {
+        @objc private func turnEffect(_ hand: UIRotationGestureRecognizer) {
             if hand.state == .began { handled?(.startsTurning) }
             handled?(.turned(-hand.rotation * 180 / .pi))
             hand.rotation = 0
         }
 
-        @objc private func scale(_ hand: UIPinchGestureRecognizer) {
+        @objc private func scaleEffect(_ hand: UIPinchGestureRecognizer) {
             if hand.state == .began { handled?(.startsScaling) }
             handled?(.scaled(hand.scale))
             hand.scale = 1
         }
 
-        @objc private func move(_ hand: UIPanGestureRecognizer) {
+        @objc private func moveEffect(_ hand: UIPanGestureRecognizer) {
             let step = hand.translation(in: self)
             hand.setTranslation(.zero, in: self)
             guard photo.frame.width > 0, photo.frame.height > 0 else { return }
