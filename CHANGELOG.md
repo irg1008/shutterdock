@@ -17,6 +17,7 @@ Versions follow [semantic versioning](https://semver.org): the last number is fo
 ### Fixed
 
 - A look now goes on top of the effects, so a black and white look also takes the color out of flares and light leaks.
+- The choices in Lens, Crop and Frame look the same.
 
 ## 0.4.0
 

@@ -576,38 +576,36 @@ private struct CropTool: View {
     var body: some View {
         VStack(spacing: 14) {
             ScrollView(.horizontal) {
-                HStack(spacing: 8) {
-                    Button("Turn right", systemImage: "rotate.right") { withAnimation { crop.turns = (crop.turns + 1) % 4 } }
-                    Button("Flip", systemImage: "arrow.left.and.right.righttriangle.left.righttriangle.right") { crop.isFlipped.toggle() }
-                        .padding(.trailing, 6)
+                HStack(spacing: 2) {
+                    action("Turn right", "rotate.right") { withAnimation { crop.turns = (crop.turns + 1) % 4 } }
+                    action("Flip", "arrow.left.and.right.righttriangle.left.righttriangle.right") { crop.isFlipped.toggle() }
+                    Divider().frame(height: 18).padding(.horizontal, 6)
                     ForEach(Self.shapes, id: \.name) { shape in
-                        Button { crop.aspect = shape.aspect } label: { Text(shape.name.translated).labelStyle(.titleOnly) }
-                            .tint(crop.aspect == shape.aspect ? .orange : .primary)
-                            .accessibilityAddTraits(crop.aspect == shape.aspect ? .isSelected : [])
+                        ChoiceButton(name: shape.name, isOn: crop.aspect == shape.aspect) { crop.aspect = shape.aspect }
                     }
                 }
-                .labelStyle(.iconOnly)
-                .buttonStyle(.glass)
-                .padding(.horizontal)
+                .padding(.horizontal, 10)
             }
             .scrollIndicators(.hidden)
-            HStack(spacing: 8) {
+            HStack(spacing: 2) {
                 ForEach(Slant.allCases, id: \.self) { item in
-                    Button(item.rawValue.translated, systemImage: item.symbol) { slant = item }
-                        .tint(slant == item ? .orange : .primary)
-                        .accessibilityAddTraits(slant == item ? .isSelected : [])
+                    ChoiceButton(name: item.rawValue, symbol: item.symbol, isOn: slant == item) { slant = item }
                 }
             }
-            .font(.footnote.weight(.medium))
-            .lineLimit(1)
-            .buttonStyle(.glass)
-            .controlSize(.small)
             if slant == .straighten {
                 LabeledSlider(model: model, name: slant.rawValue, path: slant.path, range: -20...20, unit: "°")
             } else {
                 LabeledSlider(model: model, name: slant.rawValue, path: slant.path, range: -1...1)
             }
         }
+    }
+
+    private func action(_ name: LocalizedStringKey, _ symbol: String, work: @escaping () -> Void) -> some View {
+        Button(action: work) {
+            Image(systemName: symbol).font(.body.weight(.medium)).frame(width: 42, height: 40).contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(name)
     }
 }
 
@@ -621,14 +619,14 @@ private struct FrameTool: View {
 
     var body: some View {
         VStack(spacing: 12) {
-            HStack(spacing: 8) {
-                choice("None", isOn: frame.color == nil) { frame = Frame() }
-                choice("White", isOn: frame.color == .white) { frame.color = .white }
-                choice("Black", isOn: frame.color == .black) { frame.color = .black }
+            HStack(spacing: 2) {
+                ChoiceButton(name: "None", isOn: frame.color == nil) { frame = Frame() }
+                ChoiceButton(name: "White", isOn: frame.color == .white) { frame.color = .white }
+                ChoiceButton(name: "Black", isOn: frame.color == .black) { frame.color = .black }
             }
-            HStack(spacing: 8) {
+            HStack(spacing: 2) {
                 ForEach(Self.shapes, id: \.name) { shape in
-                    choice(shape.name, isOn: frame.color != nil && frame.aspect == shape.aspect) { frame.aspect = shape.aspect }
+                    ChoiceButton(name: shape.name, isOn: frame.color != nil && frame.aspect == shape.aspect) { frame.aspect = shape.aspect }
                 }
             }
             .disabled(frame.color == nil)
@@ -636,13 +634,6 @@ private struct FrameTool: View {
                 .disabled(frame.color == nil || caption == nil && frame.caption == nil)
                 .padding(.horizontal, 24)
         }
-        .buttonStyle(.glass)
-    }
-
-    private func choice(_ name: String, isOn: Bool, pick: @escaping () -> Void) -> some View {
-        Button(name.translated) { withAnimation(.snappy) { pick() } }
-            .tint(isOn ? .orange : .primary)
-            .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }
 

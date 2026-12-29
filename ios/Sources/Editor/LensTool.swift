@@ -102,17 +102,7 @@ struct LensTool: View {
     private func controls(of layer: LensLayer) -> some View {
         HStack(spacing: 2) {
             ForEach(layer.kind.controls) { item in
-                let isOn = item == shownControl(layer)
-                Button { withAnimation(.snappy) { control = item } } label: {
-                    Text(item.rawValue.translated)
-                        .font(.footnote.weight(.semibold))
-                        .padding(.horizontal, 10)
-                        .frame(height: 30)
-                        .foregroundStyle(isOn ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
-                        .background { if isOn { Capsule().fill(.fill.secondary) } }
-                        .contentShape(.capsule)
-                }
-                .accessibilityAddTraits(isOn ? .isSelected : [])
+                ChoiceButton(name: item.rawValue, isOn: item == shownControl(layer)) { control = item }
             }
             Spacer(minLength: 0)
             Menu { options(for: layer) } label: {
