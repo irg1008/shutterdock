@@ -103,7 +103,7 @@ public struct LensLayer: Codable, Equatable, Identifiable, Sendable {
     public var seed = 1
 
     /// How far outside the photo the light can go.
-    public static let reach = -0.5...1.5
+    public static let reach = -1.0...2.0
 
     public init(_ kind: Kind) {
         id = UUID()

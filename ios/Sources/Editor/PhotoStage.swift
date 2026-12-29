@@ -11,8 +11,8 @@ struct ZoomStage: UIViewRepresentable {
     /// Room beside the photo, for a light outside of it.
     let margin: Double
     /// Where the light of an effect is, from 0 to 1 across the photo and down, or outside of that. Nil without one.
-    let light: Binding<CGPoint>?
-    /// What two fingers do to an effect. Nil without one, and then they zoom the photo.
+    let light: CGPoint?
+    /// What fingers do to an effect. Nil without one, and then they move and zoom the photo.
     let handled: ((Handling) -> Void)?
     @Binding var showsOriginal: Bool
 
@@ -33,8 +33,7 @@ struct ZoomStage: UIViewRepresentable {
         view.held = { showsOriginal = $0 }
         view.show(picture)
         view.handled = handled
-        view.lightMoved = { light?.wrappedValue = $0 }
-        view.light = showsOriginal ? nil : light?.wrappedValue
+        view.light = showsOriginal ? nil : light
         view.showOriginal(showsOriginal ? original : nil)
     }
 
@@ -50,14 +49,14 @@ struct ZoomStage: UIViewRepresentable {
                 if window != nil { UIView.animate(withDuration: 0.25) { self.layoutIfNeeded() } }
             }
         }
-        var lightMoved: (CGPoint) -> Void = { _ in }
         var light: CGPoint? {
             didSet { if light != oldValue { placeLight() } }
         }
         var handled: ((Handling) -> Void)? {
             didSet { if (handled == nil) != (oldValue == nil) { shareFingers() } }
         }
-        private let hands: [UIGestureRecognizer] = [UIRotationGestureRecognizer(), UIPinchGestureRecognizer(), UIPanGestureRecognizer()]
+        private let mover = UIPanGestureRecognizer()
+        private lazy var hands: [UIGestureRecognizer] = [UIRotationGestureRecognizer(), UIPinchGestureRecognizer(), mover]
         private let alongside = Alongside()
         private let handle = LightHandle()
         private let photo = UIImageView()
@@ -88,18 +87,14 @@ struct ZoomStage: UIViewRepresentable {
             let hold = UILongPressGestureRecognizer(target: self, action: #selector(hold))
             hold.minimumPressDuration = 0.25
             addGestureRecognizer(hold)
-            let drag = UIPanGestureRecognizer(target: self, action: #selector(dragLight))
-            handle.addGestureRecognizer(drag)
             for (hand, action) in zip(hands, [#selector(turnEffect), #selector(scaleEffect), #selector(moveEffect)]) {
                 hand.addTarget(self, action: action)
                 hand.delegate = alongside
                 hand.isEnabled = false
-                (hand as? UIPanGestureRecognizer)?.minimumNumberOfTouches = 2
                 addGestureRecognizer(hand)
             }
-            // A finger on the light moves only the light.
-            panGestureRecognizer.require(toFail: drag)
-            hold.require(toFail: drag)
+            alongside.starts = { [unowned self] in $0 !== mover || movesEffect(mover) }
+            panGestureRecognizer.require(toFail: mover)
         }
 
         @available(*, unavailable) required init?(coder: NSCoder) { fatalError("Not used") }
@@ -164,7 +159,7 @@ struct ZoomStage: UIViewRepresentable {
             )
         }
 
-        /// Two fingers belong to the chosen effect, or else to the photo. A double tap still zooms.
+        /// Fingers belong to the chosen effect, or else to the photo. A double tap still zooms.
         private func shareFingers() {
             hands.forEach { $0.isEnabled = handled != nil }
             alongside.hands = hands
@@ -197,32 +192,22 @@ struct ZoomStage: UIViewRepresentable {
             placeLight()
         }
 
-        /// Outside the photo, a third of the way on screen is the whole way for the light. There's little room there.
-        private static func shown(_ place: Double) -> Double { place < 0 ? place / 3 : place > 1 ? 1 + (place - 1) / 3 : place }
-        private static func real(_ shown: Double) -> Double { shown < 0 ? shown * 3 : shown > 1 ? 1 + (shown - 1) * 3 : shown }
-
+        /// Stays on screen, even when the light is further away.
         private func placeLight() {
             handle.isHidden = light == nil
             guard let light else { return }
+            let visible = CGRect(origin: contentOffset, size: bounds.size).inset(by: covered).insetBy(dx: 14, dy: 14)
             handle.center = CGPoint(
-                x: photo.frame.minX + photo.frame.width * Self.shown(light.x), y: photo.frame.minY + photo.frame.height * Self.shown(light.y)
+                x: min(visible.maxX, max(visible.minX, photo.frame.minX + photo.frame.width * light.x)),
+                y: min(visible.maxY, max(visible.minY, photo.frame.minY + photo.frame.height * light.y))
             )
         }
 
-        @objc private func dragLight(_ drag: UIPanGestureRecognizer) {
-            guard light != nil, photo.frame.width > 0, photo.frame.height > 0 else { return }
-            let step = drag.translation(in: self)
-            drag.setTranslation(.zero, in: self)
-            // Stays where a finger can reach it.
-            let visible = CGRect(origin: contentOffset, size: bounds.size).inset(by: covered).insetBy(dx: 14, dy: 14)
-            let x = min(visible.maxX, max(visible.minX, handle.center.x + step.x))
-            let y = min(visible.maxY, max(visible.minY, handle.center.y + step.y))
-            func place(_ share: Double) -> Double { min(LensLayer.reach.upperBound, max(LensLayer.reach.lowerBound, Self.real(share))) }
-            let next = CGPoint(
-                x: place((x - photo.frame.minX) / photo.frame.width), y: place((y - photo.frame.minY) / photo.frame.height)
-            )
-            light = next
-            lightMoved(next)
+        /// One finger anywhere moves the effect. On a zoomed photo it moves the photo, unless it starts on the light.
+        private func movesEffect(_ hand: UIPanGestureRecognizer) -> Bool {
+            if hand.numberOfTouches > 1 || zoomScale <= 1 { return true }
+            let (now, way) = (hand.location(in: handle), hand.translation(in: self))
+            return !handle.isHidden && handle.bounds.contains(CGPoint(x: now.x - way.x, y: now.y - way.y))
         }
 
         @objc private func doubleTap(_ tap: UITapGestureRecognizer) {
@@ -245,13 +230,16 @@ struct ZoomStage: UIViewRepresentable {
 /// Lets two fingers turn, scale and move at the same time.
 private final class Alongside: NSObject, UIGestureRecognizerDelegate {
     var hands: [UIGestureRecognizer] = []
+    var starts: (UIGestureRecognizer) -> Bool = { _ in true }
+
+    func gestureRecognizerShouldBegin(_ gesture: UIGestureRecognizer) -> Bool { starts(gesture) }
 
     func gestureRecognizer(
         _ gesture: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer
     ) -> Bool { hands.contains(other) }
 }
 
-/// A ring to drag, seen on dark and bright photos.
+/// A ring where the light is, seen on dark and bright photos.
 private final class LightHandle: UIView {
     init() {
         super.init(frame: CGRect(x: 0, y: 0, width: 56, height: 56))

@@ -616,7 +616,7 @@ struct EditTests {
         #expect((0...1).contains(rain.x) && (0...1).contains(rain.y))
         var flare = LensLayer(.flare)
         flare.move(9, -9)
-        #expect(flare.x == 1.5 && flare.y == -0.5)
+        #expect(flare.x == 2 && flare.y == -1)
         // Fingers twice as far apart make it twice as large.
         let before = rain.scale
         rain.grow(by: 2)

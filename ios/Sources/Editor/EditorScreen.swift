@@ -75,19 +75,12 @@ struct EditorScreen: View {
     private var placesLight: Bool { light != nil }
 
     /// Where the light of the chosen layer is. Every layer has its own.
-    private var light: Binding<CGPoint>? {
+    private var light: CGPoint? {
         guard tool == .lens, let chosen = chosenLayer, chosen.kind.hasPlace, !chosen.isHidden else { return nil }
-        return Binding {
-            CGPoint(x: chosen.x, y: 1 - chosen.y)
-        } set: { place in
-            guard let index = model.edit.lens.layers.firstIndex(where: { $0.id == chosen.id }) else { return }
-            var edit = model.edit
-            (edit.lens.layers[index].x, edit.lens.layers[index].y) = (place.x, 1 - place.y)
-            model.edit = edit
-        }
+        return CGPoint(x: chosen.x, y: 1 - chosen.y)
     }
 
-    /// Two fingers move, scale and turn the chosen light, as with a sticker. Effects on the edges have nothing to move.
+    /// One finger moves the chosen light, and two also scale and turn it, as with a sticker. Effects on the edges have nothing to move.
     private var handled: ((ZoomStage.Handling) -> Void)? {
         guard tool == .lens, let chosen = chosenLayer, chosen.kind.isLight, !chosen.isHidden else { return nil }
         return { handling in

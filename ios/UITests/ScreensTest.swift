@@ -744,6 +744,12 @@ final class ScreensTest: XCTestCase {
         for _ in 0..<3 where abs(light.frame.midX - place.midX) < 1 { light.press(forDuration: 0.05, thenDragTo: picture) }
         XCTAssertLessThan(light.frame.midX, place.midX - 10)
         XCTAssertGreaterThan(light.frame.midY, place.midY + 10)
+        // A finger away from the light moves it too, by as much.
+        let before = light.frame
+        drag(picture, from: CGVector(dx: 0.1, dy: 0.8), to: CGVector(dx: 0.3, dy: 0.8))
+        XCTAssertEqual(light.frame.midX - before.midX, picture.frame.width * 0.2, accuracy: 25)
+        XCTAssertEqual(light.frame.midY, before.midY, accuracy: 10)
+        drag(picture, from: CGVector(dx: 0.3, dy: 0.8), to: CGVector(dx: 0.1, dy: 0.8))
         Thread.sleep(forTimeInterval: 8)
         shot("70-light-moved")
         app.buttons["Color"].tap()
