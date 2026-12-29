@@ -370,7 +370,7 @@ private struct AlbumPhotos<Header: View>: View {
                 Text(batch.message ?? "")
             }
             .navigationDestination(item: $opened) { photo in
-                AssetViewer(assets: assets, start: photo.id).navigationTransition(.zoom(sourceID: photo.id, in: zoom))
+                AssetViewer(assets: assets, start: photo.id, album: album.id).navigationTransition(.zoom(sourceID: photo.id, in: zoom))
             }
     }
 
@@ -741,6 +741,7 @@ struct AssetTile: View {
 
 private struct AssetViewer: View {
     let assets: [PHAsset]
+    let album: String
     @State private var current: String?
     @State private var details: (photo: String, found: ShotDetails?)?
     @State private var showsInfo = false
@@ -757,8 +758,9 @@ private struct AssetViewer: View {
 
     private struct EditedPhoto: Identifiable { let asset: PHAsset; var id: String { asset.localIdentifier } }
 
-    init(assets: [PHAsset], start: String) {
+    init(assets: [PHAsset], start: String, album: String) {
         self.assets = assets
+        self.album = album
         _current = State(initialValue: start)
     }
 
@@ -806,6 +808,7 @@ private struct AssetViewer: View {
                 }
             }
         }
+        .modifier(PhotoOptions(photo: current, album: album))
         .overlay(alignment: .bottom) {
             if let sent, sent.photos.first == current { LinkOffer(sent: sent) { linking = sent } close: { self.sent = nil } }
         }
@@ -873,6 +876,60 @@ private struct AssetViewer: View {
         }
         if let text = edits.text(for: asset) { rows.append(("Changes", text)) }
         return rows
+    }
+}
+
+/// The same as after a long press in the grid, for what the bar at the bottom doesn't have.
+private struct PhotoOptions: ViewModifier {
+    let photo: String?
+    let album: String
+    @State private var open: Open?
+    @State private var added = 0
+    @Environment(LibraryModel.self) private var library
+    @Environment(PhotoLog.self) private var log
+
+    /// Keeps the photo it was opened for.
+    private struct Open: Identifiable {
+        enum Screen { case album, post, note }
+
+        let screen: Screen
+        let photo: String
+        var id: String { "\(screen) \(photo)" }
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    if let photo {
+                        Menu("Photo options", systemImage: "ellipsis") {
+                            Button("Add to album", systemImage: "rectangle.stack.badge.plus") { open = Open(screen: .album, photo: photo) }
+                            Button("Add post", systemImage: "link") { open = Open(screen: .post, photo: photo) }
+                            Button(log.note(for: photo) == nil ? "Write a note" : "Edit note", systemImage: "square.and.pencil") {
+                                open = Open(screen: .note, photo: photo)
+                            }
+                        }
+                    }
+                }
+            }
+            .sheet(item: $open) { open in
+                switch open.screen {
+                case .album: AlbumPicker(count: 1, current: album) { add(open.photo, to: $0) }
+                case .post: PostScreen(photos: [open.photo])
+                case .note: NoteScreen(photo: open.photo)
+                }
+            }
+            .sensoryFeedback(.success, trigger: added)
+    }
+
+    private func add(_ photo: String, to choice: AlbumPicker.Choice) {
+        added += 1
+        library.change {
+            switch choice {
+            case .album(let id): try await PhotoLibrary.add([photo], to: id)
+            case .new(let title): try await PhotoLibrary.add([photo], to: PhotoLibrary.createAlbum(title))
+            }
+        }
     }
 }
 

@@ -980,6 +980,16 @@ final class ScreensTest: XCTestCase {
         app.buttons["Cancel"].tap()
         XCTAssert(app.buttons["Photo details"].waitForExistence(timeout: 20))
 
+        // The open photo has the same choices as a long press in the grid.
+        app.buttons["Photo options"].tap()
+        XCTAssert(app.buttons["Add to album"].waitForExistence(timeout: 10))
+        XCTAssert(app.buttons["Add post"].exists && app.buttons["Write a note"].exists)
+        shot("52-photo-options")
+        app.buttons["Add to album"].tap()
+        XCTAssert(app.navigationBars["Add to album"].waitForExistence(timeout: 10))
+        app.buttons["Close"].firstMatch.tap()
+        XCTAssert(app.navigationBars["Add to album"].waitForNonExistence(timeout: 10))
+
         // A post with its link, and a note.
         app.buttons["Photo details"].tap()
         XCTAssert(app.navigationBars["Details"].waitForExistence(timeout: 10))

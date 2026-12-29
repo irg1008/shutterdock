@@ -3201,6 +3201,16 @@
         }
       }
     },
+    "Photo options" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opciones de la foto"
+          }
+        }
+      }
+    },
     "Photographer" : {
       "localizations" : {
         "es" : {

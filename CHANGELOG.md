@@ -7,6 +7,7 @@ Versions follow [semantic versioning](https://semver.org): the last number is fo
 ### New
 
 - Looks you try stay in the row until you close the editor, so you can compare them.
+- An open photo in the Library has a menu to add it to an album, add a post or write a note.
 - Search finds a lens effect by its name or its group.
 - You can feel it when you pick a look, turn or crop, move a favorite, select photos, or save.
 
