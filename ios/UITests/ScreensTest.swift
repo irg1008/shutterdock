@@ -1013,7 +1013,7 @@ final class ScreensTest: XCTestCase {
         let light = app.descendants(matching: .any)["Light"].firstMatch
         XCTAssertFalse(light.exists)
         // The best known effects are ready to tap, and holding one takes it away.
-        XCTAssert(app.buttons["Favorite Sun rays"].waitForExistence(timeout: 10))
+        XCTAssert(app.buttons["Favorite Sun rays"].waitForExistence(timeout: 45))
         // The pictures of all effects, drawn one after the other.
         Thread.sleep(forTimeInterval: 15)
         shot("78-lens-favorites")

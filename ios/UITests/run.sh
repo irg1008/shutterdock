@@ -33,10 +33,15 @@ run() {
   watcher=$!
   walk() {
     rm -rf "$test.xcresult"
+    # Xcode sometimes hangs for good, which would use up the time of all other tests. The longest one takes 7 minutes.
+    (sleep 900; echo "$test hung and was stopped"; pkill -f "only-testing:SunpierUITests/ScreensTest/$test") &
+    local limit=$! result
     xcodebuild test-without-building -quiet -testProductsPath ScreensTest.xctestproducts \
       -destination "id=$device" -resultBundlePath "$test.xcresult" \
       -only-testing:"SunpierUITests/ScreensTest/$test" 2>&1 | tee "/tmp/$test.log"
-    return "${PIPESTATUS[0]}"
+    result=${PIPESTATUS[0]}
+    kill "$limit" 2> /dev/null
+    return "$result"
   }
   # A busy simulator sometimes can't start any app at all. Only then the test gets a second chance.
   walk || { grep -q "Simulator device failed to launch" "/tmp/$test.log" && echo "$test couldn't start, once more" && walk; } || {

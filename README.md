@@ -81,7 +81,7 @@ The bundle identifier is `com.sunpier.app`. Don't change it, or iOS will treat t
 
 ## License
 
-[PolyForm Noncommercial 1.0.0](LICENSE.md). You can use, change, fork and share the code for anything that doesn't make money. Selling it, or an app made from it, isn't allowed. The Sunpier name, logo and app icons aren't part of the license, so give your version its own.
+[PolyForm Noncommercial 1.0.0](LICENSE.md). You can use, change, fork and share the code for anything that doesn't make money. Selling it, or an app made from it, isn't allowed. The Sunpier name, logo, app icons and photos aren't part of the license, so give your version its own.
 
 ## Credits
 
