@@ -1,4 +1,4 @@
-"""Draw the three app icons and their previews in the app. Run from the repository with:
+"""Draw the logo, the app icons and their previews in the app. Run from the repository with:
 
 uv run --with numpy --with pillow python design/icon.py [folder for a test instead of the app]
 """
@@ -7,63 +7,167 @@ import sys
 from pathlib import Path
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw
 
 SIZE = 1024
-SCALE = 2  # Drawn larger, then made smaller for smooth edges.
+SCALE = 3  # Drawn larger, then made smaller for smooth edges.
+SHARE = 0.66  # How much of the icon the logo fills.
 
 STYLES = {
-    # background from top to bottom, the five lines from left to right, and whether they look like glass
-    "Dark": (["17130f"], ["ffd277", "ff9a2c", "fff4e2", "f4551a", "cf3216"], True),
-    "Light": (["f6f1e7"], ["ffb02e", "ff8a1c", "1c1613", "f4551a", "cf3216"], False),
-    "Orange": (["ff9a2b", "ff7416", "f2541a"], ["fff4e2"] * 5, False),
+    # background from top to bottom, the sun, the boat, and whether they are glass
+    "Orange": (["ff9a2b", "ff7416", "f2541a"], "ffe58f", "fff4e2", True),
+    "Light": (["f6f1e7"], "ff7a1a", "1c1613", False),
+    "Dark": (["17130f"], "ff8a24", "fff4e2", True),
 }
+
+# A boat at sunset. Every edge is part of a circle, and up is negative.
+# Both sides of a gap are circles around one center, so the gap is as wide everywhere.
+GAP = 11
+TILT = 7  # degrees the bow points up
+WIND = (-140, -140, 168)  # between the sun and the sail
+SEAT = (0, -190, 212)  # between the sail and the hull
+
+
+def smaller(circle, by):
+    return (*circle[:2], circle[2] - by)
+
+
+# The circles around each part, clockwise, whether the part is inside of them, and how round its corners are.
+SUN = [((-9, -34, 68), True), (smaller(WIND, GAP), True)], 6
+SAIL = [((0, -34, 82), True), (smaller(SEAT, GAP), True), (WIND, False)], 6
+HULL = [((0, -34, 104), True), (SEAT, False)], 4
+
+
+def crossings(a, b):
+    (ax, ay, ar), (bx, by, br) = a, b
+    away = np.array([bx - ax, by - ay], float)
+    distance = np.hypot(*away)
+    away /= distance
+    along = (distance**2 + ar**2 - br**2) / (2 * distance)
+    side = np.sqrt(ar**2 - along**2) * np.array([-away[1], away[0]])
+    middle = np.array([ax, ay]) + along * away
+    return middle + side, middle - side
+
+
+def arcs(part):
+    """The outline without its rounding, which is added as a line around it. Each arc is a circle, its start and its end."""
+    edges, rounding = part
+    circles = [smaller(circle, rounding if inside else -rounding) for circle, inside in edges]
+    if len(circles) == 2:
+        first, second = crossings(*circles)
+        corners = [first, second]
+    else:
+        corners = []
+        for i, circle in enumerate(circles):
+            other, inside = circles[i - 2], edges[i - 2][1]
+            found = crossings(circles[i - 1], circle)
+            corners.append(next(p for p in found if (np.hypot(*(p - other[:2])) < other[2]) == inside))
+    angle = np.radians(TILT)
+    turn = np.array([[np.cos(angle), -np.sin(angle)], [np.sin(angle), np.cos(angle)]])
+    ends = [corner @ turn for corner in corners]
+    return [
+        (np.array(circle[:2]) @ turn, circle[2], ends[i], ends[(i + 1) % len(ends)]) for i, circle in enumerate(circles)
+    ]
+
+
+def turned(center, start, end):
+    """The angle where an arc starts, and how far it goes. None of them is longer than half a circle."""
+    first, last = (np.arctan2(*(p - center)[::-1]) for p in (start, end))
+    return first, (last - first + np.pi) % (2 * np.pi) - np.pi
+
+
+def points(part):
+    found = []
+    for center, radius, start, end in arcs(part):
+        first, way = turned(center, start, end)
+        angles = first + way * np.linspace(0, 1, 500)
+        found.append(center + radius * np.stack([np.cos(angles), np.sin(angles)], 1))
+    return np.concatenate(found)
+
+
+PARTS = [(points(part), part[1]) for part in (SUN, SAIL, HULL)]
+LOW = np.min([(p - r).min(0) for p, r in PARTS], 0)
+HIGH = np.max([(p + r).max(0) for p, r in PARTS], 0)
 
 
 def rgb(colour):
     return np.array([int(colour[i : i + 2], 16) for i in (0, 2, 4)]) / 255
 
 
-def draw(background, colours, glass):
+def cover(places, rounding):
     n = SIZE * SCALE
-    y, x = (np.mgrid[0:n, 0:n] + 0.5) / SCALE - SIZE / 2
+    zoom = SHARE * n / max(HIGH - LOW)
+    places, r = places * zoom + n / 2 - (LOW + HIGH) / 2 * zoom, rounding * zoom
+    image = Image.new("L", (n, n))
+    pen = ImageDraw.Draw(image)
+    pen.polygon([tuple(p) for p in places], fill=255)
+    for x, y in places:
+        pen.ellipse((x - r, y - r, x + r, y + r), fill=255)
+    return np.asarray(image.resize((SIZE, SIZE), Image.LANCZOS))[..., None] / 255
+
+
+def blurred(part, radius):
+    """In fine steps. Pillow's blur has only 256 of them, which shows as bands in the light."""
+    down, right = np.fft.fftfreq(SIZE)[:, None], np.fft.rfftfreq(SIZE)
+    kept = np.exp(-2 * (np.pi * radius) ** 2 * (down**2 + right**2))
+    return np.fft.irfft2(np.fft.rfft2(part[..., 0]) * kept, (SIZE, SIZE))[..., None]
+
+
+def light(part, radius):
+    """Above zero on edges that face the top left, below zero on those that face away."""
+    down, right = np.gradient(blurred(part, radius)[..., 0])
+    return (down * 0.8 + right * 0.6)[..., None]
+
+
+def glassy(picture, part, colour):
+    """Lets some of the background through, with thin light along the edges, brightest at the top left."""
+    y = np.linspace(0, 1, SIZE)[:, None, None]
+    ink = rgb(colour)
+    picture = picture * (1 - 0.20 * np.roll(blurred(part, 20), 14, 0) * (1 - part))  # the shadow
+    # Less see-through on black, where the colours would only turn gray.
+    clear = (0.06 + 0.34 * np.clip((y - 0.2) / 0.6, 0, 1)) * (0.35 + 0.65 * picture.mean(2, keepdims=True))
+    body = ink * (1 - clear) + picture * clear
+    body += (1 - body) * np.clip(light(part, 26) * 30, 0, 1) * 0.30  # a soft glow inside
+    edge = light(part, 2) * 7
+    rim = np.clip(edge, 0, 1) * 0.95 + np.clip(-edge, 0, 1) * 0.55
+    body += (1 - body) * rim * (0.35 + 0.65 * ink.mean())
+    return picture * (1 - part) + body.clip(0, 1) * part
+
+
+def draw(background, sun, boat, glass):
+    y = np.arange(SIZE) + 0.5 - SIZE / 2
     stops = np.linspace(-332, 332, len(background))
-    picture = np.dstack([np.interp(y, stops, [rgb(c)[i] for c in background]) for i in range(3)])
-
-    # The lines narrow like light through a lens. That curve has no kink, and lines and gaps narrow together.
-    waist, length, opening = 92, 330, 1.3
-    root = np.sqrt(1 + (y / length) ** 2)
-    spread = 1 + opening * (root - 1)
-    slope = opening * y / (length**2 * root)
-
-    for i, colour in enumerate(colours):
-        lean = (i - 2) * waist * slope
-        half = 27 * spread**0.85
-        across = (x - (i - 2) * waist * spread) / np.sqrt(1 + lean**2)  # distance from the middle of the line
-        cover = np.clip((half - np.abs(across)) * SCALE + 0.5, 0, 1)[..., None]
-        line = np.broadcast_to(rgb(colour), picture.shape)
-        if glass:
-            u = np.clip(across / half, -1, 1)
-            shadow = np.exp(-(np.maximum(np.abs(across - 9) - half, 0) / 11) ** 2)
-            picture = picture * (1 - 0.45 * shadow[..., None])
-            # Rounded edges: lighter towards the lamp at the top left, and darker on the other side.
-            line = line * (1 - 0.22 * np.maximum(u, 0) ** 2.5 + 0.10 * np.maximum(-u, 0) ** 2.5)[..., None]
-            along = 0.30 + 0.70 * np.exp(-(((y + 330) / 260) ** 2))
-            shine = 0.62 * np.exp(-(((u + 0.62) / 0.13) ** 2)) * along
-            glow = 0.16 * np.exp(-(((u - 0.80) / 0.12) ** 2)) * (1.3 - along)
-            line = np.clip(line + glow[..., None] * np.array([1, 0.6, 0.25]), 0, 1)
-            line = line + (np.array([1, 0.98, 0.94]) - line).clip(0) * shine[..., None]
-        picture = picture * (1 - cover) + line * cover
-
-    picture = Image.fromarray((np.clip(picture, 0, 1) * 255).round().astype("uint8"))
-    return picture.resize((SIZE, SIZE), Image.LANCZOS)
+    column = np.stack([np.interp(y, stops, [rgb(c)[i] for c in background]) for i in range(3)], 1)
+    picture = np.repeat(column[:, None], SIZE, 1)
+    for shape, colour in zip(PARTS, (sun, boat, boat)):
+        part = cover(*shape)
+        picture = glassy(picture, part, colour) if glass else picture * (1 - part) + rgb(colour) * part
+    return Image.fromarray((picture.clip(0, 1) * 255).round().astype("uint8"))
 
 
+def vector():
+    lines = []
+    for part in (SUN, SAIL, HULL):
+        path = ""
+        for center, radius, start, end in arcs(part):
+            path = path or f"M{start[0]:.2f} {start[1]:.2f}"
+            clockwise = int(turned(center, start, end)[1] > 0)
+            path += f"A{radius:.2f} {radius:.2f} 0 0 {clockwise} {end[0]:.2f} {end[1]:.2f}"
+        lines.append(f'  <path stroke-width="{2 * part[1]}" d="{path}Z"/>\n')
+    wide, high = HIGH - LOW
+    return (
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{LOW[0]:.2f} {LOW[1]:.2f} {wide:.2f} {high:.2f}"'
+        f' fill="currentColor" stroke="currentColor" stroke-linejoin="round">\n{"".join(lines)}</svg>\n'
+    )
+
+
+test = Path(sys.argv[1]) if len(sys.argv) > 1 else None
 assets = Path(__file__).parent.parent / "ios/Sources/Assets.xcassets"
+((test or Path(__file__).parent) / "logo.svg").write_text(vector(), newline="\n")
 for name, style in STYLES.items():
     icon = draw(*style)
-    if len(sys.argv) > 1:
-        icon.save(Path(sys.argv[1]) / f"{name}.png")
+    if test:
+        icon.save(test / f"{name}.png")
     else:
         icon.save(assets / f"AppIcon{'' if name == 'Orange' else name}.appiconset/icon.png")
         icon.save(assets / f"IconPreview{name}.imageset/icon.png")
