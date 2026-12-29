@@ -12,7 +12,8 @@ Versions follow [semantic versioning](https://semver.org): the last number is fo
 - Filter the Library by camera, lens, look, RAW or video, and combine filters.
 - Open a photo from the Share menu of Files, or of Apple Photos, without making a second copy.
 - Drag across photos to select many, in the Library and in a camera's gallery.
-- Pinch the photos to see more or fewer in a row.
+- Pinch the photos to see more or fewer in a row. They follow your fingers, and the photo between them stays there.
+- Drag the scroll handle to go through a long list fast, with the day beside it.
 - Hold a photo and drag it into an album, or into another app. Chosen photos go into an album together.
 - Undo, after removing photos from an album or from ShutterDock.
 - Hold the app's icon on the Home Screen to connect to your last camera, open the Library or add photos.

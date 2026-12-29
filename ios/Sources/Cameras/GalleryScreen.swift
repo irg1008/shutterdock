@@ -108,7 +108,7 @@ struct GalleryScreen: View {
                         }
                     } header: {
                         let isAll = day.shots.allSatisfy { model.selection.contains($0.id) }
-                        GridHeader(title: day.title, isAllSelected: model.isSelecting ? isAll : nil) { model.toggle(day) }
+                        GridHeader(title: day.title, isAllSelected: model.isSelecting ? isAll : nil, zoom: touch.zoom) { model.toggle(day) }
                     }
                 }
             }
@@ -126,7 +126,7 @@ struct GalleryScreen: View {
                 ProgressView().padding(30).task(id: model.shots.count) { await model.loadMore() }
             }
         }
-        .pinchesPhotos(touch)
+        .pinchesPhotos(touch) { photo in model.days.first { $0.shots.contains { $0.id == photo } }?.title }
         .safeAreaBar(edge: .bottom) {
             DownloadBar(model: model, shots: model.selectedShots, offersNew: !model.isSelecting)
         }
@@ -153,6 +153,7 @@ struct GridHeader: View {
     let title: String
     /// Nil while not selecting.
     let isAllSelected: Bool?
+    let zoom: GridZoom
     let toggle: () -> Void
 
     var body: some View {
@@ -165,6 +166,7 @@ struct GridHeader: View {
         }
         .frame(minHeight: 44)
         .padding(.horizontal)
+        .opacity(zoom.titleOpacity)
     }
 }
 

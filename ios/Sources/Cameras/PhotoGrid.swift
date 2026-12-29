@@ -15,7 +15,7 @@ struct PerRowPicker: View {
     @AppStorage(PhotosPerRow.key) private var perRow = PhotosPerRow.usual
 
     var body: some View {
-        Picker("Photos per row", systemImage: "square.grid.3x3", selection: $perRow) {
+        Picker("Photos per row", systemImage: "square.grid.3x3", selection: $perRow.animation(.snappy)) {
             ForEach(PhotosPerRow.choices, id: \.self) { Text(verbatim: "\($0)") }
         }
         .pickerStyle(.menu)
@@ -47,8 +47,11 @@ extension View {
         onGeometryChange(for: CGRect.self) { $0.frame(in: .named("grid")) } action: { touch.place(id, at: $0) }
     }
 
-    /// Pinching changes the size of the photos.
-    func pinchesPhotos(_ touch: GridTouch) -> some View { modifier(PinchToResize(touch: touch)) }
+    /// Pinching changes the size of the photos, and a long list gets a handle to drag. The names are the ones for `scrollTo`,
+    /// and the title is the one of the group that a photo is in.
+    func pinchesPhotos(_ touch: GridTouch, name: @escaping (String) -> String = { $0 }, title: @escaping (String) -> String?) -> some View {
+        modifier(PinchToResize(touch: touch, name: name)).modifier(ScrollHandle(touch: touch, title: title))
+    }
 
     /// While selecting, dragging to the side and on chooses all on the way.
     func gridTouches(_ touch: GridTouch, isSelecting: Bool, selection: Binding<Set<String>>, order: @escaping () -> [String]) -> some View {
@@ -60,7 +63,11 @@ extension View {
 @MainActor
 final class GridTouch {
     private var places: [String: (frame: CGRect, number: Int)] = [:]
-    private var placed = 0
+    private(set) var placed = 0
+    let zoom = GridZoom()
+    weak var scroll: UIScrollView?
+    /// Where the grid is on the page, without the scale of a pinch.
+    fileprivate(set) var grid = CGRect.zero
     private var pinched = Date.distantPast
     private var drag: DragSelection?
     private var last: String?
@@ -79,6 +86,20 @@ final class GridTouch {
     private func photo(at point: CGPoint) -> String? {
         places.filter { $0.value.frame.contains(point) }.max { $0.value.number < $1.value.number }?.key
     }
+
+    func frame(of photo: String) -> CGRect? { places[photo]?.frame }
+    func isPlaced(_ photo: String, since mark: Int) -> Bool { places[photo].map { $0.number > mark } ?? false }
+
+    /// Fingers can be on a title, or beside the last photo.
+    func photo(near point: CGPoint) -> String? {
+        for way in [0.0, 50, -50, 110, -110] {
+            for x in [point.x, 20] { if let photo = photo(at: CGPoint(x: x, y: point.y + way)) { return photo } }
+        }
+        return nil
+    }
+
+    /// The one at the top left of the screen.
+    var firstShown: String? { photo(near: CGPoint(x: 20, y: max(0, -grid.minY) + 20)) }
 
     fileprivate func start(at point: CGPoint, selected: Set<String>) {
         drag = photo(at: point).map { DragSelection(from: $0, selected: selected) }
@@ -101,12 +122,16 @@ private struct GridTouches: ViewModifier {
     @AppStorage(PhotosPerRow.key) private var perRow = PhotosPerRow.usual
 
     func body(content: Content) -> some View {
+        let (zoom, center) = (touch.zoom.scale, touch.zoom.center)
         content
             .coordinateSpace(.named("grid"))
             .gesture(DragToSelect(isOn: isSelecting) { touch.start(at: $0, selected: selection) } moved: { point in
                 if let new = touch.move(to: point, in: order) { selection = new }
             })
-            .animation(.snappy, value: perRow)
+            .background(alignment: .top) { ScrollFinder(touch: touch).frame(width: 1, height: 1) }
+            .scaleEffect(zoom, anchor: .topLeading)
+            .offset(x: center.x * (1 - zoom), y: center.y * (1 - zoom))
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("page")) } action: { touch.grid = $0 }
             .sensoryFeedback(.selection, trigger: perRow)
     }
 }
@@ -115,23 +140,37 @@ private struct GridTouches: ViewModifier {
 private struct PinchToResize: ViewModifier {
     let touch: GridTouch
     @AppStorage(PhotosPerRow.key) private var perRow = PhotosPerRow.usual
-    @State private var before = PhotosPerRow.usual
+    let name: (String) -> String
 
     func body(content: Content) -> some View {
-        content.gesture(Pinch { before = perRow } changed: { scale in
-            touch.pinch()
-            let wanted = Int((Double(before) / max(0.1, scale)).rounded())
-            let new = min(max(wanted, PhotosPerRow.choices.lowerBound), PhotosPerRow.choices.upperBound)
-            if new != perRow { perRow = new }
-        })
+        ScrollViewReader { scroll in
+            let page = GridZoom.Page(touch: touch, show: { perRow = $0 }) { photo, height in
+                scroll.scrollTo(name(photo), anchor: UnitPoint(x: 0.5, y: height))
+            }
+            content
+                .coordinateSpace(.named("page"))
+                .gesture(Pinch { finger in
+                    touch.pinch()
+                    touch.zoom.begin(perRow, at: finger, on: page)
+                } changed: { scale in
+                    touch.pinch()
+                    touch.zoom.change(scale, on: page)
+                } ended: {
+                    touch.pinch()
+                    touch.zoom.end(on: page)
+                })
+        }
     }
 }
 
 private struct Pinch: UIGestureRecognizerRepresentable {
-    let started: () -> Void
+    let started: (CGPoint) -> Void
     let changed: (Double) -> Void
+    let ended: () -> Void
 
-    init(started: @escaping () -> Void, changed: @escaping (Double) -> Void) { (self.started, self.changed) = (started, changed) }
+    init(started: @escaping (CGPoint) -> Void, changed: @escaping (Double) -> Void, ended: @escaping () -> Void) {
+        (self.started, self.changed, self.ended) = (started, changed, ended)
+    }
 
     func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
 
@@ -143,8 +182,9 @@ private struct Pinch: UIGestureRecognizerRepresentable {
 
     func handleUIGestureRecognizerAction(_ pinch: UIPinchGestureRecognizer, context: Context) {
         switch pinch.state {
-        case .began: started()
+        case .began: started(context.converter.localLocation)
         case .changed: changed(pinch.scale)
+        case .ended, .cancelled, .failed: ended()
         default: break
         }
     }

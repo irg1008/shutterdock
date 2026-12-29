@@ -428,7 +428,7 @@ private struct AlbumPhotos<Header: View>: View {
                             if grouping != .none {
                                 let ids = Set(group.assets.map(\.localIdentifier))
                                 let isAll = ids.isSubset(of: selection)
-                                GridHeader(title: group.id, isAllSelected: isSelecting ? isAll : nil) {
+                                GridHeader(title: group.id, isAllSelected: isSelecting ? isAll : nil, zoom: touch.zoom) {
                                     if isAll { selection.subtract(ids) } else { selection.formUnion(ids) }
                                 }
                             }
@@ -443,7 +443,9 @@ private struct AlbumPhotos<Header: View>: View {
                 }
             }
             .leadingTitle(title, isOn: isLibrary && !isSelecting)
-            .pinchesPhotos(touch)
+            .pinchesPhotos(touch, name: { "\($0) \(isSelecting)" }) { photo in
+                grouping == .none ? nil : groups.first { $0.assets.contains { $0.localIdentifier == photo } }?.id
+            }
             .noticesDraggedPhotos()
             .onChange(of: library.restarts) {
                 guard library.tab == .library else { return }

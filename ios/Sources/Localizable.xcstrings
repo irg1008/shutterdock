@@ -3921,6 +3921,16 @@
         }
       }
     },
+    "Scroll handle" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Barra de desplazamiento"
+          }
+        }
+      }
+    },
     "Search effects" : {
       "localizations" : {
         "es" : {

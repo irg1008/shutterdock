@@ -323,6 +323,7 @@ final class ScreensTest: XCTestCase {
         app.navigationBars.buttons.firstMatch.tap()
         app.terminate()
         app.launchArguments.removeLast(2)
+        app.launchEnvironment["SLOW_HANDLE"] = "1"
         app.launch()
 
         // The simulated RAW-only photo may be refused by Photos, which must not stop the rest.
@@ -338,6 +339,19 @@ final class ScreensTest: XCTestCase {
         app.navigationBars.buttons.firstMatch.tap()
         app.tabBars.buttons["Library"].tap()
         checkTitle("Library", scrolls: true)
+        // A long list has a handle to drag.
+        app.swipeUp()
+        let handle = app.descendants(matching: .any)["Scroll handle"].firstMatch
+        XCTAssert(handle.waitForExistence(timeout: 10))
+        let start = app.coordinate(withNormalizedOffset: .zero)
+        let middle = CGVector(dx: handle.frame.maxX - 8, dy: handle.frame.midY)
+        start.withOffset(middle).press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: middle.dx, dy: 640)), withVelocity: .slow, thenHoldForDuration: 1)
+        shot("108-scroll-handle")
+        XCTAssertGreaterThan(handle.frame.midY, 560)
+        let down = CGVector(dx: handle.frame.maxX - 8, dy: handle.frame.midY)
+        start.withOffset(down).press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: down.dx, dy: 90)), withVelocity: .slow, thenHoldForDuration: 1)
+        XCTAssert(app.scrollViews.staticTexts["Library"].firstMatch.waitForExistence(timeout: 10))
+        XCTAssertGreaterThan(app.scrollViews.staticTexts["Library"].firstMatch.frame.minY, 60)
     }
 
     func testRawCameras() {
@@ -1242,6 +1256,19 @@ final class ScreensTest: XCTestCase {
         photo("DSCF2346").pinch(withScale: 0.5, velocity: -1)
         wait(for: [expectation(for: NSPredicate { _, _ in self.photo("DSCF2350").frame.width < usual - 10 }, evaluatedWith: nil)], timeout: 10)
         shot("90-more-per-row")
+        // In the middle of the list, the photo under the fingers stays there.
+        app.swipeUp()
+        Thread.sleep(forTimeInterval: 1)
+        let middle = app.frame.midY
+        let held = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'DSCF'")).allElementsBoundByIndex.first { $0.frame.minY < middle && $0.frame.maxY > middle }
+        if let name = held?.label {
+            app.scrollViews.firstMatch.pinch(withScale: 1.6, velocity: 1)
+            Thread.sleep(forTimeInterval: 1)
+            shot("109-pinched-in-the-middle")
+            XCTAssert(abs(app.buttons[name].firstMatch.frame.midY - middle) < 260, "\(name) moved to \(app.buttons[name].firstMatch.frame)")
+        }
+        app.swipeDown(velocity: .fast)
+        app.swipeDown(velocity: .fast)
         photo("DSCF2346").pinch(withScale: 3, velocity: 2)
         wait(for: [expectation(for: NSPredicate { _, _ in self.photo("DSCF2350").frame.width > usual + 10 }, evaluatedWith: nil)], timeout: 10)
         shot("91-fewer-per-row")
