@@ -21,6 +21,16 @@
         }
       }
     },
+    "%@ a year" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ al año"
+          }
+        }
+      }
+    },
     "%@ added to %@" : {
       "localizations" : {
         "es" : {
@@ -531,6 +541,26 @@
         }
       }
     },
+    "After %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Después del %@"
+          }
+        }
+      }
+    },
+    "After the first month" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Después del primer mes"
+          }
+        }
+      }
+    },
     "Album options" : {
       "localizations" : {
         "es" : {
@@ -567,6 +597,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Todos"
+          }
+        }
+      }
+    },
+    "All film looks · Batch editing" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todos los looks de película · Edición por lotes"
           }
         }
       }
@@ -721,32 +761,12 @@
         }
       }
     },
-    "Batch editing" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Edición por lotes"
-          }
-        }
-      }
-    },
     "Beams" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Haces"
-          }
-        }
-      }
-    },
-    "Before" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Antes"
           }
         }
       }
@@ -1711,32 +1731,12 @@
         }
       }
     },
-    "Every film look" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Todos los estilos de película"
-          }
-        }
-      }
-    },
     "Everything" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Todo"
-          }
-        }
-      }
-    },
-    "Everything else stays free." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Todo lo demás sigue siendo gratis."
           }
         }
       }
@@ -2471,12 +2471,12 @@
         }
       }
     },
-    "Launch price" : {
+    "Launch offer" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Precio de lanzamiento"
+            "value" : "Oferta de lanzamiento"
           }
         }
       }
@@ -3471,12 +3471,12 @@
         }
       }
     },
-    "Pay once, yours forever" : {
+    "Pay once, keep it forever" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Un solo pago, tuyo para siempre"
+            "value" : "Paga una vez, tuyo para siempre"
           }
         }
       }

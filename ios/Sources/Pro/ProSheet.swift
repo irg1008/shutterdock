@@ -42,29 +42,34 @@ struct ProSheet: View {
     @State private var message: String?
 
     var body: some View {
-        NavigationStack {
-            GeometryReader { space in
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 16) {
-                        // Takes the room that is left, so that nothing stays empty.
-                        LookShow(tapped: look)
-                        VStack(alignment: .leading, spacing: 8) {
-                            Label("Every film look", systemImage: "film")
-                            Label("Batch editing", systemImage: "photo.stack")
-                        }
-                        .labelStyle(ProLine())
-                        if let price = pro.price { ProTicket(price: price, ends: pro.offerEnds) }
+        GeometryReader { space in
+            ScrollView {
+                VStack(spacing: 14) {
+                    // Takes the room that is left, so that nothing stays empty.
+                    LookShow(tapped: look)
+                    VStack(spacing: 4) {
+                        Text("\(appName) Pro").font(.title.bold()).accessibilityAddTraits(.isHeader)
+                        Text("All film looks · Batch editing").foregroundStyle(.secondary).multilineTextAlignment(.center)
                     }
                     .padding(.horizontal)
-                    .padding(.bottom, 12)
-                    .frame(minHeight: space.size.height)
+                    if let price = pro.price { PriceRows(price: price, ends: pro.offerEnds).padding(.horizontal, 24) }
                 }
-                .scrollBounceBehavior(.basedOnSize)
+                .padding(.bottom, 12)
+                .frame(minHeight: space.size.height)
             }
-            .navigationTitle("\(appName) Pro")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close", role: .close) { dismiss() } } }
-            .safeAreaBar(edge: .bottom) { buttons }
+            .scrollBounceBehavior(.basedOnSize)
+        }
+        .safeAreaBar(edge: .bottom) { buttons }
+        .overlay(alignment: .topTrailing) {
+            Button("Close", systemImage: "xmark") { dismiss() }
+                .labelStyle(.iconOnly)
+                .font(.headline)
+                .foregroundStyle(.primary)
+                .frame(width: 44, height: 44)
+                .glassEffect(.regular.interactive(), in: .circle)
+                .buttonStyle(.plain)
+                .padding(16)
+                .accessibilityIdentifier("Close Pro")
         }
         .interactiveDismissDisabled(isBusy)
         .task {
@@ -88,13 +93,12 @@ struct ProSheet: View {
                 Task { await buy() }
             } label: {
                 Group {
-                    if isBusy { ProgressView() } else if let price = pro.price { Text("Get Pro for \(price.text)") } else { Text("Get Pro") }
+                    if isBusy { ProgressView() } else { Text("Get Pro") }
                 }
                 .font(.headline).frame(maxWidth: .infinity, minHeight: 32)
             }
             .buttonStyle(.glassProminent)
-            .disabled(isBusy || pro.offered == nil)
-            Text("Everything else stays free.").font(.footnote).foregroundStyle(.secondary)
+            .disabled(isBusy || pro.price == nil)
             HStack(spacing: 18) {
                 Button("Restore purchases") { Task { await restore() } }.disabled(isBusy)
                 if let terms = URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/") { Link("Terms", destination: terms) }
@@ -108,9 +112,13 @@ struct ProSheet: View {
     }
 
     private func buy() async {
-        guard let product = pro.offered else { return }
         isBusy = true
         defer { isBusy = false }
+        if pro.offered == nil { await pro.load() }
+        guard let product = pro.offered else {
+            message = String(localized: "The App Store can't be reached right now. Try again later.")
+            return
+        }
         do {
             switch try await purchase(product) {
             case .success(let result):
@@ -144,57 +152,35 @@ struct ProSheet: View {
     }
 }
 
-/// The price, as a ticket.
-private struct ProTicket: View {
+/// What it costs now, and after the launch offer.
+private struct PriceRows: View {
     let price: ProStore.Price
     let ends: Date?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(spacing: 10) {
+            Divider()
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(price.isOnce ? "Launch price" : "One year").font(.caption.weight(.semibold))
-                    Text(price.isOnce ? "Pay once, yours forever" : "Renews every year until you cancel").font(.subheadline)
+                    Text(price.isOnce ? "Launch offer" : "One year").font(.headline)
+                    Text(price.isOnce ? "Pay once, keep it forever" : "Renews every year until you cancel").font(.subheadline).foregroundStyle(.secondary)
                 }
                 Spacer()
-                Text(price.text).font(.largeTitle.bold()).minimumScaleFactor(0.6).lineLimit(1)
+                Text(price.text).font(.title2.bold())
             }
             if price.isOnce, let later = price.later {
-                Line().stroke(style: StrokeStyle(lineWidth: 1.5, dash: [5, 5])).frame(height: 1)
-                    .overlay(alignment: .leading) { bite.offset(x: -25) }
-                    .overlay(alignment: .trailing) { bite.offset(x: 25) }
-                Group {
-                    if let ends {
-                        Text("Until \(ends.formatted(date: .long, time: .omitted)). Then \(later) a year.")
-                    } else {
-                        Text("Only in the first month. Then \(later) a year.")
-                    }
+                Divider()
+                HStack {
+                    if let ends { Text("After \(ends.formatted(.dateTime.month(.wide).day()))") } else { Text("After the first month") }
+                    Spacer()
+                    Text("\(later) a year")
                 }
-                .font(.footnote)
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
             }
         }
-        .foregroundStyle(.black)
-        .padding(16)
-        .background(.orange, in: .rect(cornerRadius: 20))
-        .compositingGroup()
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("Pro price")
-    }
-
-    private struct Line: Shape {
-        func path(in rect: CGRect) -> Path { Path { $0.move(to: CGPoint(x: rect.minX, y: rect.midY)); $0.addLine(to: CGPoint(x: rect.maxX, y: rect.midY)) } }
-    }
-
-    /// Cut out of both sides of the ticket, where it would tear.
-    private var bite: some View { Circle().frame(width: 18, height: 18).blendMode(.destinationOut) }
-}
-
-private struct ProLine: LabelStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        HStack(spacing: 12) {
-            configuration.icon.foregroundStyle(.orange).frame(width: 28)
-            configuration.title
-        }
     }
 }
 
@@ -219,7 +205,6 @@ private struct LookShow: View {
                     HStack(spacing: 10) { ForEach(film) { look in tile(look).id(look.id) } }.padding(.horizontal)
                 }
                 .scrollIndicators(.hidden)
-                .padding(.horizontal, -16)
                 .onAppear { row.scrollTo(shown?.id, anchor: .center) }
             }
         }
@@ -241,7 +226,7 @@ private struct LookShow: View {
 
     private var comparison: some View {
         Color.clear
-            .frame(maxWidth: .infinity, minHeight: 220, maxHeight: .infinity)
+            .frame(maxWidth: .infinity, minHeight: 260, maxHeight: .infinity)
             .overlay { Image(.proSample).resizable().scaledToFill() }
             .overlay {
                 if let shown, let after = large[shown.id] ?? small[shown.id] {
@@ -266,9 +251,7 @@ private struct LookShow: View {
                         .gesture(DragGesture(minimumDistance: 4).onChanged { split = min(max($0.location.x / area.size.width, 0.04), 0.96) })
                 }
             }
-            .overlay(alignment: .topLeading) { tag(Text("Before")) }
-            .overlay(alignment: .topTrailing) { if let shown { tag(Text(shown.name.translated)) } }
-            .clipShape(.rect(cornerRadius: 20))
+            .clipped()
             .accessibilityElement()
             .accessibilityLabel("Before and after")
             .accessibilityValue(shown?.name.translated ?? "")
@@ -278,13 +261,6 @@ private struct LookShow: View {
     private struct Part: Shape {
         let share: Double
         func path(in rect: CGRect) -> Path { Path(CGRect(x: rect.minX, y: rect.minY, width: rect.width * share, height: rect.height)) }
-    }
-
-    private func tag(_ text: Text) -> some View {
-        text.font(.caption.weight(.semibold)).foregroundStyle(.white)
-            .padding(.horizontal, 10).padding(.vertical, 5)
-            .background(.black.opacity(0.55), in: .capsule)
-            .padding(10)
     }
 
     private func render(_ look: Look, size: Double) async -> CGImage? {

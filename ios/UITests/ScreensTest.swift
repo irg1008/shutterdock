@@ -599,10 +599,12 @@ final class ScreensTest: XCTestCase {
         app.buttons["Edit"].tap()
         let buy = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Get Pro'")).firstMatch
         let price = app.descendants(matching: .any)["Pro price"].firstMatch
+        // The list of looks behind it has a Close button too.
+        var closeSheet: XCUIElement { app.buttons.matching(identifier: "Close Pro").firstMatch }
         XCTAssert(price.waitForExistence(timeout: 30))
         XCTAssert(price.label.contains(".99"), price.label)
         shot("110-pro-many")
-        app.buttons["Close"].tap()
+        closeSheet.tap()
         XCTAssert(buy.waitForNonExistence(timeout: 10))
         photos.element(boundBy: 1).tap()
         app.buttons["Edit"].tap()
@@ -622,7 +624,7 @@ final class ScreensTest: XCTestCase {
         let nothing = app.staticTexts["This Apple Account hasn't bought Pro."]
         XCTAssert(nothing.waitForExistence(timeout: 30))
         app.buttons["OK"].tap()
-        app.navigationBars["ShutterDock Pro"].buttons["Close"].tap()
+        closeSheet.tap()
         XCTAssert(buy.waitForNonExistence(timeout: 10))
         XCTAssertFalse(harbor.isSelected)
 
