@@ -14,7 +14,7 @@ const values = (list: { name: string; value: string }[], prefix = "") =>
 const svgs = (group: string) =>
 	readdirSync(join(GUIDE, "assets", group))
 		.filter((name) => name.endsWith(".svg"))
-		.sort();
+		.toSorted();
 const addresses = (files: string[]) =>
 	Object.fromEntries(files.map((file) => [file.replace(/\.\w+$/, ""), URL + file]));
 
