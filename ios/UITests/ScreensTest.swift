@@ -26,13 +26,24 @@ final class ScreensTest: XCTestCase {
         XCTAssert(button.exists)
     }
 
+    /// The simulator can also lose a tap on what a menu offers, which leaves the menu open.
+    private func choose(_ name: String) {
+        let button = app.buttons[name]
+        XCTAssert(button.exists, "\(name) isn't in the menu")
+        for _ in 0..<3 where button.exists {
+            button.tap()
+            _ = button.waitForNonExistence(timeout: 5)
+        }
+        XCTAssertFalse(button.exists, "\(name) stays open")
+    }
+
     /// A busy simulator can lose the tap that opens the menu.
     private func chooseLayerOption(_ name: String) {
         for _ in 0..<3 where !app.buttons[name].exists {
             app.buttons["Layer options"].tap()
             _ = app.buttons[name].waitForExistence(timeout: 10)
         }
-        app.buttons[name].tap()
+        choose(name)
     }
 
     private func shot(_ name: String, settles: Bool = true) {
@@ -104,8 +115,7 @@ final class ScreensTest: XCTestCase {
         // A tap is lost while the menu still opens.
         XCTAssert(app.buttons[choice].waitForExistence(timeout: 10))
         Thread.sleep(forTimeInterval: 1)
-        app.buttons[choice].tap()
-        if !app.buttons[choice].waitForNonExistence(timeout: 10) { app.buttons[choice].tap() }
+        choose(choice)
         // The simulator draws photos about 20 times slower than the Mac it runs on, and large ones take a minute.
         XCTAssert(app.buttons["Cancel"].waitForNonExistence(timeout: 180))
     }
@@ -673,7 +683,7 @@ final class ScreensTest: XCTestCase {
         app.buttons["Edit"].tap()
         waitUntilEnabled(app.buttons["Look Golden"])
         longPress(app.buttons["Look Vivid"], until: app.buttons["Remove from favorites"])
-        app.buttons["Remove from favorites"].tap()
+        choose("Remove from favorites")
         XCTAssert(app.buttons["Look Vivid"].waitForNonExistence(timeout: 10))
         // Hold and drag, as on the Home Screen.
         let (golden, soft) = (app.buttons["Look Golden"], app.buttons["Look Soft"])
@@ -1057,7 +1067,7 @@ final class ScreensTest: XCTestCase {
             _ = app.buttons["Remove from favorites"].waitForExistence(timeout: 5)
         }
         XCTAssert(app.buttons["Remove from favorites"].exists)
-        app.buttons["Remove from favorites"].tap()
+        choose("Remove from favorites")
         XCTAssert(app.buttons["Favorite Flare"].waitForNonExistence(timeout: 10))
         app.buttons["Add an effect"].tap()
         XCTAssert(app.navigationBars["Add an effect"].waitForExistence(timeout: 10))
