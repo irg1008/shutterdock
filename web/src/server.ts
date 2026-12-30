@@ -37,6 +37,8 @@ export default {
 		const response = new Response(page.body, page);
 		for (const [name, value] of Object.entries(HEADERS)) response.headers.set(name, value);
 		response.headers.append("vary", "accept-language");
+		// Search engines should only find the real website.
+		if (url.hostname === "stg.sunpier.app") response.headers.set("x-robots-tag", "noindex");
 		return response;
 	},
 } satisfies ExportedHandler<Env>;
