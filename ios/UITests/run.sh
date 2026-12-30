@@ -87,7 +87,12 @@ for test in "$@"; do
     *) together+=("$test") ;;
   esac
 done
-[ ${#together[@]} -gt 0 ] && run "${together[@]}" && again+=("${failed[@]}")
+if [ ${#together[@]} -gt 0 ]; then
+  run "${together[@]}"
+  # When nothing passed, the simulator itself was broken. A new one is far quicker than one for each test.
+  [ ${#together[@]} -gt 1 ] && [ ${#failed[@]} -eq ${#together[@]} ] && echo "::warning::Nothing passed, so all start over" && run "${together[@]}"
+  again+=("${failed[@]}")
+fi
 
 # A simulated finger sometimes gets lost. What fails twice is a real problem.
 lost=()
