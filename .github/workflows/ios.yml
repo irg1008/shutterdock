@@ -12,6 +12,9 @@ on:
     inputs:
       tests:
         description: Screen tests to run, separated by spaces. Empty runs all of them.
+      phone:
+        description: The iPhone for testReadme and testReadmeInSpanish, which take the pictures for the App Store
+        default: iPhone 17 Pro Max
 
 # A newer push replaces an older one, but tests started by hand always run to the end.
 concurrency:
@@ -153,6 +156,7 @@ jobs:
     env:
       SLOW_COMPUTER: 1
       TESTS: ${{ matrix.tests }}
+      STORE_PHONE: ${{ inputs.phone }}
     strategy:
       fail-fast: false
       matrix:

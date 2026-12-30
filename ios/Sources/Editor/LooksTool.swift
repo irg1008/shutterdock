@@ -105,7 +105,8 @@ private struct LookPicker: View {
                 }
                 .padding(.vertical)
             }
-            .searchable(text: $search, prompt: "Search looks")
+            // At the top: on iOS 27, with the field floating at the bottom, the list takes no taps once the sheet has grown.
+            .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search looks")
             .navigationTitle("Looks")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

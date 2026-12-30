@@ -25,6 +25,10 @@ final class ProStore {
     /// How they have it, once Apple answers.
     enum Plan: Equatable { case forever, yearly(until: Date, renews: Bool) }
     private(set) var plan: Plan?
+    /// What was bought last, to refund it in a test.
+    private(set) var purchase: Transaction.ID?
+    /// TestFlight and simulators, where nobody pays and Apple grants every refund. Never in the App Store.
+    private(set) var isTest = false
     /// Only versions from the App Store or TestFlight can sell Pro, so the others lock nothing. Tryout versions, which are never released, can turn it on in Settings.
     var isLocking: Bool {
         didSet { UserDefaults.standard.set(isLocking, forKey: Self.lockKey) }
@@ -77,6 +81,7 @@ final class ProStore {
             }
         }
         Task { await refresh() }
+        Task { if case .verified(let app)? = try? await AppTransaction.shared { isTest = app.environment != .production } }
     }
 
     func locks(_ look: Look) -> Bool { look.group == .film && isLocked }
@@ -101,9 +106,11 @@ final class ProStore {
     private func refresh() async {
         var owns = false
         var plan: Plan?
+        var purchase: Transaction.ID?
         for await entitlement in Transaction.currentEntitlements {
             guard case .verified(let transaction) = entitlement, [Self.foreverID, Self.yearlyID].contains(transaction.productID) else { continue }
             owns = true
+            purchase = transaction.id
             if transaction.productID == Self.foreverID {
                 plan = .forever
             } else if plan == nil, let until = transaction.expirationDate {
@@ -114,6 +121,7 @@ final class ProStore {
         }
         isOwned = owns
         self.plan = plan
+        self.purchase = purchase
         UserDefaults.standard.set(owns, forKey: Self.ownedKey)
     }
 }

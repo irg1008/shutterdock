@@ -265,7 +265,8 @@ private struct LensPicker: View {
                 }
                 .padding(.vertical)
             }
-            .searchable(text: $search, prompt: "Search effects")
+            // At the top: on iOS 27, with the field floating at the bottom, the list takes no taps once the sheet has grown.
+            .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search effects")
             .navigationTitle("Add an effect")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

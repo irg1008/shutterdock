@@ -2,6 +2,14 @@
 
 Versions follow [semantic versioning](https://semver.org): the last number is for fixes, the middle one for new features. 1.0.0 is the first App Store version. The number in brackets inside the app is the build.
 
+## 1.0.1
+
+### Fixed on iOS 27
+
+- Looks and lens effects take taps again after you pull their list up. The search field is now above the list.
+- A photo you add from Cameras opens fully, where it could stay an empty page.
+- VoiceOver says when Edit needs Pro.
+
 ## 1.0.0
 
 **ShutterDock is now called Sunpier.** It installs next to the old app. Your photos and albums are in Apple Photos and show up by themselves. For your posts and notes, save them to a file in the old app's Library menu and open that file in the new one, then delete the old app.
