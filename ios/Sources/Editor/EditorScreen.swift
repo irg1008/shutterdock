@@ -267,7 +267,7 @@ struct EditorScreen: View {
                 }
             }
             .frame(height: 142)
-            ToolBar(tool: $tool)
+            ToolBar(tool: $tool).padding(.horizontal, 12)
         }
         .padding(.top, 12)
         .padding(.bottom, 4)
@@ -347,12 +347,13 @@ private struct ToolBar: View {
             ForEach(EditorScreen.Tool.allCases, id: \.self) { item in
                 let isOn = item == tool
                 Button { withAnimation(.snappy) { tool = item } } label: {
-                    VStack(spacing: 3) {
+                    VStack(spacing: 1) {
                         Image(systemName: item.symbol).font(.system(size: 20, weight: .medium)).frame(height: 24)
-                        Text(item.rawValue.translated).font(.caption2.weight(.semibold))
+                        Text(item.rawValue.translated).font(.caption2.weight(.semibold)).lineLimit(1)
                     }
                     .foregroundStyle(isOn ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
-                    .frame(width: 56, height: 52)
+                    // As wide as the screen allows, so that the chosen one is a pill and not a circle.
+                    .frame(maxWidth: .infinity).frame(height: 46)
                     .background {
                         if isOn { Capsule().fill(.fill.secondary).matchedGeometryEffect(id: "selection", in: selection) }
                     }
