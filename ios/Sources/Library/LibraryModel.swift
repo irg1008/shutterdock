@@ -15,7 +15,10 @@ final class LibraryModel {
     var tab = AppTab.cameras
     private(set) var albums: [AlbumInfo] = []
     private(set) var downloads: AlbumInfo?
-    private(set) var cameras: [OwnedCamera] = []
+    /// From last time until Photos answers, so that the first screen doesn't look new for a moment.
+    private(set) var cameras = LibraryModel.known() {
+        didSet { UserDefaults.standard.set(try? JSONEncoder().encode(cameras), forKey: Self.camerasKey) }
+    }
     /// The names of all lenses, to filter by.
     private(set) var lenses: [String] = []
     private(set) var access = PHPhotoLibrary.authorizationStatus(for: .readWrite)
@@ -32,6 +35,13 @@ final class LibraryModel {
     private(set) var restarts = 0
     @ObservationIgnored private var observer: ChangeObserver?
     @ObservationIgnored private var cameraSearch: Task<Void, Never>?
+
+    private static let camerasKey = "ownedCameras"
+
+    private static func known() -> [OwnedCamera] {
+        guard PHPhotoLibrary.authorizationStatus(for: .readWrite) == .authorized, let saved = UserDefaults.standard.data(forKey: camerasKey) else { return [] }
+        return (try? JSONDecoder().decode([OwnedCamera].self, from: saved)) ?? []
+    }
 
     func start() async {
         if access == .notDetermined { _ = await PhotoLibrary.requestAccess() }

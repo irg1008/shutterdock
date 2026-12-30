@@ -14,7 +14,7 @@ struct AlbumInfo: Identifiable, Hashable {
 }
 
 /// A camera that took some of the downloaded photos.
-struct OwnedCamera: Identifiable, Hashable, Sendable {
+struct OwnedCamera: Identifiable, Hashable, Codable, Sendable {
     let name: String
     var count = 0
     var videos = 0

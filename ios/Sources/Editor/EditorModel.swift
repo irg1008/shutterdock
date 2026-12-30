@@ -23,6 +23,10 @@ final class EditorModel {
     private(set) var samples: [String: CGImage] = [:]
     /// What each lens effect does to this photo.
     private(set) var lensSamples: [LensLayer.Kind: CGImage] = [:]
+    /// The place of the photo that each of them shows.
+    private var sampled: [String: Int] = [:]
+    private var lensSampled: [LensLayer.Kind: Int] = [:]
+    private var sampling: Task<Void, Never>?
     private(set) var isChanged = false
     /// The new photo, once an edit is saved as a copy.
     private(set) var copy: String?
@@ -180,6 +184,11 @@ final class EditorModel {
         drawnFor = place
         sync()
         draw(again: true)
+        sampling?.cancel()
+        sampling = Task {
+            await loadSamples()
+            if !lensSamples.isEmpty { await loadLensSamples() }
+        }
     }
 
     private func take(_ photo: Loaded, at place: Int) {
@@ -382,24 +391,29 @@ final class EditorModel {
 
     func loadSamples() async {
         guard let small else { return }
-        let tiny = small.fitted(to: 200)
-        for look in looks.looks where samples[look.id] == nil {
+        let (tiny, place) = (small.fitted(to: 200), drawnFor)
+        for look in looks.looks where sampled[look.id] != place {
             guard let cube = looks.cube(look.id) else { continue }
-            samples[look.id] = await Self.render(PhotoEdit(), tiny, Grade(PhotoEdit(), look: cube), context)
+            let sample = await Self.render(PhotoEdit(), tiny, Grade(PhotoEdit(), look: cube), context)
+            // Another photo can be on screen by now.
+            guard !Task.isCancelled, place == drawnFor else { return }
+            (samples[look.id], sampled[look.id]) = (sample, place)
         }
     }
 
     func loadLensSamples(first: [LensLayer.Kind] = []) async {
         guard let small else { return }
-        let tiny = small.fitted(to: 300)
+        let (tiny, place) = (small.fitted(to: 300), drawnFor)
         let plain = Grade(PhotoEdit(), look: nil)
-        for kind in first + LensLayer.Kind.allCases where lensSamples[kind] == nil {
+        for kind in first + LensLayer.Kind.allCases where lensSampled[kind] != place {
             guard !Task.isCancelled else { return }
             var edit = PhotoEdit()
             var layer = LensLayer(kind)
             layer.strength = 1
             edit.lens.layers = [layer]
-            lensSamples[kind] = await Self.render(edit, tiny, plain, context)
+            let sample = await Self.render(edit, tiny, plain, context)
+            guard place == drawnFor else { return }
+            (lensSamples[kind], lensSampled[kind]) = (sample, place)
         }
     }
 
