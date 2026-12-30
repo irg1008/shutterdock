@@ -624,7 +624,7 @@ final class ScreensTest: XCTestCase {
         app.buttons["Restore purchases"].tap()
         let nothing = app.staticTexts["This Apple Account hasn't bought Pro."]
         XCTAssert(nothing.waitForExistence(timeout: 30))
-        app.buttons["OK"].tap()
+        shot("112-pro-nothing-to-restore")
         closeSheet.tap()
         XCTAssert(buy.waitForNonExistence(timeout: 10))
         XCTAssertFalse(harbor.isSelected)

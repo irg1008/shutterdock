@@ -78,18 +78,14 @@ struct ProSheet: View {
             await pro.load()
             hasLoaded = true
         }
-        .alert("\(appName) Pro", isPresented: Binding { message != nil } set: { _ in message = nil }) {
-            Button("OK") {}
-        } message: {
-            Text(message ?? "")
-        }
+        .onChange(of: message) { if let message { AccessibilityNotification.Announcement(message).post() } }
     }
 
     private var buttons: some View {
         VStack(spacing: 10) {
-            if hasLoaded, pro.price == nil {
-                Text("The App Store can't be reached right now. Try again later.")
-                    .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
+            // Not an alert: in tests, one on top of this sheet closed the sheet with it.
+            if let said = message ?? (hasLoaded && pro.price == nil ? String(localized: "The App Store can't be reached right now. Try again later.") : nil) {
+                Text(said).font(.footnote).multilineTextAlignment(.center)
             }
             Button {
                 Task { await buy() }
@@ -114,6 +110,7 @@ struct ProSheet: View {
     }
 
     private func buy() async {
+        message = nil
         isBusy = true
         defer { isBusy = false }
         if pro.offered == nil { await pro.load() }
@@ -136,6 +133,7 @@ struct ProSheet: View {
     }
 
     private func restore() async {
+        message = nil
         isBusy = true
         defer { isBusy = false }
         do {
