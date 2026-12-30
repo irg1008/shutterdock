@@ -1,10 +1,10 @@
 import { WORD } from "#/components/logo";
 
 /** How far the example scrolls, in screens. All times below are screens scrolled too. */
-export const LENGTH = 10.65;
+export const LENGTH = 10.15;
 
 /** The moments that stand still, for people who asked their device for less motion. */
-export const STOPS = [0, 2.4, 3.45, 4.7, 5.7, 6.72, 7.55, 8.6, 10.6];
+export const STOPS = [0, 1.9, 2.95, 4.2, 5.2, 6.22, 7.05, 8.1, 10.1];
 
 const mix = (from: number, to: number, share: number) => from + (to - from) * share;
 
@@ -19,7 +19,7 @@ const between = (at: number, from: number, to: number) =>
 
 /** The strip of one look, which grows from the bottom, one after another. */
 export function stripClip(at: number, strip: number, strips: number) {
-	const start = 7.75 + strip * 0.05;
+	const start = 7.25 + strip * 0.05;
 	const part = 100 / strips;
 	return `inset(${100 * (1 - ease(at, start, start + 0.4))}% ${100 - (strip + 1) * part}% 0 ${strip * part}%)`;
 }
@@ -29,10 +29,13 @@ export function scene(at: number, width: number, height: number) {
 	const isSmall = width < 768;
 	const reach = Math.hypot(width, height) / 2;
 
-	// Into the dot on the i at the start, and out of it at the end.
+	// At the start the dot on the i grows into the logo. At the end the photo shrinks into the dot.
 	const start = Math.min(width * (isSmall ? 0.84 : 0.66), 1040) / WORD.width;
-	const depth = at < 5 ? ease(at, 0.2, 1.5) : 1 - ease(at, 9, 10.3);
-	const scale = start * ((reach * 1.1) / WORD.dot.radius / start) ** depth;
+	const logo = Math.min(width * 0.6, height * 0.42, 340);
+	const isStart = at < 4.5;
+	const depth = isStart ? ease(at, 0.15, 1.6) : 1 - ease(at, 8.5, 9.8);
+	const largest = isStart ? logo / 2 : reach * 1.1;
+	const scale = start * (largest / WORD.dot.radius / start) ** depth;
 	const x = mix(width / 2 + (WORD.dot.x - WORD.width / 2) * start, width / 2, depth);
 	const y = mix(height / 2 + (350 + WORD.dot.y) * start, height / 2, depth);
 
@@ -44,39 +47,36 @@ export function scene(at: number, width: number, height: number) {
 	const left = (width - phoneWidth) / 2;
 	const top = (height - phoneHeight) / 2;
 
-	const toLogo = ease(at, 1.6, 2.3);
-	const toIcon = ease(at, 2.6, 3.3);
-	const opens = ease(at, 3.6, 4.2);
+	const toIcon = ease(at, 2.1, 2.8);
+	const opens = ease(at, 3.1, 3.7);
 	const icon = phoneWidth * 0.2;
-	const size = mix(
-		mix(reach * 2.1, Math.min(width * 0.6, height * 0.42, 340), toLogo),
-		icon,
-		toIcon,
-	);
+	const size = mix(logo, icon, toIcon);
 	const screenWidth = mix(size, inner.width, opens);
 	const screenHeight = mix(size, inner.height, opens);
 	const middle = height / 2 + phoneHeight * 0.045 * toIcon * (1 - opens);
-	const aside = Math.min(ease(at, 4.1, 4.6), 1 - ease(at, 6, 6.5));
+	const aside = Math.min(ease(at, 3.6, 4.1), 1 - ease(at, 5.5, 6));
 
 	// The photo starts as the one in the editor, and grows until it is everything.
-	const small = 1 - ease(at, 6.75, 7.4);
+	const small = 1 - ease(at, 6.25, 6.9);
 	const side = (left + bezel) * small;
 	const above = (top + bezel + inner.height * 0.1115) * small;
 	const below = (height - (top + bezel + inner.height * 0.679)) * small;
 
 	return {
-		isDark: at < 1.55 || at > 8,
+		/** How much of the dark background is left. The letters go with it, since they are as light as what comes. */
+		dark: at < 7.5 ? 1 - ease(at, 0.95, 1.6) : 1,
 		hint: 1 - ease(at, 0.05, 0.3),
-		word: { x, y, scale, opacity: at < 1.6 || at > 8.9 ? 1 : 0 },
+		word: { x, y, scale, isShown: at < 1.9 || at > 8.4 },
 		phone: {
-			isShown: at > 1.5 && at < 7.5,
+			isShown: at > 1.4 && at < 7,
 			x: left,
 			y: top,
 			width: phoneWidth,
 			height: phoneHeight,
 			bezel,
 			radius,
-			scale: toIcon > 0 ? mix(1.9, 1, toIcon) : 0,
+			opacity: ease(at, 2.1, 2.45),
+			scale: mix(1.9, 1, toIcon),
 			shiftX: isSmall ? 0 : aside * width * 0.22,
 			shiftY: isSmall ? aside * height * 0.13 : 0,
 		},
@@ -86,23 +86,24 @@ export function scene(at: number, width: number, height: number) {
 			width: screenWidth,
 			height: screenHeight,
 			radius: mix(mix(size / 2, icon * 0.235, toIcon), radius - bezel, opens),
-			boat: ease(at, 1.95, 2.3) * (1 - ease(at, 3.65, 3.85)),
-			app: ease(at, 3.8, 4.1),
+			opacity: ease(at, 1.4, 1.65),
+			boat: ease(at, 1.55, 1.9) * (1 - ease(at, 3.15, 3.35)),
+			app: ease(at, 3.3, 3.6),
 			/** The screen of the app that shows: cameras, photos, editor. */
-			page: ease(at, 5.05, 5.45) + ease(at, 6.05, 6.45),
+			page: ease(at, 4.55, 4.95) + ease(at, 5.55, 5.95),
 		},
 		photo: {
-			opacity: at < 8 ? ease(at, 6.45, 6.7) : 1 - ease(at, 9.95, 10.3),
+			opacity: at < 7.5 ? ease(at, 5.95, 6.2) : 1 - ease(at, 9.45, 9.8),
 			clip:
-				at < 8.95
+				at < 8.45
 					? `inset(${above}px ${side}px ${below}px ${side}px)`
 					: `circle(${WORD.dot.radius * scale}px at ${x}px ${y}px)`,
 		},
-		names: Math.min(ease(at, 8.1, 8.4), 1 - ease(at, 8.8, 9.1)),
+		names: Math.min(ease(at, 7.6, 7.9), 1 - ease(at, 8.3, 8.6)),
 		caption: (from: number, to: number) => ({
 			opacity: between(at, from, to),
 			lift: 30 * (1 - ease(at, from, from + 0.3)) - 30 * ease(at, to - 0.25, to),
 		}),
-		end: ease(at, 10.25, 10.5),
+		end: ease(at, 9.75, 10),
 	};
 }

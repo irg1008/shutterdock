@@ -32,8 +32,12 @@ function useScroll() {
 	useEffect(() => {
 		const still = matchMedia("(prefers-reduced-motion: reduce)");
 		let frame = 0;
-		const follow = () => {
+		let last = 0;
+		const follow = (now: number) => {
 			frame = 0;
+			// As soft on a fast screen as on a slow one.
+			const share = 1 - Math.exp(-Math.min(now - last, 50) / 130);
+			last = now;
 			setState((old) => {
 				if (!old) return old;
 				const goal = window.scrollY / old.height;
@@ -46,7 +50,7 @@ function useScroll() {
 				if (away === 0) return old;
 				if (Math.abs(away) < 0.002) return { ...old, at: goal };
 				frame ||= requestAnimationFrame(follow);
-				return { ...old, at: old.at + away * 0.16 };
+				return { ...old, at: old.at + away * share };
 			});
 		};
 		const start = () => (frame ||= requestAnimationFrame(follow));
@@ -63,9 +67,9 @@ function useScroll() {
 }
 
 const CAPTIONS = [
-	{ title: m.show_connect_title, text: m.show_connect, from: 4.3, to: 5.3 },
-	{ title: m.show_get_title, text: m.show_get, from: 5.3, to: 6.2 },
-	{ title: m.show_edit_title, text: m.show_edit, from: 7.15, to: 7.95, isOverPhoto: true },
+	{ title: m.show_connect_title, text: m.show_connect, from: 3.8, to: 4.8 },
+	{ title: m.show_get_title, text: m.show_get, from: 4.8, to: 5.7 },
+	{ title: m.show_edit_title, text: m.show_edit, from: 6.65, to: 7.45, isOverPhoto: true },
 ];
 
 const whole = "absolute inset-0 size-full object-cover object-[50%_42%]";
@@ -81,13 +85,18 @@ function Example() {
 			<div
 				ref={stage}
 				className={cn("sticky top-0 h-lvh overflow-hidden", !state && "*:invisible")}
-				style={{ background: s.isDark ? "var(--color-night)" : "#ffe9cc" }}
+				style={{ background: `color-mix(in oklab, var(--color-night) ${s.dark * 100}%, #ffe9cc)` }}
 			>
-				<svg aria-hidden className="absolute inset-0 size-full" opacity={s.word.opacity}>
+				<svg
+					aria-hidden
+					className={cn("absolute inset-0 size-full", !s.word.isShown && "invisible")}
+				>
 					<g
 						transform={`translate(${s.word.x} ${s.word.y}) scale(${s.word.scale}) translate(${-WORD.dot.x} ${-WORD.dot.y})`}
 					>
-						<Letters />
+						<g opacity={s.dark}>
+							<Letters />
+						</g>
 						<Dot />
 					</g>
 				</svg>
@@ -108,6 +117,7 @@ function Example() {
 							width: phone.width,
 							height: phone.height,
 							borderRadius: phone.radius,
+							opacity: phone.opacity,
 							transform: `translate(${phone.x}px, ${phone.y}px) scale(${phone.scale})`,
 						}}
 					>
@@ -144,6 +154,7 @@ function Example() {
 							width: screen.width,
 							height: screen.height,
 							borderRadius: screen.radius,
+							opacity: screen.opacity,
 							transform: `translate(${screen.x}px, ${screen.y}px)`,
 						}}
 					>

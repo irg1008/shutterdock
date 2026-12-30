@@ -119,7 +119,7 @@ test("the example goes from the name to the app and back to the start", async ({
 			.evaluate((title) => Number(getComputedStyle(title.parentElement ?? title).opacity));
 
 	expect(await opacity("Get every new photo.")).toBe(0);
-	await scrollTo(5.7);
+	await scrollTo(5.2);
 	await expect.poll(() => opacity("Get every new photo.")).toBeGreaterThan(0.95);
 	await expect.poll(() => opacity("Pick your camera.")).toBe(0);
 	await scrollTo(20);
