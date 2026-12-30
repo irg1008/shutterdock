@@ -1214,6 +1214,18 @@ final class ScreensTest: XCTestCase {
         swirl.tap()
         XCTAssert(light.waitForExistence(timeout: 10))
         XCTAssert(swirl.isSelected)
+        // A double tap hides it and shows it again, whether it was chosen or not.
+        let isHidden = { (hidden: Bool) in NSPredicate(format: hidden ? "value == 'Hidden'" : "value != 'Hidden'") }
+        Thread.sleep(forTimeInterval: 1)
+        swirl.doubleTap()
+        wait(for: [expectation(for: isHidden(true), evaluatedWith: swirl)], timeout: 10)
+        Thread.sleep(forTimeInterval: 1)
+        swirl.tap()
+        wait(for: [expectation(for: NSPredicate(format: "isSelected == false"), evaluatedWith: swirl)], timeout: 10)
+        Thread.sleep(forTimeInterval: 1)
+        swirl.doubleTap()
+        wait(for: [expectation(for: isHidden(false), evaluatedWith: swirl)], timeout: 10)
+        XCTAssert(swirl.isSelected)
         chooseLayerOption("Delete layer")
         addLens("Bokeh")
         XCTAssertFalse(light.exists)
