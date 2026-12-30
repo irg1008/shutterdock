@@ -14,6 +14,10 @@ Versions follow [semantic versioning](https://semver.org): the last number is fo
 
 - In Spanish, the button for all looks is no longer cut off.
 
+### Changed
+
+- The editor's bottom bar uses the full width of the screen, and the chosen tool sits in a wide pill. Drag the pill to move to another tool.
+
 ## 1.0.0
 
 **ShutterDock is now called Sunpier.** It installs next to the old app. Your photos and albums are in Apple Photos and show up by themselves. For your posts and notes, save them to a file in the old app's Library menu and open that file in the new one, then delete the old app.

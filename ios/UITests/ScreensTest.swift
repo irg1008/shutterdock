@@ -745,8 +745,9 @@ final class ScreensTest: XCTestCase {
         shot("53-looks")
 
         // A look that isn't a favorite still shows in the row while it's in use.
-        XCTAssert(app.buttons["Vivid"].waitForExistence(timeout: 10))
+        // It's below the edge of the half open list, and doesn't exist until the list gets there.
         scroll(to: app.buttons["Vivid"])
+        XCTAssert(app.buttons["Vivid"].waitForExistence(timeout: 10))
         // On iOS 27 the swipe makes the half open list grow, and a tap is lost until it has.
         for _ in 0..<3 where !app.buttons["Look Vivid"].exists {
             Thread.sleep(forTimeInterval: 1)
@@ -1138,6 +1139,8 @@ final class ScreensTest: XCTestCase {
         shot("68-lens-search")
         // Leaves the search, which hides the Close button.
         app.searchFields.firstMatch.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 3) + "\n")
+        // The bar moves while the search closes, and a tap on it is lost until it stands still.
+        Thread.sleep(forTimeInterval: 2)
         for name in ["Cancel", "close"] where !app.buttons["Close"].firstMatch.isHittable && app.buttons[name].firstMatch.isHittable { app.buttons[name].firstMatch.tap() }
         app.buttons["Close"].firstMatch.tap()
         XCTAssert(app.navigationBars["Add an effect"].waitForNonExistence(timeout: 10))
