@@ -33,6 +33,7 @@ try {
 	cpSync(here("social"), project, { recursive: true });
 	cpSync(here("../web/public/photos"), join(project, "assets"), { recursive: true });
 	cpSync(here("../web/public/screens"), join(project, "assets"), { recursive: true });
+	copyFileSync(here("../web/public/icon.png"), join(project, "assets/icon.png"));
 	copyFileSync(
 		here(
 			"../web/node_modules/@fontsource-variable/funnel-display/files/funnel-display-latin-wght-normal.woff2",
