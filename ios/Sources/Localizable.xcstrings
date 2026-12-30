@@ -596,7 +596,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Todos los filtros"
+            "value" : "Ver todos"
           }
         }
       }
@@ -5636,7 +5636,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "🌈 Has encontrado un filtro secreto: Arcoíris. Está en Todos los filtros."
+            "value" : "🌈 Has encontrado un filtro secreto: Arcoíris. Está en Ver todos."
           }
         }
       }

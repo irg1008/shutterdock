@@ -10,6 +10,10 @@ Versions follow [semantic versioning](https://semver.org): the last number is fo
 - A photo you add from Cameras opens fully, where it could stay an empty page.
 - VoiceOver says when Edit needs Pro.
 
+### Fixed
+
+- In Spanish, the button for all looks is no longer cut off.
+
 ## 1.0.0
 
 **ShutterDock is now called Sunpier.** It installs next to the old app. Your photos and albums are in Apple Photos and show up by themselves. For your posts and notes, save them to a file in the old app's Library menu and open that file in the new one, then delete the old app.
