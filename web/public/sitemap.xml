@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
+	<url>
+		<loc>https://sunpier.app/</loc>
+		<xhtml:link rel="alternate" hreflang="en" href="https://sunpier.app/"/>
+		<xhtml:link rel="alternate" hreflang="es" href="https://sunpier.app/es"/>
+		<xhtml:link rel="alternate" hreflang="x-default" href="https://sunpier.app/"/>
+	</url>
+	<url>
+		<loc>https://sunpier.app/es</loc>
+		<xhtml:link rel="alternate" hreflang="en" href="https://sunpier.app/"/>
+		<xhtml:link rel="alternate" hreflang="es" href="https://sunpier.app/es"/>
+		<xhtml:link rel="alternate" hreflang="x-default" href="https://sunpier.app/"/>
+	</url>
+	<url>
+		<loc>https://sunpier.app/cameras</loc>
+		<xhtml:link rel="alternate" hreflang="en" href="https://sunpier.app/cameras"/>
+		<xhtml:link rel="alternate" hreflang="es" href="https://sunpier.app/es/cameras"/>
+		<xhtml:link rel="alternate" hreflang="x-default" href="https://sunpier.app/cameras"/>
+	</url>
+	<url>
+		<loc>https://sunpier.app/es/cameras</loc>
+		<xhtml:link rel="alternate" hreflang="en" href="https://sunpier.app/cameras"/>
+		<xhtml:link rel="alternate" hreflang="es" href="https://sunpier.app/es/cameras"/>
+		<xhtml:link rel="alternate" hreflang="x-default" href="https://sunpier.app/cameras"/>
+	</url>
+	<url>
+		<loc>https://sunpier.app/example</loc>
+		<xhtml:link rel="alternate" hreflang="en" href="https://sunpier.app/example"/>
+		<xhtml:link rel="alternate" hreflang="es" href="https://sunpier.app/es/example"/>
+		<xhtml:link rel="alternate" hreflang="x-default" href="https://sunpier.app/example"/>
+	</url>
+	<url>
+		<loc>https://sunpier.app/es/example</loc>
+		<xhtml:link rel="alternate" hreflang="en" href="https://sunpier.app/example"/>
+		<xhtml:link rel="alternate" hreflang="es" href="https://sunpier.app/es/example"/>
+		<xhtml:link rel="alternate" hreflang="x-default" href="https://sunpier.app/example"/>
+	</url>
+	<url>
+		<loc>https://sunpier.app/support</loc>
+		<xhtml:link rel="alternate" hreflang="en" href="https://sunpier.app/support"/>
+		<xhtml:link rel="alternate" hreflang="es" href="https://sunpier.app/es/support"/>
+		<xhtml:link rel="alternate" hreflang="x-default" href="https://sunpier.app/support"/>
+	</url>
+	<url>
+		<loc>https://sunpier.app/es/support</loc>
+		<xhtml:link rel="alternate" hreflang="en" href="https://sunpier.app/support"/>
+		<xhtml:link rel="alternate" hreflang="es" href="https://sunpier.app/es/support"/>
+		<xhtml:link rel="alternate" hreflang="x-default" href="https://sunpier.app/support"/>
+	</url>
+	<url>
+		<loc>https://sunpier.app/privacy</loc>
+		<xhtml:link rel="alternate" hreflang="en" href="https://sunpier.app/privacy"/>
+		<xhtml:link rel="alternate" hreflang="es" href="https://sunpier.app/es/privacy"/>
+		<xhtml:link rel="alternate" hreflang="x-default" href="https://sunpier.app/privacy"/>
+	</url>
+	<url>
+		<loc>https://sunpier.app/es/privacy</loc>
+		<xhtml:link rel="alternate" hreflang="en" href="https://sunpier.app/privacy"/>
+		<xhtml:link rel="alternate" hreflang="es" href="https://sunpier.app/es/privacy"/>
+		<xhtml:link rel="alternate" hreflang="x-default" href="https://sunpier.app/privacy"/>
+	</url>
+	<url>
+		<loc>https://sunpier.app/terms</loc>
+		<xhtml:link rel="alternate" hreflang="en" href="https://sunpier.app/terms"/>
+		<xhtml:link rel="alternate" hreflang="es" href="https://sunpier.app/es/terms"/>
+		<xhtml:link rel="alternate" hreflang="x-default" href="https://sunpier.app/terms"/>
+	</url>
+	<url>
+		<loc>https://sunpier.app/es/terms</loc>
+		<xhtml:link rel="alternate" hreflang="en" href="https://sunpier.app/terms"/>
+		<xhtml:link rel="alternate" hreflang="es" href="https://sunpier.app/es/terms"/>
+		<xhtml:link rel="alternate" hreflang="x-default" href="https://sunpier.app/terms"/>
+	</url>
+</urlset>
