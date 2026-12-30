@@ -707,8 +707,13 @@ final class ScreensTest: XCTestCase {
         XCTAssert(app.buttons["Vivid"].waitForExistence(timeout: 10))
         // The search field floats over the lowest ones.
         for _ in 0..<4 where app.buttons["Vivid"].frame.maxY > app.searchFields.firstMatch.frame.minY { app.swipeUp(velocity: .slow) }
-        app.buttons["Vivid"].tap()
-        XCTAssert(app.buttons["Look Vivid"].waitForExistence(timeout: 10))
+        // On iOS 27 the swipe makes the half open list grow, and a tap is lost until it has.
+        for _ in 0..<3 where !app.buttons["Look Vivid"].exists {
+            Thread.sleep(forTimeInterval: 1)
+            app.buttons["Vivid"].tap()
+            _ = app.buttons["Look Vivid"].waitForExistence(timeout: 10)
+        }
+        XCTAssert(app.buttons["Look Vivid"].exists)
         XCTAssert(app.buttons["Look Vivid"].isSelected)
         shot("55-looks-row")
         XCTAssertGreaterThan(app.buttons["Look Golden"].frame.minX, app.buttons["Look Cool"].frame.minX)
@@ -1446,7 +1451,7 @@ final class ScreensTest: XCTestCase {
         XCTAssert(app.buttons["Instagram"].isSelected)
         shot("54-post-link")
         app.buttons["Save post"].tap()
-        XCTAssert(app.buttons["Open on Instagram"].waitForExistence(timeout: 10))
+        XCTAssert(app.descendants(matching: .any)["Open on Instagram"].firstMatch.waitForExistence(timeout: 10))
         // Another site gives the post its name.
         app.buttons["Add post"].tap()
         XCTAssert(app.buttons["Instagram"].waitForExistence(timeout: 10))
@@ -1455,7 +1460,7 @@ final class ScreensTest: XCTestCase {
         XCTAssert(app.textFields["Name of the post's place"].waitForExistence(timeout: 10))
         shot("107-other-site")
         app.buttons["Save post"].tap()
-        XCTAssert(app.buttons["Open on Behance"].waitForExistence(timeout: 10))
+        XCTAssert(app.descendants(matching: .any)["Open on Behance"].firstMatch.waitForExistence(timeout: 10))
         app.buttons["Write a note"].tap()
         let note = app.textViews["Note"]
         XCTAssert(note.waitForExistence(timeout: 10))

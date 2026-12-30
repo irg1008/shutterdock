@@ -50,9 +50,12 @@ run() {
     kill "$limit" 2> /dev/null
     return "$result"
   }
+  # The log only names the test, so this adds the line that failed.
+  why() { xcrun xcresulttool get test-results test-details --path "$test.xcresult" --test-id "ScreensTest/$test()" | grep -o '"[^"]*\.swift:[0-9]*[^"]*' | sort -u | sed 's/^"/WHY /'; }
   # A busy simulator sometimes can't start any app at all. Only then the test gets a second chance.
   walk || { grep -q "Simulator device failed to launch" "/tmp/$test.log" && echo "$test couldn't start, once more" && walk; } || {
     failed+=("$test")
+    why
     # What the app said, and what Photos complained about inside it.
     xcrun simctl spawn "$device" log show --last 6m --info --style compact --predicate \
       'subsystem == "com.sunpier.app" OR (process == "Sunpier" AND subsystem CONTAINS "photo" AND messageType == error)' | tail -80 | sed 's/^/LOG /'

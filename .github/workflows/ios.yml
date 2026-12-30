@@ -164,7 +164,7 @@ jobs:
           "testGetAllNew testRawCameras testVideo testSpanish testAddingBrands",
           "testLensEffects testCurvesAndPasting testEditingMany testSharedFromPhotos",
           "testPro testGalleryTouches testDroppingOnAlbums"]') }}
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8

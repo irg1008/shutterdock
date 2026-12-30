@@ -71,6 +71,8 @@ struct ProButton: View {
             }
         }
         .accessibilityValue(needsPro ? Text("Needs Pro") : Text(verbatim: ""))
+        // From iOS 27 on, a button in a bar keeps the first value that VoiceOver read, so it becomes a new button.
+        .id(needsPro)
     }
 
     /// A bar only takes the picture out of a label and leaves out what is over it, so the hook is drawn into the picture.
