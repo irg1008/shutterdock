@@ -449,6 +449,7 @@ final class ScreensTest: XCTestCase {
 
     /// All of it without opening the Library until the end, since that was once the only one to notice.
     func testEmptyingACamera() {
+        app.launchEnvironment["NOTICE_SECONDS"] = "120"
         app.launch()
         XCTAssert(app.buttons["Connect to Fujifilm"].waitForExistence(timeout: 20))
         app.buttons["Connect to Fujifilm"].tap()
@@ -490,12 +491,21 @@ final class ScreensTest: XCTestCase {
         app.buttons["Open Fujifilm gallery"].tap()
         XCTAssert(photo("DSCF2347").waitForExistence(timeout: 30))
         app.buttons["Select"].tap()
-        photo("DSCF2347").tap()
+        for name in ["DSCF2347", "DSCF2346"] { photo(name).tap() }
         app.buttons["Download"].tap()
-        XCTAssert(app.staticTexts.matching(NSPredicate(format: "label CONTAINS '1 photo saved'")).firstMatch.waitForExistence(timeout: 60))
+        XCTAssert(app.staticTexts.matching(NSPredicate(format: "label CONTAINS '2 photos saved'")).firstMatch.waitForExistence(timeout: 60))
         app.navigationBars.buttons.firstMatch.tap()
-        XCTAssert(photo("X30, 1 photo").waitForExistence(timeout: 20))
-        photo("X30, 1 photo").tap()
+        XCTAssert(photo("X30, 2 photos").waitForExistence(timeout: 20))
+        photo("X30, 2 photos").tap()
+        longPress(photos.firstMatch, until: app.buttons["Remove from Sunpier"])
+        app.buttons["Remove from Sunpier"].tap()
+        // The message can be swiped away, also by its empty part next to Undo.
+        XCTAssert(app.buttons["Undo"].waitForExistence(timeout: 20))
+        Thread.sleep(forTimeInterval: 1)
+        let empty = app.buttons["Undo"].coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5)).withOffset(CGVector(dx: -40, dy: 0))
+        empty.press(forDuration: 0.05, thenDragTo: empty.withOffset(CGVector(dx: -200, dy: 0)))
+        XCTAssert(app.buttons["Undo"].waitForNonExistence(timeout: 10))
+        wait(for: [expectation(for: NSPredicate(format: "count == 1"), evaluatedWith: photos)], timeout: 20)
         longPress(photos.firstMatch, until: app.buttons["Remove from Sunpier"])
         app.buttons["Remove from Sunpier"].tap()
         XCTAssert(app.buttons["Open Fujifilm gallery"].waitForExistence(timeout: 20))

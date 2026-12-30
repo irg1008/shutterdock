@@ -11,6 +11,8 @@ struct SwipeAway: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            // Also where the message is empty, which would let the finger through to the photos below.
+            .contentShape(.rect)
             .offset(way)
             .opacity(1 - min(0.7, max(0, distance) / 250))
             // Buttons inside keep working, since a tap doesn't move.
@@ -24,7 +26,8 @@ struct SwipeAway: ViewModifier {
                     .onEnded { drag in
                         let end = drag.predictedEndTranslation
                         let isSideways = way.width != 0
-                        guard distance > 15, (isSideways ? abs(end.width) : end.height) > 90 else {
+                        // There is little room below it.
+                        guard distance > 15, (isSideways ? abs(end.width) > 90 : end.height > 45) else {
                             return withAnimation(.spring(duration: 0.35, bounce: 0.3)) { way = .zero }
                         }
                         closes += 1

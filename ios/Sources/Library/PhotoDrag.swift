@@ -195,6 +195,13 @@ struct NoticeBar: View {
     @Environment(LibraryModel.self) private var library
     let notice: LibraryNotice
 
+    #if DEBUG
+    /// Longer in tests, so that it can't look swiped away when its time was only up.
+    private static let seconds = ProcessInfo.processInfo.environment["NOTICE_SECONDS"].flatMap(Double.init) ?? 6
+    #else
+    private static let seconds = 6.0
+    #endif
+
     var body: some View {
         HStack(spacing: 12) {
             Text(notice.text).font(.subheadline.weight(.semibold)).lineLimit(2).minimumScaleFactor(0.8)
@@ -210,7 +217,7 @@ struct NoticeBar: View {
         .modifier(SwipeAway { if library.notice?.id == notice.id { library.notice = nil } })
         .transition(.move(edge: .bottom).combined(with: .opacity))
         .task(id: notice.id) {
-            try? await Task.sleep(for: .seconds(6))
+            try? await Task.sleep(for: .seconds(Self.seconds))
             if !Task.isCancelled, library.notice?.id == notice.id { library.notice = nil }
         }
     }
