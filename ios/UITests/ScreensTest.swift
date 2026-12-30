@@ -640,7 +640,7 @@ final class ScreensTest: XCTestCase {
         app.buttons["All looks"].tap()
         let harbor = app.buttons["Harbor"]
         XCTAssert(app.buttons["Favorite Golden"].waitForExistence(timeout: 10))
-        for _ in 0..<4 where !harbor.exists || harbor.frame.maxY > app.searchFields.firstMatch.frame.minY { app.swipeUp(velocity: .slow) }
+        scroll(to: harbor)
         XCTAssertEqual(harbor.value as? String, "Needs Pro")
         shot("111-pro-looks")
         harbor.tap()
@@ -733,8 +733,7 @@ final class ScreensTest: XCTestCase {
 
         // A look that isn't a favorite still shows in the row while it's in use.
         XCTAssert(app.buttons["Vivid"].waitForExistence(timeout: 10))
-        // The search field floats over the lowest ones.
-        for _ in 0..<4 where app.buttons["Vivid"].frame.maxY > app.searchFields.firstMatch.frame.minY { app.swipeUp(velocity: .slow) }
+        scroll(to: app.buttons["Vivid"])
         // On iOS 27 the swipe makes the half open list grow, and a tap is lost until it has.
         for _ in 0..<3 where !app.buttons["Look Vivid"].exists {
             Thread.sleep(forTimeInterval: 1)
@@ -749,8 +748,7 @@ final class ScreensTest: XCTestCase {
         app.buttons["All looks"].tap()
         XCTAssert(app.buttons["Favorite Golden"].waitForExistence(timeout: 10))
         let make = app.buttons["Save my edit as a look"]
-        // Under the search field it counts as hittable, but the field gets the tap.
-        for _ in 0..<4 where !make.exists || make.frame.maxY > app.searchFields.firstMatch.frame.minY { app.swipeUp(velocity: .slow) }
+        scroll(to: make)
         make.tap()
         let naming = app.navigationBars["Name this look"]
         let name = app.textFields["Name"]
@@ -1029,9 +1027,13 @@ final class ScreensTest: XCTestCase {
         let theirs = apple.images.matching(NSPredicate(format: "label BEGINSWITH 'Photo'"))
         if !theirs.firstMatch.waitForExistence(timeout: 60) { print(apple.debugDescription) }
         shot("110-apple-photos")
-        theirs.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         let share = apple.buttons["Share"].firstMatch
-        if !share.waitForExistence(timeout: 20) { print(apple.debugDescription) }
+        // Photos on iOS 27 misses taps while it's still starting.
+        for _ in 0..<4 where !share.exists {
+            theirs.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            _ = share.waitForExistence(timeout: 15)
+        }
+        if !share.exists { print(apple.debugDescription) }
         share.tap()
         Thread.sleep(forTimeInterval: 8)
         shot("111-share-menu")
@@ -1228,12 +1230,14 @@ final class ScreensTest: XCTestCase {
         app.buttons["Add an effect"].tap()
         let tile = app.buttons["Add \(name)"]
         XCTAssert(app.navigationBars["Add an effect"].waitForExistence(timeout: 10))
-        // Tiles further down only exist once they are near the screen.
-        // Behind the search field, a tap would open the search.
-        let search = app.searchFields.firstMatch
-        for _ in 0..<6 where !tile.exists || !tile.isHittable || search.exists && tile.frame.midY > search.frame.minY { app.swipeUp() }
+        scroll(to: tile)
         tile.tap()
         XCTAssert(app.buttons["\(name) layer"].waitForExistence(timeout: 10))
+    }
+
+    /// Tiles further down only exist once they are near the screen.
+    private func scroll(to tile: XCUIElement) {
+        for _ in 0..<10 where !tile.exists || tile.frame.maxY > app.frame.maxY - 40 { app.swipeUp(velocity: .slow) }
     }
 
     /// Isn't part of the usual run: how long saving takes, since the Photos service once kept some copies waiting (issue 2).

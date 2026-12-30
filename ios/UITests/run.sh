@@ -34,6 +34,8 @@ run() {
     # Pictures for the App Store, which wants the largest iPhone and makes the others from it.
     device=$(xcrun simctl create "$test" "${STORE_PHONE:-iPhone 17 Pro Max}")
     prepare "$device"
+    # Left open, Photos puts a way back to itself in the status bar.
+    xcrun simctl terminate "$device" com.apple.mobileslideshow
     xcrun simctl status_bar "$device" override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3
   else
     device=$(xcrun simctl clone "$clean" "$test")
