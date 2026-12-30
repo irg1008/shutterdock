@@ -196,6 +196,8 @@ private struct LookShow: View {
     @State private var chosen: Look.ID?
     @State private var small: [Look.ID: CGImage] = [:]
     @State private var large: [Look.ID: CGImage] = [:]
+    /// The newest one that is ready. It stays until the next is, so that nothing blurry comes in between.
+    @State private var after: CGImage?
     @State private var split = 0.35
 
     private var film: [Look] { looks.looks.filter { $0.group == .film } }
@@ -218,8 +220,9 @@ private struct LookShow: View {
             for look in film { small[look.id] = await render(look, size: 200) }
         }
         .task(id: shown?.id) {
-            guard let shown, large[shown.id] == nil else { return }
-            large[shown.id] = await render(shown, size: 1400)
+            guard let shown else { return }
+            if large[shown.id] == nil { large[shown.id] = await render(shown, size: 1400) }
+            if !Task.isCancelled, let ready = large[shown.id] { after = ready }
         }
     }
 
@@ -233,11 +236,11 @@ private struct LookShow: View {
         Color.clear
             .frame(maxWidth: .infinity, minHeight: 260, maxHeight: .infinity)
             // Along the bottom, so that taller screens show more sky and never less of the house.
-            .overlay(alignment: .bottom) { Image(.proSample).resizable().scaledToFill() }
             .overlay(alignment: .bottom) {
-                if let shown, let after = large[shown.id] ?? small[shown.id] {
-                    Image(decorative: after, scale: 1).resizable().scaledToFill()
-                }
+                Image(.proSample).resizable()
+                    // Exactly as large as the sample, whatever its own pixels are, or the photo seems to jump.
+                    .overlay { if let after { Image(decorative: after, scale: 1).resizable() } }
+                    .scaledToFill()
             }
             .clipped()
             // The part without the look lies on top, up to the line.

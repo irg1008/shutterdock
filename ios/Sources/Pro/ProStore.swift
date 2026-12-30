@@ -22,6 +22,9 @@ final class ProStore {
     private(set) var yearly: Product?
     /// From last time until Apple answers, so that nothing looks locked for a moment.
     private(set) var isOwned = UserDefaults.standard.bool(forKey: ProStore.ownedKey)
+    /// How they have it, once Apple answers.
+    enum Plan: Equatable { case forever, yearly(until: Date, renews: Bool) }
+    private(set) var plan: Plan?
     /// Only versions from the App Store or TestFlight can sell Pro, so the others lock nothing. Tryout versions, which are never released, can turn it on in Settings.
     var isLocking: Bool {
         didSet { UserDefaults.standard.set(isLocking, forKey: Self.lockKey) }
@@ -97,10 +100,20 @@ final class ProStore {
 
     private func refresh() async {
         var owns = false
+        var plan: Plan?
         for await entitlement in Transaction.currentEntitlements {
-            if case .verified(let transaction) = entitlement, [Self.foreverID, Self.yearlyID].contains(transaction.productID) { owns = true }
+            guard case .verified(let transaction) = entitlement, [Self.foreverID, Self.yearlyID].contains(transaction.productID) else { continue }
+            owns = true
+            if transaction.productID == Self.foreverID {
+                plan = .forever
+            } else if plan == nil, let until = transaction.expirationDate {
+                var renews = true
+                if case .verified(let renewal)? = await transaction.subscriptionStatus?.renewalInfo { renews = renewal.willAutoRenew }
+                plan = .yearly(until: until, renews: renews)
+            }
         }
         isOwned = owns
+        self.plan = plan
         UserDefaults.standard.set(owns, forKey: Self.ownedKey)
     }
 }

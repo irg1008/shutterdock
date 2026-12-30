@@ -25,7 +25,17 @@ struct SettingsScreen: View {
                 if pro.isLocking {
                     Section {
                         if pro.isOwned {
-                            Label("You have Pro", systemImage: "checkmark.seal.fill")
+                            Label {
+                                Text("You have Pro")
+                                switch pro.plan {
+                                case .forever: Text("Paid once, yours forever")
+                                case .yearly(let until, true): Text("Renews on \(until.formatted(date: .long, time: .omitted))")
+                                case .yearly(let until, false): Text("Ends on \(until.formatted(date: .long, time: .omitted))")
+                                case nil: EmptyView()
+                                }
+                            } icon: {
+                                Image(systemName: "checkmark.seal.fill")
+                            }
                         } else {
                             Button { wanted = ProRequest {} } label: {
                                 Label { Text("Get Pro") } icon: { ProBadge() }
