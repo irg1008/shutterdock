@@ -67,12 +67,23 @@ struct ProButton: View {
             Label {
                 Text(name)
             } icon: {
-                Image(systemName: symbol).overlay(alignment: .topTrailing) {
-                    if needsPro { ProBadge().scaleEffect(0.7).offset(x: 12, y: -11) }
-                }
+                if needsPro { hooked } else { Image(systemName: symbol) }
             }
         }
         .accessibilityValue(needsPro ? Text("Needs Pro") : Text(verbatim: ""))
+    }
+
+    /// A bar only takes the picture out of a label and leaves out what is over it, so the hook is drawn into the picture.
+    private var hooked: Image {
+        let renderer = ImageRenderer(
+            content: Image(systemName: symbol)
+                .font(.system(size: 20, weight: .medium))
+                .foregroundStyle(.orange)
+                .frame(width: 40, height: 32)
+                .overlay(alignment: .topTrailing) { ProBadge().scaleEffect(0.75, anchor: .topTrailing) }
+        )
+        renderer.scale = 3
+        return Image(uiImage: (renderer.uiImage ?? UIImage()).withRenderingMode(.alwaysOriginal))
     }
 }
 

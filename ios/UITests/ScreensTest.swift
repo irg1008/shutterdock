@@ -606,6 +606,9 @@ final class ScreensTest: XCTestCase {
         photos.element(boundBy: 1).tap()
         XCTAssertEqual(app.buttons["Edit"].value as? String, "Needs Pro")
         shot("110-pro-hook-on-edit")
+        // The hook stands on a dark circle at the corner of the icon.
+        let edit = app.buttons["Edit"].frame
+        XCTAssertLessThan(brightness(at: CGPoint(x: edit.midX + 11, y: edit.midY - 13)), 0.6)
         app.buttons["Edit"].tap()
         let buy = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Get Pro'")).firstMatch
         let price = app.descendants(matching: .any)["Pro price"].firstMatch
