@@ -75,9 +75,16 @@ final class LibraryModel {
     /// Opens the newest of the photos that were just added. Swiping leads to the others.
     func show(_ added: [String]) {
         guard let newest = PhotoLibrary.newest(of: added) else { return }
-        opens = newest
+        let changesTab = tab != .library
         tab = .library
         reload()
+        Task {
+            // On iOS 27, a photo that opens while the tabs change stays half open, as an empty page.
+            if changesTab { try? await Task.sleep(for: .milliseconds(700)) }
+            guard tab == .library else { return }
+            opens = newest
+            reload()
+        }
     }
 
     func pick(_ tab: AppTab) {

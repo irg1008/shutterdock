@@ -26,13 +26,24 @@ final class ScreensTest: XCTestCase {
         XCTAssert(button.exists)
     }
 
+    /// The simulator can also lose a tap on what a menu offers, which leaves the menu open.
+    private func choose(_ name: String) {
+        let button = app.buttons[name]
+        XCTAssert(button.exists, "\(name) isn't in the menu")
+        for _ in 0..<3 where button.exists {
+            button.tap()
+            _ = button.waitForNonExistence(timeout: 5)
+        }
+        XCTAssertFalse(button.exists, "\(name) stays open")
+    }
+
     /// A busy simulator can lose the tap that opens the menu.
     private func chooseLayerOption(_ name: String) {
         for _ in 0..<3 where !app.buttons[name].exists {
             app.buttons["Layer options"].tap()
             _ = app.buttons[name].waitForExistence(timeout: 10)
         }
-        app.buttons[name].tap()
+        choose(name)
     }
 
     private func shot(_ name: String, settles: Bool = true) {
@@ -104,8 +115,7 @@ final class ScreensTest: XCTestCase {
         // A tap is lost while the menu still opens.
         XCTAssert(app.buttons[choice].waitForExistence(timeout: 10))
         Thread.sleep(forTimeInterval: 1)
-        app.buttons[choice].tap()
-        if !app.buttons[choice].waitForNonExistence(timeout: 10) { app.buttons[choice].tap() }
+        choose(choice)
         // The simulator draws photos about 20 times slower than the Mac it runs on, and large ones take a minute.
         XCTAssert(app.buttons["Cancel"].waitForNonExistence(timeout: 180))
     }
@@ -115,7 +125,12 @@ final class ScreensTest: XCTestCase {
         let allow = springboard.buttons["Allow Full Access"].firstMatch
         // iOS 27 lists the button twice. A new simulator always asks, but a busy one can take a while to show it.
         XCTAssert(allow.waitForExistence(timeout: 120))
-        allow.tap()
+        // It can also lose the tap, which leaves the question open.
+        for _ in 0..<4 where allow.exists {
+            allow.tap()
+            _ = allow.waitForNonExistence(timeout: 10)
+        }
+        XCTAssertFalse(allow.exists)
     }
 
     func testX30DownloadAndLibrary() {
@@ -505,7 +520,7 @@ final class ScreensTest: XCTestCase {
         let remove = app.buttons["Remove from Sunpier"]
         longPress(photos.firstMatch, until: remove)
         shot("87-remove")
-        remove.tap()
+        choose("Remove from Sunpier")
         wait(for: [expectation(for: NSPredicate(format: "count == 2"), evaluatedWith: photos)], timeout: 20)
         app.tabBars.buttons["Cameras"].tap()
         // The photo that was removed was the iPhone's, and the others are from a Nikon.
@@ -602,14 +617,16 @@ final class ScreensTest: XCTestCase {
         // Several photos need Pro, one doesn't.
         app.buttons["Select"].tap()
         photos.element(boundBy: 0).tap()
-        XCTAssertNotEqual(app.buttons["Edit"].value as? String, "Needs Pro")
+        XCTAssert(app.buttons["Edit"].exists)
         photos.element(boundBy: 1).tap()
-        XCTAssertEqual(app.buttons["Edit"].value as? String, "Needs Pro")
+        // VoiceOver says what the hook shows.
+        let hooked = app.buttons["Edit, Needs Pro"]
+        XCTAssert(hooked.waitForExistence(timeout: 10))
         shot("110-pro-hook-on-edit")
         // The hook stands on a dark circle at the corner of the icon.
-        let edit = app.buttons["Edit"].frame
+        let edit = hooked.frame
         XCTAssertLessThan(brightness(at: CGPoint(x: edit.midX + 11, y: edit.midY - 13)), 0.6)
-        app.buttons["Edit"].tap()
+        hooked.tap()
         let buy = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Get Pro'")).firstMatch
         let price = app.descendants(matching: .any)["Pro price"].firstMatch
         // The list of looks behind it has a Close button too.
@@ -628,7 +645,7 @@ final class ScreensTest: XCTestCase {
         app.buttons["All looks"].tap()
         let harbor = app.buttons["Harbor"]
         XCTAssert(app.buttons["Favorite Golden"].waitForExistence(timeout: 10))
-        for _ in 0..<4 where !harbor.exists || harbor.frame.maxY > app.searchFields.firstMatch.frame.minY { app.swipeUp(velocity: .slow) }
+        scroll(to: harbor)
         XCTAssertEqual(harbor.value as? String, "Needs Pro")
         shot("111-pro-looks")
         harbor.tap()
@@ -639,7 +656,15 @@ final class ScreensTest: XCTestCase {
         shot("112-pro-other-look")
         app.buttons["Restore purchases"].tap()
         let nothing = app.staticTexts["This Apple Account hasn't bought Pro."]
-        XCTAssert(nothing.waitForExistence(timeout: 30))
+        // From iOS 27 on, the pretend App Store may ask for a real Apple Account here. Closing that is no error.
+        let cancelSignIn = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Cancel"].firstMatch
+        let answered = expectation(for: NSPredicate { _, _ in nothing.exists || cancelSignIn.exists }, evaluatedWith: nil)
+        wait(for: [answered], timeout: 60)
+        if cancelSignIn.exists {
+            cancelSignIn.tap()
+            XCTAssert(cancelSignIn.waitForNonExistence(timeout: 10))
+            XCTAssert(app.buttons["Restore purchases"].wait(for: \.isEnabled, toEqual: true, timeout: 30))
+        }
         shot("112-pro-nothing-to-restore")
         closeSheet.tap()
         XCTAssert(buy.waitForNonExistence(timeout: 10))
@@ -671,7 +696,22 @@ final class ScreensTest: XCTestCase {
         XCTAssert(app.buttons["Settings"].waitForExistence(timeout: 30))
         app.buttons["Settings"].tap()
         XCTAssert(app.staticTexts["Paid once, yours forever"].waitForExistence(timeout: 30))
+        let refund = app.buttons["Refund this test purchase"]
+        XCTAssert(refund.waitForExistence(timeout: 30))
         shot("114-pro-in-settings")
+        refund.tap()
+        Thread.sleep(forTimeInterval: 5)
+        shot("115-pro-refund")
+
+        // A refund locks Pro again.
+        app.terminate()
+        app.launch()
+        XCTAssert(app.buttons["Settings"].waitForExistence(timeout: 30))
+        app.buttons["Settings"].tap()
+        XCTAssert(refund.waitForExistence(timeout: 30))
+        for bought in store.allTransactions() { try store.refundTransaction(identifier: bought.identifier) }
+        XCTAssert(app.buttons["Get Pro"].waitForExistence(timeout: 30))
+        shot("116-pro-refunded")
     }
 
     func testLooks() {
@@ -684,7 +724,7 @@ final class ScreensTest: XCTestCase {
         app.buttons["Edit"].tap()
         waitUntilEnabled(app.buttons["Look Golden"])
         longPress(app.buttons["Look Vivid"], until: app.buttons["Remove from favorites"])
-        app.buttons["Remove from favorites"].tap()
+        choose("Remove from favorites")
         XCTAssert(app.buttons["Look Vivid"].waitForNonExistence(timeout: 10))
         // Hold and drag, as on the Home Screen.
         let (golden, soft) = (app.buttons["Look Golden"], app.buttons["Look Soft"])
@@ -705,11 +745,16 @@ final class ScreensTest: XCTestCase {
         shot("53-looks")
 
         // A look that isn't a favorite still shows in the row while it's in use.
+        // It's below the edge of the half open list, and doesn't exist until the list gets there.
+        scroll(to: app.buttons["Vivid"])
         XCTAssert(app.buttons["Vivid"].waitForExistence(timeout: 10))
-        // The search field floats over the lowest ones.
-        for _ in 0..<4 where app.buttons["Vivid"].frame.maxY > app.searchFields.firstMatch.frame.minY { app.swipeUp(velocity: .slow) }
-        app.buttons["Vivid"].tap()
-        XCTAssert(app.buttons["Look Vivid"].waitForExistence(timeout: 10))
+        // On iOS 27 the swipe makes the half open list grow, and a tap is lost until it has.
+        for _ in 0..<3 where !app.buttons["Look Vivid"].exists {
+            Thread.sleep(forTimeInterval: 1)
+            app.buttons["Vivid"].tap()
+            _ = app.buttons["Look Vivid"].waitForExistence(timeout: 10)
+        }
+        XCTAssert(app.buttons["Look Vivid"].exists)
         XCTAssert(app.buttons["Look Vivid"].isSelected)
         shot("55-looks-row")
         XCTAssertGreaterThan(app.buttons["Look Golden"].frame.minX, app.buttons["Look Cool"].frame.minX)
@@ -717,8 +762,7 @@ final class ScreensTest: XCTestCase {
         app.buttons["All looks"].tap()
         XCTAssert(app.buttons["Favorite Golden"].waitForExistence(timeout: 10))
         let make = app.buttons["Save my edit as a look"]
-        // Under the search field it counts as hittable, but the field gets the tap.
-        for _ in 0..<4 where !make.exists || make.frame.maxY > app.searchFields.firstMatch.frame.minY { app.swipeUp(velocity: .slow) }
+        scroll(to: make)
         make.tap()
         let naming = app.navigationBars["Name this look"]
         let name = app.textFields["Name"]
@@ -997,9 +1041,13 @@ final class ScreensTest: XCTestCase {
         let theirs = apple.images.matching(NSPredicate(format: "label BEGINSWITH 'Photo'"))
         if !theirs.firstMatch.waitForExistence(timeout: 60) { print(apple.debugDescription) }
         shot("110-apple-photos")
-        theirs.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         let share = apple.buttons["Share"].firstMatch
-        if !share.waitForExistence(timeout: 20) { print(apple.debugDescription) }
+        // Photos on iOS 27 misses taps while it's still starting.
+        for _ in 0..<4 where !share.exists {
+            theirs.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            _ = share.waitForExistence(timeout: 15)
+        }
+        if !share.exists { print(apple.debugDescription) }
         share.tap()
         Thread.sleep(forTimeInterval: 8)
         shot("111-share-menu")
@@ -1031,26 +1079,28 @@ final class ScreensTest: XCTestCase {
     }
 
     /// Leaves the first photo of the Library open.
-    private func openDownloadedPhoto() {
+    private func openDownloadedPhoto(inSpanish: Bool = false) {
+        func name(_ english: String, _ spanish: String) -> String { inSpanish ? spanish : english }
         app.launch()
         // Only in RAW on the simulated Nikon, so the JPEG has to come out of it.
-        app.buttons["Connect to Nikon"].tap()
+        app.buttons[name("Connect to Nikon", "Conectar con Nikon")].tap()
         XCTAssert(photo("DSC_0774").waitForExistence(timeout: 30))
         photo("DSC_0774").tap()
-        XCTAssert(app.buttons["Download"].waitForExistence(timeout: 20))
+        let download = app.buttons[name("Download", "Descargar")]
+        XCTAssert(download.waitForExistence(timeout: 20))
         shot("35-jpeg-from-raw")
-        app.buttons["Download"].tap()
+        download.tap()
         allowPhotos()
-        XCTAssert(app.staticTexts.matching(NSPredicate(format: "label CONTAINS '1 photo saved'")).firstMatch.waitForExistence(timeout: 180))
+        XCTAssert(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", name("1 photo saved", "Guardado: 1 foto"))).firstMatch.waitForExistence(timeout: 180))
         app.navigationBars.buttons.firstMatch.tap()
-        XCTAssert(app.buttons["Select"].waitForExistence(timeout: 10))
+        XCTAssert(app.buttons[name("Select", "Seleccionar")].waitForExistence(timeout: 10))
         app.navigationBars.buttons.firstMatch.tap()
-        app.tabBars.buttons["Library"].tap()
+        app.tabBars.buttons[name("Library", "Biblioteca")].tap()
         XCTAssert(photos.firstMatch.waitForExistence(timeout: 20))
         photos.firstMatch.tap()
     }
 
-    private var photos: XCUIElementQuery { app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Photo,'")) }
+    private var photos: XCUIElementQuery { app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Photo,' OR label BEGINSWITH 'Foto,'")) }
 
     func testLensEffects() {
         openDownloadedPhoto()
@@ -1077,7 +1127,7 @@ final class ScreensTest: XCTestCase {
             _ = app.buttons["Remove from favorites"].waitForExistence(timeout: 5)
         }
         XCTAssert(app.buttons["Remove from favorites"].exists)
-        app.buttons["Remove from favorites"].tap()
+        choose("Remove from favorites")
         XCTAssert(app.buttons["Favorite Flare"].waitForNonExistence(timeout: 10))
         app.buttons["Add an effect"].tap()
         XCTAssert(app.navigationBars["Add an effect"].waitForExistence(timeout: 10))
@@ -1089,6 +1139,13 @@ final class ScreensTest: XCTestCase {
         shot("68-lens-search")
         // Leaves the search, which hides the Close button.
         app.searchFields.firstMatch.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 3) + "\n")
+        Thread.sleep(forTimeInterval: 2)
+        // The search field's own button, on the right, is named Close too, and only leaves the search.
+        if app.buttons["Close"].firstMatch.frame.midX > app.frame.midX {
+            app.buttons["Close"].firstMatch.tap()
+            // The sheet shrinks to half the screen.
+            Thread.sleep(forTimeInterval: 2)
+        }
         for name in ["Cancel", "close"] where !app.buttons["Close"].firstMatch.isHittable && app.buttons[name].firstMatch.isHittable { app.buttons[name].firstMatch.tap() }
         app.buttons["Close"].firstMatch.tap()
         XCTAssert(app.navigationBars["Add an effect"].waitForNonExistence(timeout: 10))
@@ -1196,12 +1253,14 @@ final class ScreensTest: XCTestCase {
         app.buttons["Add an effect"].tap()
         let tile = app.buttons["Add \(name)"]
         XCTAssert(app.navigationBars["Add an effect"].waitForExistence(timeout: 10))
-        // Tiles further down only exist once they are near the screen.
-        // Behind the search field, a tap would open the search.
-        let search = app.searchFields.firstMatch
-        for _ in 0..<6 where !tile.exists || !tile.isHittable || search.exists && tile.frame.midY > search.frame.minY { app.swipeUp() }
+        scroll(to: tile)
         tile.tap()
         XCTAssert(app.buttons["\(name) layer"].waitForExistence(timeout: 10))
+    }
+
+    /// Tiles further down only exist once they are near the screen.
+    private func scroll(to tile: XCUIElement) {
+        for _ in 0..<10 where !tile.exists || tile.frame.maxY > app.frame.maxY - 40 { app.swipeUp(velocity: .slow) }
     }
 
     /// Isn't part of the usual run: how long saving takes, since the Photos service once kept some copies waiting (issue 2).
@@ -1223,51 +1282,68 @@ final class ScreensTest: XCTestCase {
             let choice = app.buttons["Save as a copy"]
             XCTAssert(choice.waitForExistence(timeout: 10))
             Thread.sleep(forTimeInterval: 1)
-            let start = Date.now
+            var start = Date.now
             choice.tap()
+            // A lost tap leaves the menu open, which looks like a save that never ends.
+            if !choice.waitForNonExistence(timeout: 5) {
+                start = Date.now
+                choice.tap()
+            }
             XCTAssert(app.buttons["Cancel"].waitForNonExistence(timeout: 180), "Copy \(round) never ended, after \(times)")
             times.append(Date.now.timeIntervalSince(start).rounded())
-            print("SAVED \(round) in \(times.last!) s")
         }
+        // The log leaves out what a test prints.
+        let list = XCTAttachment(string: "Seconds for each copy: \(times)")
+        list.name = "saving-times"
+        list.lifetime = .keepAlways
+        add(list)
         // One that waits stands out from the others, however slow the computer is.
         let usual = times.sorted()[times.count / 2]
         XCTAssertLessThan(times.max()!, usual * 3 + 5, "\(times)")
     }
 
     /// Isn't part of the usual run: the pictures of the README, with the simulator's own photos in the cameras.
-    func testReadme() {
-        openDownloadedPhoto()
-        app.buttons["Edit"].tap()
-        waitUntilEnabled(app.buttons["Look Mono"])
+    func testReadme() { takeStorePictures() }
+
+    func testReadmeInSpanish() {
+        app.launchArguments += ["-AppleLanguages", "(es)", "-AppleLocale", "es_ES"]
+        takeStorePictures(inSpanish: true)
+    }
+
+    private func takeStorePictures(inSpanish: Bool = false) {
+        func name(_ english: String, _ spanish: String) -> String { inSpanish ? spanish : english }
+        openDownloadedPhoto(inSpanish: inSpanish)
+        app.buttons[name("Edit", "Editar")].tap()
+        waitUntilEnabled(app.buttons[name("Look Mono", "Filtro Mono")])
         Thread.sleep(forTimeInterval: 10)
         shot("readme-looks")
-        app.buttons["Lens"].tap()
-        XCTAssert(app.buttons["Favorite Flare"].waitForExistence(timeout: 45))
-        app.buttons["Favorite Flare"].tap()
-        XCTAssert(app.buttons["Flare layer"].waitForExistence(timeout: 10))
+        app.buttons[name("Lens", "Lente")].tap()
+        XCTAssert(app.buttons[name("Favorite Flare", "Favorito: Destello")].waitForExistence(timeout: 45))
+        app.buttons[name("Favorite Flare", "Favorito: Destello")].tap()
+        XCTAssert(app.buttons[name("Flare layer", "Capa: Destello")].waitForExistence(timeout: 10))
         app.sliders.firstMatch.adjust(toNormalizedSliderPosition: 0.8)
         Thread.sleep(forTimeInterval: 15)
         shot("readme-lens")
-        app.buttons["Undo"].tap()
-        app.buttons["Undo"].tap()
-        app.buttons["Frame"].tap()
-        app.buttons["White"].tap()
+        app.buttons[name("Undo", "Deshacer")].tap()
+        app.buttons[name("Undo", "Deshacer")].tap()
+        app.buttons[name("Frame", "Marco")].tap()
+        app.buttons[name("White", "Blanco")].tap()
         app.buttons["4:5"].tap()
-        let caption = app.switches["Camera and settings"]
+        let caption = app.switches[name("Camera and settings", "Cámara y ajustes")]
         waitUntilEnabled(caption)
         caption.switches.firstMatch.tap()
         Thread.sleep(forTimeInterval: 10)
         shot("readme-frame")
-        app.buttons["Cancel"].firstMatch.tap()
-        for name in ["Discard changes", "Discard"] where app.buttons[name].waitForExistence(timeout: 3) { app.buttons[name].tap() }
+        app.buttons[name("Cancel", "Cancelar")].firstMatch.tap()
+        for discard in ["Discard changes", "Discard", "Descartar cambios"] where app.buttons[discard].waitForExistence(timeout: 3) { app.buttons[discard].tap() }
         app.terminate()
         app.launch()
-        app.buttons["Connect to Fujifilm"].tap()
+        app.buttons[name("Connect to Fujifilm", "Conectar con Fujifilm")].tap()
         XCTAssert(photo("DSCF2350").waitForExistence(timeout: 30))
         Thread.sleep(forTimeInterval: 8)
         shot("readme-gallery")
         app.navigationBars.buttons.firstMatch.tap()
-        XCTAssert(app.staticTexts["Connected to Fujifilm X30"].waitForExistence(timeout: 15))
+        XCTAssert(app.staticTexts[name("Connected to Fujifilm X30", "Conectada: Fujifilm X30")].waitForExistence(timeout: 15))
         shot("readme-cameras")
     }
 
@@ -1332,7 +1408,11 @@ final class ScreensTest: XCTestCase {
         picture.swipeLeft()
         shot("67-zoomed-and-moved")
         picture.doubleTap()
-        app.buttons["Effects"].tap()
+        // The shape behind the chosen tool can be dragged to another one, past the ones between.
+        app.buttons["Looks"].press(forDuration: 0.05, thenDragTo: app.buttons["Frame"], withVelocity: .slow, thenHoldForDuration: 0.2)
+        XCTAssert(app.buttons["Frame"].isSelected && !app.buttons["Looks"].isSelected)
+        app.buttons["Frame"].press(forDuration: 0.05, thenDragTo: app.buttons["Effects"], withVelocity: .slow, thenHoldForDuration: 0.2)
+        XCTAssert(app.buttons["Effects"].isSelected)
         app.sliders.firstMatch.adjust(toNormalizedSliderPosition: 0.9)
         app.buttons["Light leak"].tap()
         app.sliders.firstMatch.adjust(toNormalizedSliderPosition: 0.6)
@@ -1447,7 +1527,7 @@ final class ScreensTest: XCTestCase {
         XCTAssert(app.buttons["Instagram"].isSelected)
         shot("54-post-link")
         app.buttons["Save post"].tap()
-        XCTAssert(app.buttons["Open on Instagram"].waitForExistence(timeout: 10))
+        XCTAssert(app.descendants(matching: .any)["Open on Instagram"].firstMatch.waitForExistence(timeout: 10))
         // Another site gives the post its name.
         app.buttons["Add post"].tap()
         XCTAssert(app.buttons["Instagram"].waitForExistence(timeout: 10))
@@ -1456,7 +1536,7 @@ final class ScreensTest: XCTestCase {
         XCTAssert(app.textFields["Name of the post's place"].waitForExistence(timeout: 10))
         shot("107-other-site")
         app.buttons["Save post"].tap()
-        XCTAssert(app.buttons["Open on Behance"].waitForExistence(timeout: 10))
+        XCTAssert(app.descendants(matching: .any)["Open on Behance"].firstMatch.waitForExistence(timeout: 10))
         app.buttons["Write a note"].tap()
         let note = app.textViews["Note"]
         XCTAssert(note.waitForExistence(timeout: 10))

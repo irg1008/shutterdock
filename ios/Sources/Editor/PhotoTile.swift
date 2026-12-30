@@ -57,7 +57,7 @@ struct ProBadge: View {
 
 /// A button that also shows the hook when it needs Pro.
 struct ProButton: View {
-    let name: LocalizedStringKey
+    let name: String
     let symbol: String
     let needsPro: Bool
     let action: () -> Void
@@ -65,12 +65,12 @@ struct ProButton: View {
     var body: some View {
         Button(action: action) {
             Label {
-                Text(name)
+                // A bar hides this name, but VoiceOver reads it. From iOS 27 on, it doesn't notice that a button's value changes.
+                Text(verbatim: needsPro ? "\(name.translated), \("Needs Pro".translated)" : name.translated)
             } icon: {
                 if needsPro { hooked } else { Image(systemName: symbol) }
             }
         }
-        .accessibilityValue(needsPro ? Text("Needs Pro") : Text(verbatim: ""))
     }
 
     /// A bar only takes the picture out of a label and leaves out what is over it, so the hook is drawn into the picture.

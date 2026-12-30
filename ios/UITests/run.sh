@@ -1,5 +1,5 @@
 #!/bin/bash
-# Runs screen tests one after another, each on a fresh copy of one prepared simulator, so none sees another's photos.
+# Runs screen tests one after another on a small iPhone, where a layout breaks first, each on a fresh copy of one prepared simulator, so none sees another's photos.
 # Needs the app built for testing in ScreensTest.xctestproducts. Run it from the ios folder: UITests/run.sh testVideo ...
 python3 -m venv /tmp/venv && /tmp/venv/bin/pip install -q pillow
 clean=$(xcrun simctl create clean "iPhone 13 mini")
@@ -23,13 +23,20 @@ run() {
   : > /tmp/fakes.log
   # The simulator's own photos look better in pictures of the app than drawings do.
   photos=""
-  [ "$test" = testReadme ] && photos=$(find ~/Library/Developer/CoreSimulator/Devices/"$clean"/data/Media/DCIM -name '*.JPG' -print -quit) && photos=$(dirname "$photos") && ls "$photos"
+  [[ "$test" = testReadme* ]] && photos=$(find ~/Library/Developer/CoreSimulator/Devices/"$clean"/data/Media/DCIM -name '*.JPG' -print -quit) && photos=$(dirname "$photos") && ls "$photos"
   PHOTOS=$photos /tmp/venv/bin/python Tests/fake_cameras.py > /tmp/fakes.log 2>&1 &
   fakes=$!
   for _ in $(seq 60); do grep -q ready /tmp/fakes.log && break; sleep 1; done
   if [ -n "$older" ] && [ "$test" = testPro ]; then
     device=$(xcrun simctl create "$test" "iPhone 13 mini" "$older")
     prepare "$device"
+  elif [[ "$test" = testReadme* ]]; then
+    # Pictures for the App Store, which wants the largest iPhone and makes the others from it.
+    device=$(xcrun simctl create "$test" "${STORE_PHONE:-iPhone 17 Pro Max}")
+    prepare "$device"
+    # Left open, Photos puts a way back to itself in the status bar.
+    xcrun simctl terminate "$device" com.apple.mobileslideshow
+    xcrun simctl status_bar "$device" override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3
   else
     device=$(xcrun simctl clone "$clean" "$test")
   fi
@@ -50,9 +57,12 @@ run() {
     kill "$limit" 2> /dev/null
     return "$result"
   }
+  # The log only names the test, so this adds the line that failed.
+  why() { xcrun xcresulttool get test-results test-details --path "$test.xcresult" --test-id "ScreensTest/$test()" | grep '"lineNumber"' | sort -u | sed 's/^/WHY /'; }
   # A busy simulator sometimes can't start any app at all. Only then the test gets a second chance.
   walk || { grep -q "Simulator device failed to launch" "/tmp/$test.log" && echo "$test couldn't start, once more" && walk; } || {
     failed+=("$test")
+    why
     # What the app said, and what Photos complained about inside it.
     xcrun simctl spawn "$device" log show --last 6m --info --style compact --predicate \
       'subsystem == "com.sunpier.app" OR (process == "Sunpier" AND subsystem CONTAINS "photo" AND messageType == error)' | tail -80 | sed 's/^/LOG /'
