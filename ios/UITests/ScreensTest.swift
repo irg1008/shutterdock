@@ -974,9 +974,12 @@ final class ScreensTest: XCTestCase {
         let haze = app.sliders["Haze"]
         XCTAssert(haze.waitForExistence(timeout: 10))
         let without = haze.normalizedSliderPosition
-        haze.adjust(toNormalizedSliderPosition: 0.9)
-        let hasHaze = NSPredicate { _, _ in haze.normalizedSliderPosition > without + 0.1 }
-        wait(for: [expectation(for: hasHaze, evaluatedWith: nil)], timeout: 10)
+        // A busy simulator can let go of the slider early.
+        for _ in 0..<3 where haze.normalizedSliderPosition <= without + 0.1 {
+            haze.adjust(toNormalizedSliderPosition: 0.9)
+            Thread.sleep(forTimeInterval: 1)
+        }
+        XCTAssertGreaterThan(haze.normalizedSliderPosition, without + 0.1)
         shot("105-only-this-photo")
         first.tap()
         wait(for: [expectation(for: NSPredicate(format: "isSelected == true"), evaluatedWith: first)], timeout: 30)
@@ -1038,16 +1041,23 @@ final class ScreensTest: XCTestCase {
         app.tabBars.buttons["Cameras"].tap()
 
         let apple = XCUIApplication(bundleIdentifier: "com.apple.mobileslideshow")
-        apple.launch()
+        // It's often open already, and starting it over can take longer than Xcode waits.
+        apple.activate()
         let next = apple.buttons["Continue"]
         if next.waitForExistence(timeout: 15) { next.tap() }
-        let theirs = apple.images.matching(NSPredicate(format: "label BEGINSWITH 'Photo'"))
+        // The iPhone's own photos, not those that an earlier test downloaded.
+        let theirs = apple.images.matching(NSPredicate(format: "label BEGINSWITH 'Photo' AND NOT label CONTAINS ', 202'"))
         if !theirs.firstMatch.waitForExistence(timeout: 60) { print(apple.debugDescription) }
+        let noNews = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons.matching(NSPredicate(format: "label BEGINSWITH 'Don'")).firstMatch
+        if noNews.waitForExistence(timeout: 5) { noNews.tap() }
+        // Below the bar at the top, where a tap would leave Photos.
+        var inView: XCUIElement? { theirs.allElementsBoundByIndex.first { $0.frame.minY > 110 && $0.frame.maxY < 600 } }
+        for _ in 0..<3 where inView == nil { apple.swipeDown(velocity: .slow) }
         shot("110-apple-photos")
         let share = apple.buttons["Share"].firstMatch
         // Photos on iOS 27 misses taps while it's still starting.
         for _ in 0..<4 where !share.exists {
-            theirs.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            inView?.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
             _ = share.waitForExistence(timeout: 15)
         }
         if !share.exists { print(apple.debugDescription) }
@@ -1073,10 +1083,18 @@ final class ScreensTest: XCTestCase {
         if !choices.firstMatch.waitForExistence(timeout: 60) { print(app.debugDescription) }
         // Apple's picker slides in, and a photo that still moves can't be tapped by its name.
         Thread.sleep(forTimeInterval: 3)
-        for place in places { choices.element(boundBy: place).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
-        shot("82-picker-\(places.count)")
         // By identifier, since the Cameras tab behind the picker has a button with the label "Add".
         let done = app.buttons.matching(NSPredicate(format: "identifier == 'Add'")).firstMatch
+        for (chosen, place) in places.enumerated() {
+            // The picker counts below the photos, as in "2 Photos". A second tap would undo the first, so only a tap that surely got lost is repeated.
+            let same = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@ AND label CONTAINS 'oto'", "\(chosen) ")).firstMatch
+            for _ in 0..<3 {
+                choices.element(boundBy: place).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+                Thread.sleep(forTimeInterval: 1)
+                guard chosen == 0 ? done.exists && !done.isEnabled : same.exists else { break }
+            }
+        }
+        shot("82-picker-\(places.count)")
         if !done.waitForExistence(timeout: 10) { print(app.debugDescription) }
         done.tap()
     }
