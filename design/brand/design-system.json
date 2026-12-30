@@ -1,0 +1,236 @@
+{
+ "v": 3,
+ "layout": "files",
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-30T11:02:27Z"
+ },
+ "title": "Sunpier",
+ "namespace": "Sunpier",
+ "libraries": [],
+ "sections": {},
+ "groups": [
+  "Logos",
+  "App icons",
+  "Icons"
+ ],
+ "assetGroups": {
+  "Logos": {
+   "name": "Logos",
+   "tile": "l",
+   "order": [
+    "boat-and-name-on-dark.svg",
+    "boat-and-name-on-light.svg",
+    "boat-and-name-on-orange.svg",
+    "boat-on-dark.svg",
+    "boat-on-light.svg",
+    "boat-on-orange.svg",
+    "name-on-dark.svg",
+    "name-on-light.svg",
+    "name-on-orange.svg",
+    "stacked-on-dark.svg",
+    "stacked-on-light.svg",
+    "stacked-on-orange.svg"
+   ],
+   "files": {
+    "boat-and-name-on-dark.svg": {
+     "name": "boat-and-name-on-dark.svg",
+     "blob": "e0f0a6a134e23dc5b4e908df8530f942",
+     "size": 3430,
+     "type": "image/svg+xml"
+    },
+    "boat-and-name-on-light.svg": {
+     "name": "boat-and-name-on-light.svg",
+     "blob": "5e1d4177a198c0c9dbe50e1444326f94",
+     "size": 3430,
+     "type": "image/svg+xml"
+    },
+    "boat-and-name-on-orange.svg": {
+     "name": "boat-and-name-on-orange.svg",
+     "blob": "c1b468fe4f117c3641c03ace1d7a0e5f",
+     "size": 3430,
+     "type": "image/svg+xml"
+    },
+    "boat-on-dark.svg": {
+     "name": "boat-on-dark.svg",
+     "blob": "a7f6e79cbc5464e2648808a0d1f6a466",
+     "size": 559,
+     "type": "image/svg+xml"
+    },
+    "boat-on-light.svg": {
+     "name": "boat-on-light.svg",
+     "blob": "93ccf447a13e86a8cf46483390babf9f",
+     "size": 559,
+     "type": "image/svg+xml"
+    },
+    "boat-on-orange.svg": {
+     "name": "boat-on-orange.svg",
+     "blob": "1e1489f439da6be0df040ef091957c3e",
+     "size": 559,
+     "type": "image/svg+xml"
+    },
+    "name-on-dark.svg": {
+     "name": "name-on-dark.svg",
+     "blob": "51a3950fb0d737923149e6ecabd380e2",
+     "size": 2940,
+     "type": "image/svg+xml"
+    },
+    "name-on-light.svg": {
+     "name": "name-on-light.svg",
+     "blob": "48c33392dee62db2651b4d1b4a2bd453",
+     "size": 2940,
+     "type": "image/svg+xml"
+    },
+    "name-on-orange.svg": {
+     "name": "name-on-orange.svg",
+     "blob": "4522797f978d0fd93236ed56e38889a0",
+     "size": 2940,
+     "type": "image/svg+xml"
+    },
+    "stacked-on-dark.svg": {
+     "name": "stacked-on-dark.svg",
+     "blob": "25202ea1655aa0264481e4a785d25df8",
+     "size": 3432,
+     "type": "image/svg+xml"
+    },
+    "stacked-on-light.svg": {
+     "name": "stacked-on-light.svg",
+     "blob": "bfa353573fe94b5fcee3f5181ac50a48",
+     "size": 3432,
+     "type": "image/svg+xml"
+    },
+    "stacked-on-orange.svg": {
+     "name": "stacked-on-orange.svg",
+     "blob": "dc9c6cd7e6d9d54a5b320d94280e3ef0",
+     "size": 3432,
+     "type": "image/svg+xml"
+    }
+   }
+  },
+  "App icons": {
+   "name": "App icons",
+   "tile": "l",
+   "order": [
+    "orange.png",
+    "light.png",
+    "dark.png",
+    "ocean.png"
+   ],
+   "files": {
+    "orange.png": {
+     "name": "orange.png",
+     "blob": "007b0e59241dbdfec58d2b09f9a62c51",
+     "size": 40693,
+     "type": "image/png"
+    },
+    "light.png": {
+     "name": "light.png",
+     "blob": "035cd1fb1816f1d7cb64a2b01b378c9f",
+     "size": 101880,
+     "type": "image/png"
+    },
+    "dark.png": {
+     "name": "dark.png",
+     "blob": "b8f6b8091fc7b76ebf1cd39bf31ec313",
+     "size": 93582,
+     "type": "image/png"
+    },
+    "ocean.png": {
+     "name": "ocean.png",
+     "blob": "34c83fe54c6b14a2d0b684e7a8111ddd",
+     "size": 1342840,
+     "type": "image/png"
+    }
+   }
+  },
+  "Icons": {
+   "name": "Icons",
+   "tile": "m",
+   "order": [
+    "copy.svg",
+    "edit.svg",
+    "frame.svg",
+    "import.svg",
+    "light.svg",
+    "looks.svg",
+    "posts.svg",
+    "private.svg",
+    "pro-hook.svg",
+    "transfer.svg"
+   ],
+   "files": {
+    "copy.svg": {
+     "name": "copy.svg",
+     "blob": "51c85d5dbb36d958ae647674d7c9d787",
+     "size": 251,
+     "type": "image/svg+xml"
+    },
+    "edit.svg": {
+     "name": "edit.svg",
+     "blob": "070bcaf8d13b5a0d19fae0adaa37f5c3",
+     "size": 361,
+     "type": "image/svg+xml"
+    },
+    "frame.svg": {
+     "name": "frame.svg",
+     "blob": "18501707c73585e5d3eede68dca02b3b",
+     "size": 395,
+     "type": "image/svg+xml"
+    },
+    "import.svg": {
+     "name": "import.svg",
+     "blob": "48f5f3009221d32c0db00e261db4865c",
+     "size": 402,
+     "type": "image/svg+xml"
+    },
+    "light.svg": {
+     "name": "light.svg",
+     "blob": "55ed3141d522f7ac0a7da2e9326c64dd",
+     "size": 1113,
+     "type": "image/svg+xml"
+    },
+    "looks.svg": {
+     "name": "looks.svg",
+     "blob": "6ce4351ab64cc0bbf2e8afec2b90ab6a",
+     "size": 281,
+     "type": "image/svg+xml"
+    },
+    "posts.svg": {
+     "name": "posts.svg",
+     "blob": "55ccf9bb3be00ceab5030c5fe5092ec5",
+     "size": 342,
+     "type": "image/svg+xml"
+    },
+    "private.svg": {
+     "name": "private.svg",
+     "blob": "2dbabe7df8a21038bd6b58fce3bb5acc",
+     "size": 430,
+     "type": "image/svg+xml"
+    },
+    "pro-hook.svg": {
+     "name": "pro-hook.svg",
+     "blob": "aa0506610c747154afc51ad3903caa94",
+     "size": 252,
+     "type": "image/svg+xml"
+    },
+    "transfer.svg": {
+     "name": "transfer.svg",
+     "blob": "b5c9e0d409741a0d08aa7fdf83b27a5e",
+     "size": 467,
+     "type": "image/svg+xml"
+    }
+   }
+  }
+ },
+ "blobs": {},
+ "docs": {
+  "readme": "project/README.md",
+  "sections": []
+ },
+ "lastChange": {
+  "by": "Claude",
+  "at": "2026-12-30T11:02:27Z",
+  "via": "Claude Code",
+  "note": "First version"
+ }
+}

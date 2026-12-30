@@ -1,0 +1,1 @@
+Pick by background: `on-dark`, `on-light` or `on-orange`. These are the real shapes, so never redraw them or type the name in a font. `name` for wide places, `boat` for squares, `boat-and-name` and `stacked` where nobody knows us yet.
