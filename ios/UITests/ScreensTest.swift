@@ -1176,6 +1176,36 @@ final class ScreensTest: XCTestCase {
         XCTAssert(app.buttons["\(name) layer"].waitForExistence(timeout: 10))
     }
 
+    /// Isn't part of the usual run: how long saving takes, since the Photos service once kept some copies waiting (issue 2).
+    func testSavingManyCopies() {
+        app.launchArguments = []
+        app.launch()
+        app.tabBars.buttons["Library"].tap()
+        allowPhotos()
+        XCTAssert(app.buttons["Add iPhone photos"].waitForExistence(timeout: 20))
+        addFromIPhone([0])
+        var times: [Double] = []
+        for round in 1...15 {
+            XCTAssert(app.buttons["Edit"].waitForExistence(timeout: 30))
+            app.buttons["Edit"].tap()
+            waitUntilEnabled(app.buttons["Look Golden"])
+            app.buttons[round.isMultiple(of: 2) ? "Look Golden" : "Look Mono"].tap()
+            waitUntilEnabled(app.buttons["Save"])
+            app.buttons["Save"].tap()
+            let choice = app.buttons["Save as a copy"]
+            XCTAssert(choice.waitForExistence(timeout: 10))
+            Thread.sleep(forTimeInterval: 1)
+            let start = Date.now
+            choice.tap()
+            XCTAssert(app.buttons["Cancel"].waitForNonExistence(timeout: 180), "Copy \(round) never ended, after \(times)")
+            times.append(Date.now.timeIntervalSince(start).rounded())
+            print("SAVED \(round) in \(times.last!) s")
+        }
+        // One that waits stands out from the others, however slow the computer is.
+        let usual = times.sorted()[times.count / 2]
+        XCTAssertLessThan(times.max()!, usual * 3 + 5, "\(times)")
+    }
+
     /// Isn't part of the usual run: the pictures of the README, with the simulator's own photos in the cameras.
     func testReadme() {
         openDownloadedPhoto()
