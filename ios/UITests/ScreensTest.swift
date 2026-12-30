@@ -657,14 +657,28 @@ final class ScreensTest: XCTestCase {
         app.buttons["Restore purchases"].tap()
         let nothing = app.staticTexts["This Apple Account hasn't bought Pro."]
         // From iOS 27 on, the pretend App Store may ask for a real Apple Account here. Closing that is no error.
-        let cancelSignIn = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Cancel"].firstMatch
-        let answered = expectation(for: NSPredicate { _, _ in nothing.exists || cancelSignIn.exists }, evaluatedWith: nil)
-        wait(for: [answered], timeout: 60)
-        if cancelSignIn.exists {
-            cancelSignIn.tap()
-            XCTAssert(cancelSignIn.waitForNonExistence(timeout: 10))
-            XCTAssert(app.buttons["Restore purchases"].wait(for: \.isEnabled, toEqual: true, timeout: 30))
+        // The home screen doesn't list the box, so XCTest closes it once a tap meets it.
+        var askedToSignIn = false
+        let monitor = addUIInterruptionMonitor(withDescription: "Apple Account") { box in
+            let cancel = box.buttons["Cancel"].firstMatch
+            guard cancel.exists else { return false }
+            cancel.tap()
+            askedToSignIn = true
+            return true
         }
+        let deadline = Date(timeIntervalSinceNow: 90)
+        while !nothing.exists, !askedToSignIn, Date() < deadline {
+            app.staticTexts["Sunpier Pro"].firstMatch.tap()
+            _ = nothing.waitForExistence(timeout: 5)
+        }
+        removeUIInterruptionMonitor(monitor)
+        if !nothing.exists, !askedToSignIn {
+            shot("112-pro-restore-stuck")
+            print(XCUIApplication(bundleIdentifier: "com.apple.springboard").debugDescription)
+            print(app.debugDescription)
+        }
+        XCTAssert(nothing.exists || askedToSignIn, "Restoring gave no answer")
+        XCTAssert(app.buttons["Restore purchases"].wait(for: \.isEnabled, toEqual: true, timeout: 30))
         shot("112-pro-nothing-to-restore")
         closeSheet.tap()
         XCTAssert(buy.waitForNonExistence(timeout: 10))
@@ -1038,11 +1052,11 @@ final class ScreensTest: XCTestCase {
         apple.launch()
         let next = apple.buttons["Continue"]
         if next.waitForExistence(timeout: 15) { next.tap() }
-        let theirs = apple.images.matching(NSPredicate(format: "label BEGINSWITH 'Photo'"))
+        // With the comma, since on iOS 27 the icon of the Library tab is a "Photo on a rectangle".
+        let theirs = apple.images.matching(NSPredicate(format: "label BEGINSWITH 'Photo,'"))
         if !theirs.firstMatch.waitForExistence(timeout: 60) { print(apple.debugDescription) }
         shot("110-apple-photos")
         let share = apple.buttons["Share"].firstMatch
-        // Photos on iOS 27 misses taps while it's still starting.
         for _ in 0..<4 where !share.exists {
             theirs.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
             _ = share.waitForExistence(timeout: 15)
