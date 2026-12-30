@@ -29,7 +29,7 @@ struct LibraryScreen: View {
                         } description: {
                             Text("Photos you download from a camera appear here and in Apple Photos.")
                         } actions: {
-                            Button("Add iPhone photos", systemImage: "plus") { isPicking = true }.buttonStyle(.glassProminent)
+                            AddIPhonePhotos { isPicking = true }
                         }
                         .navigationTitle("Library")
                         .toolbarTitleDisplayMode(.inline)
@@ -52,7 +52,7 @@ struct LibraryScreen: View {
         .alert("New album", isPresented: $isNaming) {
             TextField("Name", text: $newName)
             Button("Cancel", role: .cancel) { newName = "" }
-            Button("Create", action: create)
+            Button("Create", action: create).keyboardShortcut(.defaultAction)
         }
         .alert("That didn't work", isPresented: Binding { library.problem != nil } set: { _ in library.problem = nil }) {
             Button("OK") {}
@@ -135,6 +135,18 @@ struct LibraryScreen: View {
     }
 }
 
+/// For a Library without photos. Looks as on the Cameras screen.
+private struct AddIPhonePhotos: View {
+    let action: () -> Void
+
+    var body: some View {
+        ActionRow(title: String(localized: "Add iPhone photos"), symbol: ImportSource.iPhone.symbol, action: action)
+            .background(.background.secondary, in: .rect(cornerRadius: 26))
+            .foregroundStyle(.primary)
+            .font(.body)
+    }
+}
+
 private struct AlbumCard: View {
     @Environment(LibraryModel.self) private var library
     let album: AlbumInfo
@@ -193,6 +205,7 @@ private struct AlbumDialogs: ViewModifier {
                     let name = options.name.trimmingCharacters(in: .whitespaces)
                     if !name.isEmpty { library.change { [id = album.id] in try await PhotoLibrary.rename(id, to: name) } }
                 }
+                .keyboardShortcut(.defaultAction)
             }
             .onChange(of: options.deleted?.id) { _, id in
                 guard let id else { return }
@@ -431,9 +444,13 @@ private struct AlbumPhotos<Header: View>: View {
                     .id("\(asset.localIdentifier) \(isSelecting) \(isChosen(asset)) \(library.drags)")
                 }
                 if groups.isEmpty {
-                    ContentUnavailableView("No photos", systemImage: "photo", description: Text(
-                        filter.isOn ? "Nothing here fits all of these filters." : isDownloads ? "Download some from a camera." : "In Library, tap Select to add photos to this album."
-                    ))
+                    ContentUnavailableView {
+                        Label("No photos", systemImage: "photo")
+                    } description: {
+                        Text(filter.isOn ? "Nothing here fits all of these filters." : isDownloads ? "Download some from a camera." : "In Library, tap Select to add photos to this album.")
+                    } actions: {
+                        if let pick, !filter.isOn { AddIPhonePhotos(action: pick) }
+                    }
                 }
             }
             .leadingTitle(title, isOn: isLibrary && !isSelecting)
@@ -537,7 +554,7 @@ private struct AlbumPhotos<Header: View>: View {
             .alert("New album", isPresented: $isNamingAlbum) {
                 TextField("Name", text: $albumName)
                 Button("Cancel", role: .cancel) { albumName = "" }
-                Button("Create", action: createAlbum)
+                Button("Create", action: createAlbum).keyboardShortcut(.defaultAction)
             }
     }
 

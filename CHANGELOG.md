@@ -8,6 +8,7 @@ Versions follow [semantic versioning](https://semver.org): the last number is fo
 
 - A double tap on a lens effect hides it or shows it again every time, also when the effect was selected or let go before.
 - Photos you delete from a camera's page disappear right away. When none are left, the page closes and the camera leaves the list.
+- The empty Library offers your iPhone's photos in the same way as Cameras does, and naming an album highlights Create.
 
 ### Changed
 

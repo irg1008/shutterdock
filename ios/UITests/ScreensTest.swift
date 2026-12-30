@@ -205,6 +205,7 @@ final class ScreensTest: XCTestCase {
         XCTAssert(app.buttons["New album"].waitForExistence(timeout: 10))
         app.buttons["New album"].tap()
         app.textFields["Name"].typeText("Mountains")
+        shot("66-new-album")
         app.buttons["Create"].tap()
         XCTAssert(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Mountains'")).firstMatch.waitForExistence(timeout: 10))
         app.buttons["Select"].tap()
@@ -446,7 +447,7 @@ final class ScreensTest: XCTestCase {
         shot("31-one-camera")
     }
 
-    /// All of it without opening the Library, which once was the only one to notice.
+    /// All of it without opening the Library until the end, since that was once the only one to notice.
     func testEmptyingACamera() {
         app.launch()
         XCTAssert(app.buttons["Connect to Fujifilm"].waitForExistence(timeout: 20))
@@ -511,6 +512,9 @@ final class ScreensTest: XCTestCase {
         XCTAssert(app.buttons["Open Fujifilm gallery"].waitForExistence(timeout: 20))
         XCTAssert(photo("X30, ").waitForNonExistence(timeout: 20))
         shot("123-last-one-deleted")
+        app.tabBars.buttons["Library"].tap()
+        XCTAssert(app.staticTexts["No photos"].waitForExistence(timeout: 20))
+        shot("124-emptied-library")
     }
 
     func testAddingBrands() {
