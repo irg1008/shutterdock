@@ -228,6 +228,50 @@
 	}
 }
 
+/* The dialog rises like the sun, and goes a bit faster than it came. */
+@keyframes rise {
+	from {
+		opacity: 0;
+		transform: translateY(2.5rem) scale(0.96);
+	}
+}
+
+@keyframes appear {
+	from {
+		opacity: 0;
+	}
+}
+
+/* Closing needs names of its own, or it's over at once. */
+@keyframes lower {
+	to {
+		opacity: 0;
+		transform: translateY(1.25rem) scale(0.98);
+	}
+}
+
+@keyframes vanish {
+	to {
+		opacity: 0;
+	}
+}
+
+.dialog-shade {
+	animation: appear 0.3s ease-out both;
+}
+
+.dialog-card {
+	animation: rise 0.45s cubic-bezier(0.2, 0.9, 0.25, 1) both;
+}
+
+.dialog-shade[data-state="closed"] {
+	animation: vanish 0.18s ease-in both;
+}
+
+.dialog-card[data-state="closed"] {
+	animation: lower 0.18s ease-in both;
+}
+
 /* Between the first screen and the example only the name moves. The rest keeps its place in front of it or behind. */
 .morph-name {
 	view-transition-name: name;
@@ -330,6 +374,14 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+	.dialog-card {
+		animation-name: appear;
+
+		&[data-state="closed"] {
+			animation-name: vanish;
+		}
+	}
+
 	::view-transition-group(*),
 	::view-transition-old(*),
 	::view-transition-new(*) {
