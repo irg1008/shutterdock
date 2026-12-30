@@ -1,0 +1,48 @@
+{
+	"name": "sunpier-web",
+	"version": "0.1.0",
+	"private": true,
+	"type": "module",
+	"imports": {
+		"#/*": "./src/*"
+	},
+	"scripts": {
+		"prepare": "bun run i18n && cf workers types",
+		"i18n": "bun i18n.config.ts",
+		"dev": "vite dev",
+		"build": "vite build",
+		"preview": "vite preview",
+		"check": "bun fmt --check && bun lint --max-warnings=0 && bun check",
+		"test:e2e": "playwright test"
+	},
+	"packageManager": "bun@1.5.0",
+	"dependencies": {
+		"@fontsource-variable/funnel-display": "^6.0.0",
+		"@fontsource-variable/funnel-sans": "^6.0.0",
+		"@tanstack/react-form": "^1.33.6",
+		"@tanstack/react-router": "^1.172.1",
+		"@tanstack/react-start": "^1.170.3",
+		"class-variance-authority": "^0.7.1",
+		"clsx": "^2.1.1",
+		"radix-ui": "^1.10.1",
+		"react": "^19.3.1",
+		"react-dom": "^19.3.1",
+		"tailwind-merge": "^3.7.3"
+	},
+	"devDependencies": {
+		"@cloudflare/vite-plugin": "^2.2.3",
+		"@inlang/paraglide-js": "^3.5.1",
+		"@playwright/test": "^1.66.1",
+		"@tailwindcss/vite": "^4.3.5",
+		"@types/bun": "^1.5.0",
+		"@types/node": "^26.6.12",
+		"@types/react": "^19.3.4",
+		"@types/react-dom": "^19.3.0",
+		"@vitejs/plugin-react": "^6.4.0",
+		"cf": "^1.4.0",
+		"tailwindcss": "^4.3.5",
+		"typescript": "^7.1.2",
+		"vite": "^8.4.6",
+		"wrangler": "^4.177.0"
+	}
+}
