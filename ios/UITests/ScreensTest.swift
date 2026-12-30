@@ -432,9 +432,16 @@ final class ScreensTest: XCTestCase {
         app.launchArguments = []
         app.launch()
         XCTAssert(app.buttons["Add Nikon"].waitForExistence(timeout: 20))
-        XCTAssertFalse(app.buttons["Canon, soon"].isEnabled)
         shot("32-no-brands")
+        // A brand that comes later leads to the full list, as does the button below.
+        for name in ["Canon, soon", "All brands and models"] {
+            app.buttons[name].tap()
+            XCTAssert(app.navigationBars["Add"].waitForExistence(timeout: 10))
+            app.navigationBars["Add"].buttons.firstMatch.tap()
+            XCTAssert(app.navigationBars["Add"].waitForNonExistence(timeout: 10))
+        }
         app.buttons["Add Nikon"].tap()
+        for moment in 1...3 { shot("32-to-cameras-\(moment)", settles: false) }
         XCTAssert(app.buttons["Connect to Nikon"].waitForExistence(timeout: 10))
         XCTAssertFalse(app.buttons["Connect to Fujifilm"].exists)
         app.buttons["Add"].tap()
@@ -1131,6 +1138,43 @@ final class ScreensTest: XCTestCase {
         for _ in 0..<6 where !tile.exists || !tile.isHittable || search.exists && tile.frame.midY > search.frame.minY { app.swipeUp() }
         tile.tap()
         XCTAssert(app.buttons["\(name) layer"].waitForExistence(timeout: 10))
+    }
+
+    /// Isn't part of the usual run: the pictures of the README, with the simulator's own photos in the cameras.
+    func testReadme() {
+        openDownloadedPhoto()
+        app.buttons["Edit"].tap()
+        waitUntilEnabled(app.buttons["Look Mono"])
+        Thread.sleep(forTimeInterval: 10)
+        shot("readme-looks")
+        app.buttons["Lens"].tap()
+        XCTAssert(app.buttons["Favorite Flare"].waitForExistence(timeout: 45))
+        app.buttons["Favorite Flare"].tap()
+        XCTAssert(app.buttons["Flare layer"].waitForExistence(timeout: 10))
+        app.sliders.firstMatch.adjust(toNormalizedSliderPosition: 0.8)
+        Thread.sleep(forTimeInterval: 15)
+        shot("readme-lens")
+        app.buttons["Undo"].tap()
+        app.buttons["Undo"].tap()
+        app.buttons["Frame"].tap()
+        app.buttons["White"].tap()
+        app.buttons["4:5"].tap()
+        let caption = app.switches["Camera and settings"]
+        waitUntilEnabled(caption)
+        caption.switches.firstMatch.tap()
+        Thread.sleep(forTimeInterval: 10)
+        shot("readme-frame")
+        app.buttons["Cancel"].firstMatch.tap()
+        for name in ["Discard changes", "Discard"] where app.buttons[name].waitForExistence(timeout: 3) { app.buttons[name].tap() }
+        app.terminate()
+        app.launch()
+        app.buttons["Connect to Fujifilm"].tap()
+        XCTAssert(photo("DSCF2350").waitForExistence(timeout: 30))
+        Thread.sleep(forTimeInterval: 8)
+        shot("readme-gallery")
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssert(app.staticTexts["Connected to Fujifilm X30"].waitForExistence(timeout: 15))
+        shot("readme-cameras")
     }
 
     /// Measures, and isn't part of the usual run: from the tap to the first picture on screen, next to one of Apple's apps.

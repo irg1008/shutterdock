@@ -41,6 +41,8 @@ Versions follow [semantic versioning](https://semver.org): the last number is fo
 - The titles of Cameras and Library start large on the page, and stay on the left of the bar while scrolling.
 - Albums are no longer cut off when you hold them, or hold a photo over them.
 - The ticks on chosen photos are always orange.
+- The first screen has a button for all brands and models, so nobody without one of the six on it gets stuck.
+- Choosing your first camera fades into the list of cameras instead of pushing everything around.
 
 ## 0.5.0
 

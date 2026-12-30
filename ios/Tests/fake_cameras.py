@@ -17,7 +17,7 @@ from http.server import ThreadingHTTPServer
 from pathlib import Path
 from xml.sax.saxutils import escape
 
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter, ImageOps
 from PIL.TiffImagePlugin import IFDRational
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "camera-tests"))
@@ -40,8 +40,28 @@ def orientation(seed):
     return 8 if seed % 5 == 4 else 1
 
 
+# Real photos in place of the drawings, for screenshots: a folder with JPEGs.
+PHOTOS = sorted(Path(os.environ["PHOTOS"]).glob("*.[jJ][pP][gG]")) if os.environ.get("PHOTOS") else []
+
+
+def real(seed, size):
+    """One of the real photos. When they run out, a closer part of each, so that none looks repeated."""
+    image = ImageOps.exif_transpose(Image.open(PHOTOS[seed % len(PHOTOS)])).convert("RGB")
+    part = 1 / (1 + 0.6 * (seed // len(PHOTOS)))
+    side = (0.2, 0.8, 0.5)[seed // len(PHOTOS) % 3]
+    shape = (size[1], size[0]) if orientation(seed) == 8 else size
+    image = image.crop([int(length * at) for at, length in zip(
+        (side * (1 - part), side * (1 - part), side * (1 - part) + part, side * (1 - part) + part), image.size * 2)])
+    image = ImageOps.fit(image, shape)
+    return image.rotate(90, expand=True) if orientation(seed) == 8 else image
+
+
 def picture(seed, size=(1800, 1200)):
     """A made-up landscape: a sky, a sun and some hills."""
+    if PHOTOS:
+        out = io.BytesIO()
+        real(seed, size).save(out, "JPEG", quality=90)
+        return out.getvalue()
     rand = random.Random(seed)
     sky, middle, front = PALETTES[seed % len(PALETTES)]
     width, height = 900, 600
