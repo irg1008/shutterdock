@@ -1,5 +1,5 @@
 #!/bin/bash
-# Runs screen tests one after another, each on a fresh copy of one prepared simulator, so none sees another's photos.
+# Runs screen tests one after another on a small iPhone, where a layout breaks first, each on a fresh copy of one prepared simulator, so none sees another's photos.
 # Needs the app built for testing in ScreensTest.xctestproducts. Run it from the ios folder: UITests/run.sh testVideo ...
 python3 -m venv /tmp/venv && /tmp/venv/bin/pip install -q pillow
 clean=$(xcrun simctl create clean "iPhone 13 mini")
@@ -30,6 +30,11 @@ run() {
   if [ -n "$older" ] && [ "$test" = testPro ]; then
     device=$(xcrun simctl create "$test" "iPhone 13 mini" "$older")
     prepare "$device"
+  elif [ "$test" = testReadme ]; then
+    # Pictures for the App Store, which wants the largest iPhone and makes the others from it.
+    device=$(xcrun simctl create "$test" "${STORE_PHONE:-iPhone 17 Pro Max}")
+    prepare "$device"
+    xcrun simctl status_bar "$device" override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3
   else
     device=$(xcrun simctl clone "$clean" "$test")
   fi
