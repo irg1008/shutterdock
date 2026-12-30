@@ -6,6 +6,9 @@ let appName = "Sunpier"
 
 @main
 struct SunpierApp: App {
+    #if DEBUG
+    private let testRun: Void = TestRun.start()
+    #endif
     @State private var library = LibraryModel()
     @State private var log = PhotoLog()
     @State private var looks = LookStore()

@@ -41,7 +41,7 @@ The app is in English and Spanish. `ios/Sources/Localizable.xcstrings` holds the
 ## Tests and releases
 
 - **Every push** that changes the app builds the install file and runs the quick tests.
-- **Screen tests** are slow, so they run for `main`, for pull requests, and by hand: `gh workflow run ios.yml --ref <branch>`, with `-f tests="testVideo"` for some of them.
+- **Screen tests** are slow, so they run for `main`, for pull requests that are ready (not drafts), and by hand: `gh workflow run ios.yml --ref <branch>`, with `-f tests="testVideo"` for some of them.
 - **Skipping:** screen tests that passed with exactly the same `ios` folder and workflow aren't run again, so a merge doesn't repeat what its pull request ran. Tests started by hand always run.
 - **Releases:** the version is `MARKETING_VERSION` in `ios/project.yml`, and each one has a section in `CHANGELOG.md`. Pushing a tag such as `v0.5.0` on a tested commit of `main` publishes it with the install file of that run (`release.yml`).
 - **Compatible cameras:** add a model to [CAMERAS.md](../CAMERAS.md) only from a report of someone who tried the real one, with their name and the date.
