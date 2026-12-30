@@ -12,8 +12,8 @@ const TEXTS = {
 		shot: "Hecha.",
 		sent: "Enviada.",
 		sent_sub: "A tamaño completo, directa de la cámara.",
-		new_photos: "Fotos nuevas",
 		edited: "Editada.",
+		looks: "Ocho looks de película.",
 		light: "La luz, donde tú quieras.",
 		posted: "Publicada.",
 		posted_sub: "Y te acordarás de dónde.",
@@ -32,7 +32,7 @@ const project = mkdtempSync(join(tmpdir(), "sunpier-social-"));
 try {
 	cpSync(here("social"), project, { recursive: true });
 	cpSync(here("../web/public/photos"), join(project, "assets"), { recursive: true });
-	copyFileSync(here("../web/public/screens/gallery.webp"), join(project, "assets/gallery.webp"));
+	cpSync(here("../web/public/screens"), join(project, "assets"), { recursive: true });
 	copyFileSync(
 		here(
 			"../web/node_modules/@fontsource-variable/funnel-display/files/funnel-display-latin-wght-normal.woff2",
