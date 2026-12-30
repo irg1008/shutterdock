@@ -4,9 +4,12 @@
 python3 -m venv /tmp/venv && /tmp/venv/bin/pip install -q pillow
 clean=$(xcrun simctl create clean "iPhone 13 mini")
 # A new simulator prepares Photos on first use, which can hold up its permission box for minutes.
-xcrun simctl bootstatus "$clean" -b > /dev/null
-xcrun simctl launch "$clean" com.apple.mobileslideshow
-sleep 10
+prepare() {
+  xcrun simctl bootstatus "$1" -b > /dev/null
+  xcrun simctl launch "$1" com.apple.mobileslideshow
+  sleep 10
+}
+prepare "$clean"
 xcrun simctl shutdown "$clean"
 
 xcrun simctl list runtimes
@@ -23,6 +26,7 @@ run() {
   for _ in $(seq 60); do grep -q ready /tmp/fakes.log && break; sleep 1; done
   if [ -n "$older" ] && [ "$test" = testPro ]; then
     device=$(xcrun simctl create "$test" "iPhone 13 mini" "$older")
+    prepare "$device"
   else
     device=$(xcrun simctl clone "$clean" "$test")
   fi
