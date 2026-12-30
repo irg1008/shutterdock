@@ -81,6 +81,7 @@ The bundle identifier is `com.sunpier.app`. Don't change it, or iOS will treat t
 - **Something broke?** [Report a bug](https://github.com/irg1008/sunpier/issues/new?template=bug.yml).
 - **A question or an idea?** [Start a discussion](https://github.com/irg1008/sunpier/discussions).
 - **Want to change the code?** Read [CONTRIBUTING.md](CONTRIBUTING.md) first.
+- **Want to follow along?** Sunpier is on [Instagram](https://www.instagram.com/sunpier.app/) and [TikTok](https://www.tiktok.com/@sunpier.app).
 
 ## License
 

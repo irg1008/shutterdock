@@ -22,12 +22,12 @@ struct LensTool: View {
 
     var body: some View {
         VStack(spacing: 8) {
+            // One row for both cases. A new one after the first tap would lose the second tap of a double tap.
+            if !layers.isEmpty { row }
             if let chosen {
-                row
                 controls(of: chosen)
                 setting(of: chosen)
             } else if !layers.isEmpty {
-                row
                 Text("Your fingers move the photo now. Tap an effect to change it.")
                     .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
                     // As high as the controls, so that the photo stays where it is.

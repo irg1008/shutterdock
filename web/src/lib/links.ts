@@ -3,6 +3,12 @@ const REPOSITORY = "https://github.com/irg1008/sunpier";
 
 export const SUPPORT_EMAIL = "help@sunpier.app";
 
+/** Where Sunpier posts. The footer shows them by name. */
+export const SOCIALS = {
+	Instagram: "https://www.instagram.com/sunpier.app/",
+	TikTok: "https://www.tiktok.com/@sunpier.app",
+};
+
 /**
  * Short addresses that send people on. The iPhone app only knows these, so where they lead can change
  * without a new version of the app. It knows /cameras too, which is a page of this site.

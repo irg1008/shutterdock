@@ -6,6 +6,7 @@ on:
     paths: ["ios/**", "camera-tests/**", ".github/workflows/ios.yml"]
   pull_request:
     branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
     paths: ["ios/**", "camera-tests/**", ".github/workflows/ios.yml"]
   # Runs the screen tests on any branch: gh workflow run ios.yml --ref <branch> [-f tests="testVideo testAppIcon"]
   workflow_dispatch:
@@ -99,10 +100,11 @@ jobs:
             CODE_SIGNING_ALLOWED=NO > export.log 2>&1 || { tail -40 export.log; exit 1; }
           python3 Tests/translations.py texts/es.xcloc/Localized\ Contents/es.xliff
 
-  # The screen tests are slow, so they only run for main, for pull requests and when started by hand.
+  # The screen tests are slow, so they only run for main, for pull requests that are ready to merge and when started by hand.
+  # A draft gets the quick tests on every push, and the screen tests once it's marked as ready.
   # Once all of them passed with a version of the app, that version isn't tested again, such as on main after its pull request.
   known:
-    if: github.event_name != 'push' || github.ref == 'refs/heads/main'
+    if: (github.event_name != 'push' || github.ref == 'refs/heads/main') && !github.event.pull_request.draft
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -163,10 +165,10 @@ jobs:
         # Five groups that take about as long, since GitHub runs five Macs at once.
         tests: >-
           ${{ fromJSON(inputs.tests && format('["{0}"]', inputs.tests) || '[
-          "testEditAndShare testLostConnection testLooks testCamerasOfABrand",
-          "testX30DownloadAndLibrary testAppIcon testUnreachableCamera testIPhonePhotos testFreeCrop",
-          "testGetAllNew testRawCameras testVideo testSpanish testAddingBrands",
-          "testLensEffects testCurvesAndPasting testEditingMany testSharedFromPhotos",
+          "testEditAndShare testLostConnection testLooks testCamerasOfABrand testSharedFromPhotos",
+          "testX30DownloadAndLibrary testUnreachableCamera testIPhonePhotos testEditingMany",
+          "testGetAllNew testRawCameras testVideo testSpanish testAddingBrands testAppIcon",
+          "testLensEffects testCurvesAndPasting testFreeCrop",
           "testPro testGalleryTouches testDroppingOnAlbums"]') }}
     timeout-minutes: 90
     steps:

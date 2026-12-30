@@ -2,6 +2,12 @@
 
 Versions follow [semantic versioning](https://semver.org): the last number is for fixes, the middle one for new features. 1.0.0 is the first App Store version. The number in brackets inside the app is the build.
 
+## 1.0.2
+
+### Fixed
+
+- A double tap on a lens effect hides it or shows it again every time, also when the effect was selected or let go before.
+
 ## 1.0.1
 
 ### Fixed on iOS 27

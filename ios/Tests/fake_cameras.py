@@ -228,6 +228,10 @@ class FlakyNikon(Nikon):
         return super().look_up(code, params)
 
 
+# Long enough for a screenshot of the app asking to accept on the camera.
+PENDING = 6 if "SLOW_COMPUTER" in os.environ else 1
+
+
 class GX8(test_gx8_test.FakeCamera):
     # Oldest first. The last one has no JPEG, and the camera calls its RAW file .RAW.
     COUNT = 60
@@ -246,7 +250,11 @@ class GX8(test_gx8_test.FakeCamera):
             self.end_headers()
             self.wfile.write(CLIP)
             return
+        answered = "accctrl" in self.path and not self.server.pending
         super().do_GET()
+        if answered:
+            # The next connection has to be accepted again, also when several tests share these cameras.
+            self.server.pending = PENDING
 
     def do_POST(self):
         body = self.rfile.read(int(self.headers["Content-Length"])).decode()
@@ -285,8 +293,7 @@ def main():
     FlakyNikon(15742, 776, D5300)
     server = ThreadingHTTPServer(("127.0.0.1", 8054), GX8)
     server.commands, server.function = [], "remote"
-    # Long enough for a screenshot of the app asking to accept on the camera.
-    server.pending = 6 if "SLOW_COMPUTER" in os.environ else 1
+    server.pending = PENDING
     server.has_raw = server.list_raw = server.raw_only = True
     server.truncate = False
     print("ready", flush=True)
