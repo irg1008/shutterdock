@@ -12,7 +12,9 @@ const read = (path: string) => readFileSync(join(GUIDE, path));
 const values = (list: { name: string; value: string }[], prefix = "") =>
 	Object.fromEntries(list.map(({ name, value }) => [name.replace(prefix, ""), value]));
 const svgs = (group: string) =>
-	readdirSync(join(GUIDE, "assets", group)).filter((name) => name.endsWith(".svg"));
+	readdirSync(join(GUIDE, "assets", group))
+		.filter((name) => name.endsWith(".svg"))
+		.sort();
 const addresses = (files: string[]) =>
 	Object.fromEntries(files.map((file) => [file.replace(/\.\w+$/, ""), URL + file]));
 
