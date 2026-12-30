@@ -5,9 +5,12 @@ import SwiftUI
 struct LensTool: View {
     let model: EditorModel
     @Binding var picked: UUID?
+    /// Nothing is chosen, although there are layers.
+    @Binding var isFree: Bool
     @Binding var control: LensLayer.Control
     let chosen: LensLayer?
     @State private var isAdding = false
+    @State private var pickedAt = Date.distantPast
     @State private var dragged: LensLayer.Kind.ID?
     @AppStorage("lensFavorites") private var favorites = LensFavorites()
 
@@ -23,6 +26,12 @@ struct LensTool: View {
                 row
                 controls(of: chosen)
                 setting(of: chosen)
+            } else if !layers.isEmpty {
+                row
+                Text("Your fingers move the photo now. Tap an effect to change it.")
+                    .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                    // As high as the controls, so that the photo stays where it is.
+                    .frame(maxWidth: .infinity).frame(height: 70).padding(.horizontal)
             } else {
                 starters
                 Text(favorites.kinds.isEmpty ? "Hold an effect in the list to keep it here" : "Hold an effect to move or remove it")
@@ -30,7 +39,7 @@ struct LensTool: View {
             }
         }
         .sheet(isPresented: $isAdding) { LensPicker(model: model, picked: add) }
-        .sensoryFeedback(.selection, trigger: picked)
+        .sensoryFeedback(.selection, trigger: chosen?.id)
         .sensoryFeedback(.selection, trigger: favorites)
     }
 
@@ -66,7 +75,7 @@ struct LensTool: View {
                         .accessibilityLabel("Add an effect")
                     ForEach(layers) { layer in
                         let isOn = layer.id == chosen?.id
-                        Button { picked = layer.id } label: {
+                        Button { tap(layer) } label: {
                             chip(layer.kind.name, layer.kind.symbol, isOn: isOn, tint: layer.tint).opacity(layer.isOn ? 1 : 0.4)
                         }
                         .simultaneousGesture(TapGesture(count: 2).onEnded { change(layer) { $0.isHidden.toggle() } })
@@ -184,12 +193,21 @@ struct LensTool: View {
         }
     }
 
+    /// A tap on the chosen effect lets go of it. The second tap of a double tap, which hides it, doesn't.
+    private func tap(_ layer: LensLayer) {
+        if layer.id == chosen?.id, Date.now.timeIntervalSince(pickedAt) > 0.4 { isFree = true } else { pick(layer.id) }
+    }
+
+    private func pick(_ id: UUID) {
+        (picked, isFree, pickedAt) = (id, false, .now)
+    }
+
     private func change(_ layer: LensLayer, _ work: (inout LensLayer) -> Void) {
         guard let index = layers.firstIndex(where: { $0.id == layer.id }) else { return }
         var edit = model.edit
         work(&edit.lens.layers[index])
         model.edit = edit
-        picked = layer.id
+        pick(layer.id)
     }
 
     private func add(_ kind: LensLayer.Kind) {
@@ -203,7 +221,7 @@ struct LensTool: View {
         guard !isFull else { return }
         withAnimation(.snappy) { model.edit.lens.layers.append(layer) }
         control = .strength
-        picked = layer.id
+        pick(layer.id)
     }
 }
 

@@ -146,7 +146,7 @@ private struct Part: Sendable {
     let isSame: @Sendable (PhotoEdit, PhotoEdit) -> Bool
     let copy: @Sendable (PhotoEdit, inout PhotoEdit) -> Void
 
-    init<Value: Equatable>(_ path: WritableKeyPath<PhotoEdit, Value> & Sendable) {
+    init<Value: Equatable & Sendable>(_ path: WritableKeyPath<PhotoEdit, Value> & Sendable) {
         isSame = { $0[keyPath: path] == $1[keyPath: path] }
         copy = { $1[keyPath: path] = $0[keyPath: path] }
     }

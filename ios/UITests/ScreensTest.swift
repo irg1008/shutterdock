@@ -112,8 +112,8 @@ final class ScreensTest: XCTestCase {
 
     private func allowPhotos() {
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-        let allow = springboard.buttons["Allow Full Access"]
-        // A new simulator always asks, but a busy one can take a while to show it.
+        let allow = springboard.buttons["Allow Full Access"].firstMatch
+        // iOS 27 lists the button twice. A new simulator always asks, but a busy one can take a while to show it.
         XCTAssert(allow.waitForExistence(timeout: 120))
         allow.tap()
     }
@@ -432,9 +432,16 @@ final class ScreensTest: XCTestCase {
         app.launchArguments = []
         app.launch()
         XCTAssert(app.buttons["Add Nikon"].waitForExistence(timeout: 20))
-        XCTAssertFalse(app.buttons["Canon, soon"].isEnabled)
         shot("32-no-brands")
+        // A brand that comes later leads to the full list, as does the button below.
+        for name in ["Canon, soon", "All brands and models"] {
+            app.buttons[name].tap()
+            XCTAssert(app.navigationBars["Add"].waitForExistence(timeout: 10))
+            app.navigationBars["Add"].buttons.firstMatch.tap()
+            XCTAssert(app.navigationBars["Add"].waitForNonExistence(timeout: 10))
+        }
         app.buttons["Add Nikon"].tap()
+        for moment in 1...3 { shot("32-to-cameras-\(moment)", settles: false) }
         XCTAssert(app.buttons["Connect to Nikon"].waitForExistence(timeout: 10))
         XCTAssertFalse(app.buttons["Connect to Fujifilm"].exists)
         app.buttons["Add"].tap()
@@ -595,7 +602,13 @@ final class ScreensTest: XCTestCase {
         // Several photos need Pro, one doesn't.
         app.buttons["Select"].tap()
         photos.element(boundBy: 0).tap()
+        XCTAssertNotEqual(app.buttons["Edit"].value as? String, "Needs Pro")
         photos.element(boundBy: 1).tap()
+        XCTAssertEqual(app.buttons["Edit"].value as? String, "Needs Pro")
+        shot("110-pro-hook-on-edit")
+        // The hook stands on a dark circle at the corner of the icon.
+        let edit = app.buttons["Edit"].frame
+        XCTAssertLessThan(brightness(at: CGPoint(x: edit.midX + 11, y: edit.midY - 13)), 0.6)
         app.buttons["Edit"].tap()
         let buy = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Get Pro'")).firstMatch
         let price = app.descendants(matching: .any)["Pro price"].firstMatch
@@ -795,13 +808,32 @@ final class ScreensTest: XCTestCase {
         XCTAssertEqual(blue.value as? String, "3 points")
         Thread.sleep(forTimeInterval: 2)
         shot("91-blue-curve")
+        // Growing is one movement: the box, its lines and its points together.
+        let small = blue.frame.width
+        app.buttons["Make the curve larger"].tap()
+        for part in 1...3 { shot("91-curve-grows-\(part)") }
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertGreaterThan(blue.frame.width, small * 1.4)
+        // A point is where the finger is, at this size too.
+        blue.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.3))
+            .press(forDuration: 0.1, thenDragTo: blue.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.45)))
+        XCTAssertEqual(blue.value as? String, "4 points")
+        shot("91-large-curve")
+        app.buttons["Undo"].tap()
+        app.buttons["Make the curve smaller"].tap()
+        XCTAssertEqual(blue.value as? String, "3 points")
 
         // One step back takes the blue curve away, and one forward brings it back.
         app.buttons["Undo"].tap()
         XCTAssertEqual(blue.value as? String, "2 points")
         app.buttons["Redo"].tap()
         XCTAssertEqual(blue.value as? String, "3 points")
+        // The point added at the large size is the last step to bring back.
+        app.buttons["Redo"].tap()
+        XCTAssertEqual(blue.value as? String, "4 points")
         XCTAssertFalse(app.buttons["Redo"].isEnabled)
+        app.buttons["Undo"].tap()
+        XCTAssertEqual(blue.value as? String, "3 points")
         app.buttons["Exposure"].tap()
         XCTAssert(blue.waitForNonExistence(timeout: 10))
         app.buttons["More"].tap()
@@ -1087,6 +1119,25 @@ final class ScreensTest: XCTestCase {
         Thread.sleep(forTimeInterval: 5)
         shot("77-window-light-larger")
         chooseLayerOption("Delete layer")
+        // Swirl has a place too, first in the middle.
+        addLens("Swirl")
+        XCTAssert(light.waitForExistence(timeout: 10))
+        let swirlStart = light.frame
+        drag(picture, from: CGVector(dx: 0.4, dy: 0.8), to: CGVector(dx: 0.2, dy: 0.8))
+        XCTAssertEqual(light.frame.midX - swirlStart.midX, picture.frame.width * -0.2, accuracy: 25)
+        Thread.sleep(forTimeInterval: 5)
+        shot("77-swirl-moved")
+        // A tap on the chosen effect lets go of it, and the next one takes it back.
+        let swirl = app.buttons["Swirl layer"]
+        swirl.tap()
+        XCTAssert(light.waitForNonExistence(timeout: 10))
+        XCTAssertFalse(swirl.isSelected)
+        shot("77-no-effect-chosen")
+        Thread.sleep(forTimeInterval: 1)
+        swirl.tap()
+        XCTAssert(light.waitForExistence(timeout: 10))
+        XCTAssert(swirl.isSelected)
+        chooseLayerOption("Delete layer")
         addLens("Bokeh")
         XCTAssertFalse(light.exists)
         chooseLayerOption("Hide")
@@ -1131,6 +1182,73 @@ final class ScreensTest: XCTestCase {
         for _ in 0..<6 where !tile.exists || !tile.isHittable || search.exists && tile.frame.midY > search.frame.minY { app.swipeUp() }
         tile.tap()
         XCTAssert(app.buttons["\(name) layer"].waitForExistence(timeout: 10))
+    }
+
+    /// Isn't part of the usual run: how long saving takes, since the Photos service once kept some copies waiting (issue 2).
+    func testSavingManyCopies() {
+        app.launchArguments = []
+        app.launch()
+        app.tabBars.buttons["Library"].tap()
+        allowPhotos()
+        XCTAssert(app.buttons["Add iPhone photos"].waitForExistence(timeout: 20))
+        addFromIPhone([0])
+        var times: [Double] = []
+        for round in 1...15 {
+            XCTAssert(app.buttons["Edit"].waitForExistence(timeout: 30))
+            app.buttons["Edit"].tap()
+            waitUntilEnabled(app.buttons["Look Golden"])
+            app.buttons[round.isMultiple(of: 2) ? "Look Golden" : "Look Vivid"].tap()
+            waitUntilEnabled(app.buttons["Save"])
+            app.buttons["Save"].tap()
+            let choice = app.buttons["Save as a copy"]
+            XCTAssert(choice.waitForExistence(timeout: 10))
+            Thread.sleep(forTimeInterval: 1)
+            let start = Date.now
+            choice.tap()
+            XCTAssert(app.buttons["Cancel"].waitForNonExistence(timeout: 180), "Copy \(round) never ended, after \(times)")
+            times.append(Date.now.timeIntervalSince(start).rounded())
+            print("SAVED \(round) in \(times.last!) s")
+        }
+        // One that waits stands out from the others, however slow the computer is.
+        let usual = times.sorted()[times.count / 2]
+        XCTAssertLessThan(times.max()!, usual * 3 + 5, "\(times)")
+    }
+
+    /// Isn't part of the usual run: the pictures of the README, with the simulator's own photos in the cameras.
+    func testReadme() {
+        openDownloadedPhoto()
+        app.buttons["Edit"].tap()
+        waitUntilEnabled(app.buttons["Look Mono"])
+        Thread.sleep(forTimeInterval: 10)
+        shot("readme-looks")
+        app.buttons["Lens"].tap()
+        XCTAssert(app.buttons["Favorite Flare"].waitForExistence(timeout: 45))
+        app.buttons["Favorite Flare"].tap()
+        XCTAssert(app.buttons["Flare layer"].waitForExistence(timeout: 10))
+        app.sliders.firstMatch.adjust(toNormalizedSliderPosition: 0.8)
+        Thread.sleep(forTimeInterval: 15)
+        shot("readme-lens")
+        app.buttons["Undo"].tap()
+        app.buttons["Undo"].tap()
+        app.buttons["Frame"].tap()
+        app.buttons["White"].tap()
+        app.buttons["4:5"].tap()
+        let caption = app.switches["Camera and settings"]
+        waitUntilEnabled(caption)
+        caption.switches.firstMatch.tap()
+        Thread.sleep(forTimeInterval: 10)
+        shot("readme-frame")
+        app.buttons["Cancel"].firstMatch.tap()
+        for name in ["Discard changes", "Discard"] where app.buttons[name].waitForExistence(timeout: 3) { app.buttons[name].tap() }
+        app.terminate()
+        app.launch()
+        app.buttons["Connect to Fujifilm"].tap()
+        XCTAssert(photo("DSCF2350").waitForExistence(timeout: 30))
+        Thread.sleep(forTimeInterval: 8)
+        shot("readme-gallery")
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssert(app.staticTexts["Connected to Fujifilm X30"].waitForExistence(timeout: 15))
+        shot("readme-cameras")
     }
 
     /// Measures, and isn't part of the usual run: from the tap to the first picture on screen, next to one of Apple's apps.

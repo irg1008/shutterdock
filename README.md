@@ -11,7 +11,7 @@
 
 **One place for transfer, editing and tracking your posts.**
 
-[Install](#install) · [Is your camera compatible?](CAMERAS.md) · [What's new](CHANGELOG.md) · [Discussions](https://github.com/irg1008/shutterdock/discussions)
+[Install](#install) · [Is your camera compatible?](CAMERAS.md) · [What's new](CHANGELOG.md) · [Discussions](https://github.com/irg1008/sunpier/discussions)
 
 <img src="docs/images/screens.png" width="800" alt="Four screens: the cameras, a camera's photos, a lens effect with a light to drag, and a photo in a white frame">
 
@@ -46,7 +46,7 @@ It replaces Fujifilm Camera Remote, Nikon Wireless Mobile Utility and Panasonic 
 | Nikon | D5300, 1 V3 |
 | Panasonic | GX8 |
 
-The [full list](CAMERAS.md) shows what was tested on each one. Yours isn't there? Other models with wifi from these brands may work too. [Try it and tell us](https://github.com/irg1008/shutterdock/issues/new?template=camera.yml), it takes about 10 minutes.
+The [full list](CAMERAS.md) shows what was tested on each one. Yours isn't there? Other models with wifi from these brands may work too. [Try it and tell us](https://github.com/irg1008/sunpier/issues/new?template=camera.yml), it takes about 10 minutes.
 
 Canon, Sony, OM System, Olympus, Leica, GoPro and DJI come later.
 
@@ -54,7 +54,7 @@ Canon, Sony, OM System, Olympus, Leica, GoPro and DJI come later.
 
 Sunpier is an early version and isn't on the App Store yet. It needs iOS 26 or later. From Windows, macOS or Linux:
 
-1. Download `Sunpier.ipa` from the [latest release](https://github.com/irg1008/shutterdock/releases).
+1. Download `Sunpier.ipa` from the [latest release](https://github.com/irg1008/sunpier/releases).
 2. Install [iloader](https://github.com/nab138/iloader/releases). On Windows, it also needs [iTunes](https://apple.co/ms).
 3. Connect the iPhone by cable, open iloader, sign in and import the file. A separate Apple ID is safer, since iloader is a third-party tool.
 4. If iOS asks, trust the certificate and turn on Developer Mode in Settings.
@@ -78,8 +78,8 @@ The bundle identifier is `com.sunpier.app`. Don't change it, or iOS will treat t
 
 ## Get involved
 
-- **Something broke?** [Report a bug](https://github.com/irg1008/shutterdock/issues/new?template=bug.yml).
-- **A question or an idea?** [Start a discussion](https://github.com/irg1008/shutterdock/discussions).
+- **Something broke?** [Report a bug](https://github.com/irg1008/sunpier/issues/new?template=bug.yml).
+- **A question or an idea?** [Start a discussion](https://github.com/irg1008/sunpier/discussions).
 - **Want to change the code?** Read [CONTRIBUTING.md](CONTRIBUTING.md) first.
 
 ## License

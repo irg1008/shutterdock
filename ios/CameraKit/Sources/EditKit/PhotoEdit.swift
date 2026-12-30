@@ -108,7 +108,7 @@ public struct PhotoEdit: Codable, Equatable, Sendable {
             filter.radius = Float(max(1, max(extent.width, extent.height) / 1500))
             result = filter.outputImage?.cropped(to: extent) ?? result
         }
-        result = lens.bend(result)
+        result = lens.bend(result) { crop.place(of: $0, in: photo.extent.size) }
         if let light = lens.light(on: photo) { result = LensLayer.screen(crop.cut(light), over: result).cropped(to: extent) }
         result = effects.apply(to: result)
         // On top, so that a black and white look also takes the color out of flares and light leaks.

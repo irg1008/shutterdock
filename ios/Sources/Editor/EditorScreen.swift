@@ -14,6 +14,8 @@ struct EditorScreen: View {
     @State private var tool = Tool.looks
     /// The layer of the lens that the controls change.
     @State private var layer: UUID?
+    /// No effect is chosen, so fingers move and zoom the photo.
+    @State private var isLensFree = false
     @State private var lensControl = LensLayer.Control.strength
     @State private var showsOriginal = false
     @State private var asksDiscard = false
@@ -85,19 +87,21 @@ struct EditorScreen: View {
         .onChange(of: placesLight) { model.isPlacingLight = placesLight }
     }
 
-    private var chosenLayer: LensLayer? { model.edit.lens.layers.first { $0.id == layer } ?? model.edit.lens.layers.last }
+    private var chosenLayer: LensLayer? {
+        isLensFree ? nil : model.edit.lens.layers.first { $0.id == layer } ?? model.edit.lens.layers.last
+    }
     private var placesLight: Bool { light != nil }
 
-    /// Where the light of the chosen layer is. Every layer has its own.
+    /// Where the chosen layer is. Every layer has its own place.
     private var light: CGPoint? {
         guard tool == .lens, let chosen = chosenLayer, chosen.kind.hasPlace, !chosen.isHidden else { return nil }
-        let place = model.edit.crop.shown(CGPoint(x: chosen.x, y: chosen.y), in: model.turnedSize)
+        let place = model.edit.crop.place(of: chosen, in: model.turnedSize)
         return CGPoint(x: place.x, y: 1 - place.y)
     }
 
-    /// One finger moves the chosen light, and two also scale and turn it, as with a sticker. Effects on the edges have nothing to move.
+    /// One finger moves the chosen effect, and two also scale and turn it, as with a sticker. Effects on the edges have nothing to move.
     private var handled: ((ZoomStage.Handling) -> Void)? {
-        guard tool == .lens, let chosen = chosenLayer, chosen.kind.isLight, !chosen.isHidden else { return nil }
+        guard tool == .lens, let chosen = chosenLayer, chosen.kind.isLight || chosen.kind.hasPlace, !chosen.isHidden else { return nil }
         return { handling in
             guard let index = model.edit.lens.layers.firstIndex(where: { $0.id == chosen.id }) else { return }
             var edit = model.edit
@@ -172,8 +176,10 @@ struct EditorScreen: View {
     /// Over the photo, so that both can be seen together.
     @ViewBuilder private var curve: some View {
         if isOnCurves {
-            CurveGraph(curve: Binding { model.edit[keyPath: channel.path] } set: { model.edit[keyPath: channel.path] = $0 }, channel: channel)
-                .frame(width: hasLargeCurve ? 270 : 170, height: hasLargeCurve ? 270 : 170)
+            CurveGraph(
+                curve: Binding { model.edit[keyPath: channel.path] } set: { model.edit[keyPath: channel.path] = $0 },
+                channel: channel, scale: hasLargeCurve ? 1 : 0.63
+            )
                 .overlay(alignment: .bottomTrailing) {
                     Button(
                         hasLargeCurve ? "Make the curve smaller" : "Make the curve larger",
@@ -255,7 +261,7 @@ struct EditorScreen: View {
                 case .looks: LooksTool(model: model)
                 case .adjust: AdjustTool(model: model, settings: Setting.adjust, showsCurves: $showsCurves, channel: $channel).id(tool)
                 case .effects: AdjustTool(model: model, settings: Setting.effects).id(tool)
-                case .lens: LensTool(model: model, picked: $layer, control: $lensControl, chosen: chosenLayer)
+                case .lens: LensTool(model: model, picked: $layer, isFree: $isLensFree, control: $lensControl, chosen: chosenLayer)
                 case .crop: CropTool(model: model, crop: $model.edit.crop, isFree: Binding { cropsFreely } set: { isFreeCrop = $0 })
                 case .frame: FrameTool(frame: $model.edit.frame, caption: model.caption)
                 }

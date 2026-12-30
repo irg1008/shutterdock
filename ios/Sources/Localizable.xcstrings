@@ -581,6 +581,16 @@
         }
       }
     },
+    "All brands and models" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todas las marcas y modelos"
+          }
+        }
+      }
+    },
     "All looks" : {
       "localizations" : {
         "es" : {
@@ -901,12 +911,12 @@
         }
       }
     },
-    "Cards work with photos from any camera. Connect a card reader to this iPhone first." : {
+    "Cards work with photos from any camera, also from brands that come later. Connect a card reader to this iPhone first." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Las tarjetas funcionan con fotos de cualquier cámara. Conecta antes un lector de tarjetas a este iPhone."
+            "value" : "Las tarjetas funcionan con fotos de cualquier cámara, también de las marcas que llegarán más adelante. Conecta antes un lector de tarjetas a este iPhone."
           }
         }
       }
@@ -5377,6 +5387,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tienes Pro"
+          }
+        }
+      }
+    },
+    "Your fingers move the photo now. Tap an effect to change it." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ahora los dedos mueven la foto. Toca un efecto para cambiarlo."
           }
         }
       }

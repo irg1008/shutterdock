@@ -21,7 +21,10 @@ run() {
   echo "::group::$test"
   start=$SECONDS
   : > /tmp/fakes.log
-  /tmp/venv/bin/python Tests/fake_cameras.py > /tmp/fakes.log 2>&1 &
+  # The simulator's own photos look better in pictures of the app than drawings do.
+  photos=""
+  [ "$test" = testReadme ] && photos=$(find ~/Library/Developer/CoreSimulator/Devices/"$clean"/data/Media/DCIM -name '*.JPG' -print -quit) && photos=$(dirname "$photos") && ls "$photos"
+  PHOTOS=$photos /tmp/venv/bin/python Tests/fake_cameras.py > /tmp/fakes.log 2>&1 &
   fakes=$!
   for _ in $(seq 60); do grep -q ready /tmp/fakes.log && break; sleep 1; done
   if [ -n "$older" ] && [ "$test" = testPro ]; then

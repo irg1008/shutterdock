@@ -27,7 +27,7 @@ Your photos stay in Apple Photos. Settings, looks, notes and links are deleted w
 
 ## Other places
 
-Links in the app's Settings open GitHub, and a link you saved to a post opens the site of that post. Those sites have their own privacy rules.
+Links in the app open sunpier.app, which sends some of them on to GitHub, and a link you saved to a post opens the site of that post. Those sites have their own privacy rules.
 
 ## If this changes
 

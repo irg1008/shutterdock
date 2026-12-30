@@ -99,8 +99,8 @@ struct ProSheet: View {
             .disabled(isBusy || pro.price == nil)
             HStack(spacing: 18) {
                 Button("Restore purchases") { Task { await restore() } }.disabled(isBusy)
-                if let terms = URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/") { Link("Terms", destination: terms) }
-                if let privacy = URL(string: "https://github.com/irg1008/shutterdock/blob/main/docs/privacy.md") { Link("Privacy", destination: privacy) }
+                if let terms = URL(string: "https://sunpier.app/terms") { Link("Terms", destination: terms) }
+                if let privacy = URL(string: "https://sunpier.app/privacy") { Link("Privacy", destination: privacy) }
             }
             .font(.footnote)
             .foregroundStyle(.secondary)

@@ -29,7 +29,7 @@ struct AddScreen: View {
                         }
                     }
                 } footer: {
-                    Text("Cards work with photos from any camera. Connect a card reader to this iPhone first.")
+                    Text("Cards work with photos from any camera, also from brands that come later. Connect a card reader to this iPhone first.")
                 }
                 Section {
                     ForEach(Offer.all) { offer in row(offer) }
@@ -90,11 +90,13 @@ struct AddScreen: View {
 /// The best known brands as small cards, for a home screen without cameras.
 struct BrandGrid: View {
     let add: (Brand) -> Void
+    /// For a brand that comes later: the full list also says what works until then.
+    let showAll: () -> Void
 
     var body: some View {
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 3), spacing: 12) {
             ForEach(Offer.all.prefix(6)) { offer in
-                Button { if let brand = offer.brand { add(brand) } } label: {
+                Button { if let brand = offer.brand { add(brand) } else { showAll() } } label: {
                     VStack(spacing: 7) {
                         BrandLogo(name: offer.name, width: nil, height: 74).opacity(offer.brand == nil ? 0.4 : 1)
                         if offer.brand == nil {
@@ -104,7 +106,6 @@ struct BrandGrid: View {
                     .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
-                .disabled(offer.brand == nil)
                 .accessibilityLabel(offer.brand == nil ? "\(offer.name), soon" : "Add \(offer.name)")
             }
         }

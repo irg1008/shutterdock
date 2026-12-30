@@ -735,9 +735,11 @@ private struct AlbumPhotos<Header: View>: View {
         }
     }
 
+    private func needsPro(_ photos: [PHAsset]) -> Bool { photos.count > 1 && pro.isLocked }
+
     /// Changing several photos at once is part of Pro.
     private func changing(_ photos: [PHAsset], _ change: @escaping @MainActor () -> Void) {
-        if photos.count > 1, pro.isLocked { wanted = ProRequest(then: change) } else { change() }
+        if needsPro(photos) { wanted = ProRequest(then: change) } else { change() }
     }
 
     private func paste(_ edit: PhotoEdit, onto photos: [PHAsset]) {
@@ -771,7 +773,9 @@ private struct AlbumPhotos<Header: View>: View {
         ToolbarSpacer(.flexible, placement: .bottomBar)
         ToolbarItemGroup(placement: .bottomBar) {
             let photos = selected.filter { $0.mediaType == .image }
-            Button("Edit", systemImage: "slider.horizontal.3") { changing(photos) { editing = EditedPhotos(assets: photos) } }
+            ProButton(name: "Edit", symbol: "slider.horizontal.3", needsPro: needsPro(photos)) {
+                changing(photos) { editing = EditedPhotos(assets: photos) }
+            }
                 .disabled(photos.isEmpty || photos.count > 1 && !ProStore.isIncluded || batch.progress != nil)
             Button("Add to album", systemImage: "rectangle.stack.badge.plus") { isAdding = true }.disabled(selection.isEmpty)
             Menu("More", systemImage: "ellipsis") {
@@ -781,13 +785,15 @@ private struct AlbumPhotos<Header: View>: View {
                         finish()
                     }
                 }
-                Button("Paste edit", systemImage: "doc.on.clipboard") {
+                Button {
                     guard let edit = clipboard.edit else { return }
                     // The photos stay chosen when the Pro sheet is closed again.
                     changing(photos) {
                         paste(edit, onto: photos)
                         finish()
                     }
+                } label: {
+                    Label { Text("Paste edit") } icon: { needsPro(photos) ? ProBadge.picture : Image(systemName: "doc.on.clipboard") }
                 }
                 .disabled(clipboard.edit == nil || photos.isEmpty || photos.count > 1 && !ProStore.isIncluded || batch.progress != nil)
                 Divider()

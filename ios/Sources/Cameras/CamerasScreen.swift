@@ -40,33 +40,18 @@ struct CamerasScreen: View {
                 ScrollView {
                     VStack(spacing: 12) {
                         PageTitle(title: String(localized: "Cameras"))
-                        if brands.isEmpty {
-                            Text("Which camera do you have?")
-                                .font(.title3.weight(.semibold))
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                            BrandGrid(add: add)
-                            Text("No camera with you? Edit the photos you already have.")
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .padding(.top, 8)
-                            importButtons
-                        } else {
-                            ForEach(brands) { brand in
-                                BrandCard(
-                                    brand: brand, gallery: gallery?.brand == brand ? gallery : nil,
-                                    connect: { connect(brand) }, disconnect: disconnect, open: { opened = $0 }
-                                ) { remove(brand) }
+                        // One over the other, so that choosing the first camera fades between them instead of pushing everything around.
+                        ZStack(alignment: .top) {
+                            if brands.isEmpty {
+                                start.transition(.opacity.animation(.easeOut(duration: 0.15)))
+                            } else {
+                                cards.transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .top)))
                             }
-                            Label("Join the camera's wifi in Settings first, with any VPN off.", systemImage: "wifi")
-                                .font(.footnote)
-                                .foregroundStyle(.secondary)
-                                .padding(.top, 8)
                         }
                         if !otherCameras.isEmpty { others }
                     }
                     .padding(.horizontal)
-                    .animation(.snappy, value: brands)
+                    .animation(.smooth(duration: 0.35), value: brands)
                     .id("top")
                 }
                 .leadingTitle(String(localized: "Cameras"))
@@ -154,16 +139,58 @@ struct CamerasScreen: View {
         if source == .files { isPickingFiles = true } else { isPicking = true }
     }
 
+    /// Before the first camera.
+    private var start: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Which camera do you have?").font(.title3.weight(.semibold))
+            BrandGrid(add: add) { isAdding = true }
+            row(String(localized: "All brands and models"), "list.bullet") { isAdding = true }
+                .background(.background.secondary, in: .rect(cornerRadius: 26))
+            Text("No camera with you? Edit the photos you already have.")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .padding(.top, 8)
+            importButtons
+        }
+    }
+
+    private var cards: some View {
+        VStack(spacing: 12) {
+            ForEach(brands) { brand in
+                BrandCard(
+                    brand: brand, gallery: gallery?.brand == brand ? gallery : nil,
+                    connect: { connect(brand) }, disconnect: disconnect, open: { opened = $0 }
+                ) { remove(brand) }
+            }
+            Label("Join the camera's wifi in Settings first, with any VPN off.", systemImage: "wifi")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .padding(.top, 8)
+        }
+    }
+
     private var importButtons: some View {
-        VStack(spacing: 10) {
+        VStack(spacing: 0) {
             ForEach(ImportSource.allCases, id: \.self) { source in
-                Button { open(source) } label: {
-                    Label(source.rawValue.translated, systemImage: source.symbol).font(.headline).frame(maxWidth: .infinity)
-                }
+                if source != ImportSource.allCases.first { Divider().padding(.leading, 56) }
+                row(source.rawValue.translated, source.symbol) { open(source) }
             }
         }
-        .buttonStyle(.glass)
-        .controlSize(.large)
+        .background(.background.secondary, in: .rect(cornerRadius: 26))
+    }
+
+    private func row(_ title: String, _ symbol: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 14) {
+                Image(systemName: symbol).font(.title3).foregroundStyle(.tint).frame(width: 28).accessibilityHidden(true)
+                Text(title)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 14)
+            .frame(minHeight: 54)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
     }
 
     /// Imported photos can come from brands that aren't added, or from any other camera.

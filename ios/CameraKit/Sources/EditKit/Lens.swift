@@ -46,9 +46,9 @@ public struct Lens: Codable, Equatable, Sendable {
     private var bends: [LensLayer] { layers.filter { $0.isOn && !$0.kind.isLight } }
 
     /// Bends the edges of the part that is kept. Light then falls on it.
-    func bend(_ image: CIImage) -> CIImage {
+    func bend(_ image: CIImage, place: (LensLayer) -> CGPoint) -> CIImage {
         let frame = image.extent
-        return bends.isEmpty ? image : bends.reduce(image) { $1.bend($0, frame) }.cropped(to: frame)
+        return bends.isEmpty ? image : bends.reduce(image) { $1.bend($0, frame, place($1)) }.cropped(to: frame)
     }
 
     /// All lights of the whole photo, on black, or nil without any. Every light reads the photo without the others.
@@ -77,9 +77,9 @@ public struct Lens: Codable, Equatable, Sendable {
 }
 
 extension LensLayer {
-    func bend(_ image: CIImage, _ frame: CGRect) -> CIImage {
+    func bend(_ image: CIImage, _ frame: CGRect, _ place: CGPoint) -> CIImage {
         switch kind {
-        case .swirl: addSwirl(to: image, frame)
+        case .swirl: addSwirl(to: image, frame, around: CGPoint(x: frame.minX + frame.width * place.x, y: frame.minY + frame.height * place.y))
         case .softEdges: soften(image, frame)
         default: addFringe(to: image, frame)
         }
@@ -132,9 +132,9 @@ extension LensLayer {
 
     // MARK: Edges
 
-    private func addSwirl(to image: CIImage, _ frame: CGRect) -> CIImage {
+    private func addSwirl(to image: CIImage, _ frame: CGRect, around middle: CGPoint) -> CIImage {
         let turned = small(image, 1600) { image, scale in
-            let center = CGPoint(x: frame.midX * scale, y: frame.midY * scale)
+            let center = CGPoint(x: middle.x * scale, y: middle.y * scale)
             return smear(image.clampedToExtent(), steps: 6) { step in
                 let angle = 0.2 * strength * pow(0.5, Double(step + 2))
                 return (Self.around(center) { $0.rotated(by: angle) }, Self.around(center) { $0.rotated(by: -angle) })
@@ -143,14 +143,14 @@ extension LensLayer {
         let filter = CIFilter.blendWithAlphaMask()
         filter.inputImage = turned.cropped(to: frame)
         filter.backgroundImage = image
-        filter.maskImage = edges(of: frame, from: 0.22, to: 0.65, CIColor(red: 1, green: 1, blue: 1, alpha: 0))
+        filter.maskImage = edges(of: frame, around: middle, from: 0.22 * scale, to: 0.65 * scale, CIColor(red: 1, green: 1, blue: 1, alpha: 0))
         return filter.outputImage ?? image
     }
 
     private func soften(_ image: CIImage, _ frame: CGRect) -> CIImage {
         let filter = CIFilter.maskedVariableBlur()
         filter.inputImage = image.clampedToExtent()
-        filter.mask = edges(of: frame, from: 0.25, to: 0.8, .black)
+        filter.mask = edges(of: frame, around: CGPoint(x: frame.midX, y: frame.midY), from: 0.25, to: 0.8, .black)
         filter.radius = Float(max(frame.width, frame.height) * 0.012 * strength)
         return filter.outputImage?.cropped(to: frame) ?? image
     }
@@ -176,11 +176,11 @@ extension LensLayer {
         return joined(red, joined(green, blue))?.cropped(to: frame) ?? image
     }
 
-    /// White toward the corners. The distances are shares of the way there.
-    private func edges(of frame: CGRect, from start: Double, to end: Double, _ middle: CIColor) -> CIImage? {
+    /// White away from a point. The distances are shares of the way from the middle to a corner.
+    private func edges(of frame: CGRect, around center: CGPoint, from start: Double, to end: Double, _ middle: CIColor) -> CIImage? {
         let filter = CIFilter.radialGradient()
         let corner = hypot(frame.width, frame.height) / 2
-        filter.center = CGPoint(x: frame.midX, y: frame.midY)
+        filter.center = center
         filter.radius0 = Float(corner * start)
         filter.radius1 = Float(corner * end)
         filter.color0 = middle
