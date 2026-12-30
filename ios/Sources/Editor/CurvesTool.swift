@@ -30,35 +30,40 @@ enum CurveChannel: String, CaseIterable, Identifiable {
 struct CurveGraph: View {
     @Binding var curve: Curve
     let channel: CurveChannel
+    /// Shrinks everything as one, so that nothing moves on its own while the size changes.
+    let scale: Double
     @State private var held: Int?
     /// A finger rarely lands exactly on a point, which must not jump under it.
     @State private var offset = CGSize.zero
     @State private var lastTap: (index: Int, at: Date)?
     @State private var removals = 0
 
-    private static let reach = 30.0
+    static let side = 270.0
+    /// What a finger needs, however small the curve is.
+    private var reach: Double { 30 / scale }
 
     var body: some View {
         GeometryReader { space in
             let size = space.size
             ZStack {
-                Grid(parts: 4).stroke(.white.opacity(0.25), lineWidth: 0.5)
+                Grid(parts: 4).stroke(.white.opacity(0.25), lineWidth: 0.5 / scale)
                 Path { path in
                     path.move(to: CGPoint(x: 0, y: size.height))
                     path.addLine(to: CGPoint(x: size.width, y: 0))
                 }
-                .stroke(.white.opacity(0.35), style: StrokeStyle(lineWidth: 1, dash: [4, 4]))
-                line(in: size).stroke(channel.color, style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
+                .stroke(.white.opacity(0.35), style: StrokeStyle(lineWidth: 1 / scale, dash: [4, 4]))
+                line(in: size).stroke(channel.color, style: StrokeStyle(lineWidth: 2.5 / scale, lineCap: .round, lineJoin: .round))
                 ForEach(Array(curve.points.enumerated()), id: \.offset) { index, point in
+                    let width = (held == index ? 20 : 14) / scale
                     Circle()
                         .fill(held == index ? AnyShapeStyle(channel.color) : AnyShapeStyle(.black))
-                        .strokeBorder(channel.color, lineWidth: 2)
-                        .frame(width: held == index ? 20 : 14, height: held == index ? 20 : 14)
+                        .strokeBorder(channel.color, lineWidth: 2 / scale)
+                        .frame(width: width, height: width)
                         .position(place(point, in: size))
                 }
             }
             .shadow(color: .black.opacity(0.5), radius: 1)
-            .contentShape(.rect.inset(by: -14))
+            .contentShape(.rect.inset(by: -14 / scale))
             .gesture(
                 DragGesture(minimumDistance: 0)
                     .onChanged { drag($0, in: size) }
@@ -67,6 +72,9 @@ struct CurveGraph: View {
         }
         .padding(14)
         .background(.black.opacity(0.4), in: .rect(cornerRadius: 20))
+        .frame(width: Self.side, height: Self.side)
+        .scaleEffect(scale)
+        .frame(width: Self.side * scale, height: Self.side * scale)
         .sensoryFeedback(.selection, trigger: held)
         .sensoryFeedback(.impact, trigger: removals)
         .accessibilityElement()
@@ -112,7 +120,7 @@ struct CurveGraph: View {
             let place = place(point, in: size)
             return hypot(place.x - finger.x, place.y - finger.y)
         }
-        guard let closest = distances.min(), closest < Self.reach else { return nil }
+        guard let closest = distances.min(), closest < reach else { return nil }
         return distances.firstIndex(of: closest)
     }
 
@@ -123,7 +131,7 @@ struct CurveGraph: View {
             let place = place(curve.points[index], in: size)
             // A new point goes to the finger, and one that was there stays until the finger moves.
             offset = CGSize(width: place.x - touch.startLocation.x, height: place.y - touch.startLocation.y)
-            if abs(offset.height) > Self.reach { offset = .zero }
+            if abs(offset.height) > reach { offset = .zero }
             held = index
         }
         guard let held, touch.translation != .zero || offset == .zero else { return }
@@ -132,7 +140,7 @@ struct CurveGraph: View {
 
     private func end(_ touch: DragGesture.Value) {
         defer { held = nil }
-        guard let held, hypot(touch.translation.width, touch.translation.height) < 8 else { return lastTap = nil }
+        guard let held, hypot(touch.translation.width, touch.translation.height) < 8 / scale else { return lastTap = nil }
         if let lastTap, lastTap.index == held, Date.now.timeIntervalSince(lastTap.at) < 0.45, curve.canRemove(held) {
             curve.remove(held)
             self.lastTap = nil

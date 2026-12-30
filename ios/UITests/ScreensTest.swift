@@ -805,6 +805,20 @@ final class ScreensTest: XCTestCase {
         XCTAssertEqual(blue.value as? String, "3 points")
         Thread.sleep(forTimeInterval: 2)
         shot("91-blue-curve")
+        // Growing is one movement: the box, its lines and its points together.
+        let small = blue.frame.width
+        app.buttons["Make the curve larger"].tap()
+        for part in 1...3 { shot("91-curve-grows-\(part)") }
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertGreaterThan(blue.frame.width, small * 1.4)
+        // A point is where the finger is, at this size too.
+        blue.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.3))
+            .press(forDuration: 0.1, thenDragTo: blue.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.45)))
+        XCTAssertEqual(blue.value as? String, "4 points")
+        shot("91-large-curve")
+        app.buttons["Undo"].tap()
+        app.buttons["Make the curve smaller"].tap()
+        XCTAssertEqual(blue.value as? String, "3 points")
 
         // One step back takes the blue curve away, and one forward brings it back.
         app.buttons["Undo"].tap()
