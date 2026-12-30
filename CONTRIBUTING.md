@@ -15,6 +15,7 @@ Open an issue before you start, so we can agree on the change.
 
 Sunpier may be sold on the App Store later, while its [license](LICENSE.md) doesn't let others make money from the code. So by sending a change, you confirm that you wrote it, and you allow it to be used in every version of Sunpier, including paid ones.
 
+- [design/brand](design/brand/README.md) says which colors, fonts, icons and words to use. Follow it for anything people see.
 - [docs/app.md](docs/app.md) explains how the app works, and [docs/cameras.md](docs/cameras.md) how the cameras do.
 - You need a Mac with Xcode 26 and [XcodeGen](https://github.com/yonaskolb/XcodeGen). Run `xcodegen` in `ios/` to make the project.
 - Run the tests in `ios/CameraKit` with `swift test`. GitHub runs them for each pull request, together with the screen tests against simulated cameras.
