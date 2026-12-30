@@ -1,3 +1,4 @@
+import { SOCIALS } from "#/lib/links";
 import { m } from "#/paraglide/messages";
 import { getLocale, type Locale, localizeHref } from "#/paraglide/runtime";
 
@@ -46,6 +47,7 @@ export function about() {
 				"@type": "MobileApplication",
 				name: "Sunpier",
 				url: SITE,
+				sameAs: Object.values(SOCIALS),
 				description: m.site_description(),
 				image: `${SITE}/apple-touch-icon.png`,
 				operatingSystem: "iOS 26",

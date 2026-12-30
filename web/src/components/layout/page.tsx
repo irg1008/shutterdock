@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
 import { Dot, Letters, WORD } from "#/components/logo";
+import { SOCIALS } from "#/lib/links";
 import { cn } from "#/lib/utils";
 import { m } from "#/paraglide/messages";
 
@@ -62,6 +63,11 @@ export function Footer({ children }: { children?: ReactNode }) {
 				<a className={link} href="/source">
 					{m.footer_source()}
 				</a>
+				{Object.entries(SOCIALS).map(([name, address]) => (
+					<a key={name} className={link} href={address} rel="me">
+						{name}
+					</a>
+				))}
 				<p className="flex min-h-11 items-center text-dim">{m.footer_note()}</p>
 			</div>
 			<div className="shell mt-9 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
