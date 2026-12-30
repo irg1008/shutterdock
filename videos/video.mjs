@@ -20,7 +20,7 @@ export function ffmpeg(...options) {
 
 export const frameName = (folder, frame) => join(folder, `${String(frame).padStart(5, "0")}.jpg`);
 
-/** What Apple asks for, and social media takes too: H.264 High at 10 to 12 Mbps, and stereo sound, which is silent for now. */
+/** What Apple asks for: H.264 High at 10 to 12 Mbps, and stereo sound, which is silent for now. */
 export function encode(folder, level, out) {
 	ffmpeg(
 		...["-framerate", String(FPS), "-i", join(folder, "%05d.jpg")],

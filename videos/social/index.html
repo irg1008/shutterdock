@@ -1,0 +1,195 @@
+<!doctype html>
+<!-- One photo in four words, for TikTok, Reels and Shorts. social.mjs adds the assets and renders it with HyperFrames. -->
+<html
+	lang="en"
+	data-composition-variables='[
+		{"id": "shot", "type": "string", "label": "shot", "default": "Shot."},
+		{"id": "sent", "type": "string", "label": "sent", "default": "Sent."},
+		{"id": "sent_sub", "type": "string", "label": "sent_sub", "default": "Full size, straight from the camera."},
+		{"id": "new_photos", "type": "string", "label": "new_photos", "default": "New photos"},
+		{"id": "edited", "type": "string", "label": "edited", "default": "Edited."},
+		{"id": "light", "type": "string", "label": "light", "default": "Light, where you want it."},
+		{"id": "posted", "type": "string", "label": "posted", "default": "Posted."},
+		{"id": "posted_sub", "type": "string", "label": "posted_sub", "default": "And you&#39;ll remember where."},
+		{"id": "end", "type": "string", "label": "end", "default": "From camera to post."},
+		{"id": "beta", "type": "string", "label": "beta", "default": "Join the beta at sunpier.app"},
+		{"id": "pro", "type": "string", "label": "pro", "default": "Film looks are part of Pro"},
+		{"id": "word_size", "type": "string", "label": "word_size", "default": "236px"}
+	]'
+>
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=1080, height=1920" />
+		<title>Sunpier, from camera to post</title>
+		<script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+		<style>
+			@font-face { font-family: Funnel; src: url(assets/funnel.woff2); font-weight: 300 800; }
+			* { box-sizing: border-box; margin: 0; }
+			body { background: #14100c; }
+			#root { position: relative; width: 1080px; height: 1920px; overflow: hidden; background: #14100c; color: #fff3e0; font-family: Funnel, sans-serif; }
+			.clip { position: absolute; inset: 0; overflow: hidden; }
+			.full { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 62% 40%; }
+			.word { position: absolute; left: 76px; top: 236px; height: 212px; display: flex; align-items: flex-end; font-size: var(--word_size, 236px); font-weight: 650; line-height: 0.9; letter-spacing: -0.045em; }
+			.sub { position: absolute; left: 86px; top: 482px; font-size: 50px; font-weight: 500; line-height: 1.15; letter-spacing: -0.01em; }
+			.shade { position: absolute; inset: 0; background: linear-gradient(rgb(14 11 8 / 0.74), rgb(14 11 8 / 0.38) 32%, transparent 52%); }
+			.ink { color: #1b0e04; }
+
+			.corner { position: absolute; width: 110px; height: 110px; border: 0 solid #fff; }
+			#focus { position: absolute; left: 590px; top: 530px; width: 210px; height: 210px; border: 7px solid #fff; border-radius: 18px; }
+			#meter { position: absolute; left: 200px; right: 200px; bottom: 372px; display: flex; justify-content: space-between; font-size: 46px; font-weight: 600; text-shadow: 0 0 18px rgb(0 0 0 / 0.7); }
+			.blade { position: absolute; left: 0; width: 100%; height: 50%; background: #060504; }
+
+			#camera { position: absolute; left: 110px; top: 600px; width: 860px; height: 500px; border-radius: 58px; background: #25201b; }
+			#camera::before { content: ""; position: absolute; left: 70px; top: -38px; width: 230px; height: 60px; border-radius: 26px; background: #25201b; }
+			#lcd { position: absolute; left: 44px; top: 44px; width: 560px; height: 412px; border-radius: 20px; object-fit: cover; object-position: 62% 40%; }
+			#dial { position: absolute; right: 62px; top: 170px; width: 142px; height: 142px; border-radius: 50%; border: 26px solid #3b342d; }
+			.button { position: absolute; right: 112px; width: 42px; height: 42px; border-radius: 50%; background: #3b342d; }
+			#phone { position: absolute; left: 320px; top: 1160px; width: 440px; height: 906px; border: 16px solid #0b0a0a; border-radius: 70px; background: #fff; box-shadow: 0 0 0 3px #55504a, 0 50px 110px rgb(60 26 0 / 0.4); }
+			#phone p { position: absolute; left: 28px; top: 58px; font-size: 46px; font-weight: 650; color: #111; }
+			.tile { position: absolute; width: 132px; height: 132px; border-radius: 4px; background: url(assets/gallery.webp) 0 0 / 404.1px auto; }
+
+			#glow, #ring { position: absolute; left: 0; top: 0; }
+			#glow { mix-blend-mode: screen; }
+			#glow i { position: absolute; left: -900px; top: -900px; width: 1800px; height: 1800px; border-radius: 50%; background: radial-gradient(closest-side, rgb(255 244 214), rgb(255 214 140 / 0.86) 7%, rgb(255 170 70 / 0.42) 30%, transparent 85%); }
+			#ring i { position: absolute; left: -62px; top: -62px; width: 124px; height: 124px; border-radius: 50%; border: 8px solid #fff; box-shadow: 0 0 0 2px rgb(0 0 0 / 0.3); }
+
+			#print { position: absolute; left: 150px; top: 640px; width: 780px; height: 1010px; padding: 34px 34px 0; background: #fff; color: #111; text-align: center; box-shadow: 0 60px 120px rgb(80 34 0 / 0.35); }
+			#print img { display: block; width: 712px; height: 790px; object-fit: cover; object-position: 62% 50%; }
+			#print b { display: block; margin-top: 36px; font-size: 42px; font-weight: 650; }
+			#print div { display: flex; justify-content: center; gap: 26px; margin-top: 12px; font-size: 32px; color: #595959; }
+
+			#logo { position: absolute; left: 110px; top: 690px; width: 860px; overflow: visible; }
+			.line { position: absolute; left: 0; right: 0; text-align: center; font-weight: 600; }
+		</style>
+	</head>
+	<body>
+		<div id="root" data-composition-id="main" data-start="0" data-duration="13" data-width="1080" data-height="1920">
+			<section id="scene-shot" class="clip" data-start="0" data-duration="2" data-track-index="0">
+				<img id="shot-photo" class="full" src="assets/original.webp" alt="" />
+				<div class="shade"></div>
+				<div class="corner" style="left: 60px; top: 160px; border-width: 7px 0 0 7px"></div>
+				<div class="corner" style="right: 60px; top: 160px; border-width: 7px 7px 0 0"></div>
+				<div class="corner" style="left: 60px; bottom: 360px; border-width: 0 0 7px 7px"></div>
+				<div class="corner" style="right: 60px; bottom: 360px; border-width: 0 7px 7px 0"></div>
+				<div id="focus"></div>
+				<div id="meter"><span>1/500</span><span>ƒ/5.6</span><span>ISO 200</span></div>
+				<h1 class="word" data-var-text="shot">Shot.</h1>
+				<div id="blade-top" class="blade" style="top: 0"></div>
+				<div id="blade-low" class="blade" style="bottom: 0"></div>
+			</section>
+
+			<section id="scene-sent" class="clip ink" style="background: #ffe9cc" data-start="2" data-duration="2.5" data-track-index="0">
+				<h1 class="word" data-var-text="sent">Sent.</h1>
+				<p class="sub" data-var-text="sent_sub">Full size, straight from the camera.</p>
+				<div id="phone"><p data-var-text="new_photos">New photos</p></div>
+				<div class="tile" id="tile0" style="background: url(assets/original.webp) 62% 40% / cover"></div>
+				<div class="tile" id="tile1" style="background-position: -0.5px -160.0px"></div>
+				<div class="tile" id="tile2" style="background-position: -135.8px -160.0px"></div>
+				<div class="tile" id="tile3" style="background-position: -271.5px -160.0px"></div>
+				<div class="tile" id="tile4" style="background-position: -0.5px -295.8px"></div>
+				<div class="tile" id="tile5" style="background-position: -135.8px -295.8px"></div>
+				<div class="tile" id="tile6" style="background-position: -0.5px -431.0px"></div>
+				<div class="tile" id="tile7" style="background-position: -0.5px -614.2px"></div>
+				<div class="tile" id="tile8" style="background-position: -135.8px -614.2px"></div>
+				<div id="camera">
+					<img id="lcd" src="assets/original.webp" alt="" />
+					<div class="button" style="top: 70px"></div>
+					<div id="dial"></div>
+					<div class="button" style="bottom: 70px"></div>
+				</div>
+			</section>
+
+			<section id="scene-edited" class="clip" data-start="4.5" data-duration="4" data-track-index="0">
+				<img class="full" src="assets/original.webp" alt="" />
+				<img id="look0" class="full look" src="assets/harbor.webp" alt="" />
+				<img id="look1" class="full look" src="assets/postcard.webp" alt="" />
+				<img id="look2" class="full look" src="assets/matinee.webp" alt="" />
+				<img id="look3" class="full look" src="assets/attic.webp" alt="" />
+				<img id="look4" class="full look" src="assets/daybreak.webp" alt="" />
+				<img id="look5" class="full look" src="assets/night-bus.webp" alt="" />
+				<img id="look6" class="full look" src="assets/newsprint.webp" alt="" />
+				<img id="look7" class="full look" src="assets/silver.webp" alt="" />
+				<div id="glow"><i></i></div>
+				<div class="shade"></div>
+				<div id="ring"><i></i></div>
+				<h1 class="word" data-var-text="edited">Edited.</h1>
+				<p id="name0" class="sub name">Harbor</p>
+				<p id="name1" class="sub name">Postcard</p>
+				<p id="name2" class="sub name">Matinee</p>
+				<p id="name3" class="sub name">Attic</p>
+				<p id="name4" class="sub name">Daybreak</p>
+				<p id="name5" class="sub name">Night Bus</p>
+				<p id="name6" class="sub name">Newsprint</p>
+				<p id="name7" class="sub name">Silver</p>
+				<p id="light" class="sub" data-var-text="light">Light, where you want it.</p>
+			</section>
+
+			<section id="scene-posted" class="clip ink" style="background: #ff8a2a" data-start="8.5" data-duration="2" data-track-index="0">
+				<h1 class="word" data-var-text="posted">Posted.</h1>
+				<p class="sub" data-var-text="posted_sub">And you'll remember where.</p>
+				<div id="print">
+					<img src="assets/harbor.webp" alt="" />
+					<b>Fujifilm X30</b>
+					<div><span>1/500 s</span><span>ƒ/5.6</span><span>ISO 200</span><span>7.1 mm</span></div>
+				</div>
+			</section>
+
+			<section id="scene-end" class="clip" data-start="10.5" data-duration="2.5" data-track-index="0">
+				<svg id="logo" viewBox="0 -820 3518 1030">
+					<path d="M24 -490Q24 -534 41 -572Q57 -610 86 -638Q114 -667 152 -684Q190 -700 234 -700H555V-560H234Q219 -560 207 -555Q194 -549 184 -540Q175 -530 169 -518Q164 -505 164 -490Q164 -476 169 -463Q175 -450 184 -440Q194 -431 207 -425Q219 -420 234 -420H374Q417 -420 456 -404Q494 -387 523 -359Q551 -330 568 -292Q584 -253 584 -210Q584 -167 568 -128Q551 -90 523 -62Q494 -33 456 -17Q417 0 374 0H63V-140H374Q389 -140 401 -146Q414 -151 424 -160Q433 -170 438 -183Q444 -195 444 -210Q444 -225 438 -237Q433 -250 424 -260Q414 -269 401 -274Q389 -280 374 -280H234Q190 -280 152 -296Q114 -313 86 -342Q57 -370 41 -408Q24 -447 24 -490ZM1046 -61Q1030 -46 1011 -33Q993 -21 973 -11Q953 -1 932 4Q911 10 889 10Q840 10 798 -7Q755 -24 723 -56Q691 -87 673 -133Q655 -178 655 -234V-523H788V-234Q788 -208 796 -187Q804 -166 817 -152Q831 -138 849 -130Q868 -123 889 -123Q909 -123 927 -133Q946 -142 959 -158Q973 -173 981 -193Q989 -213 989 -234V-523H1122V0H1090ZM1357 0H1224V-523H1256L1300 -472Q1332 -501 1373 -517Q1414 -533 1458 -533Q1506 -533 1548 -515Q1591 -497 1623 -465Q1654 -433 1673 -390Q1691 -347 1691 -299V0H1558V-299Q1558 -319 1550 -338Q1542 -356 1528 -370Q1515 -383 1497 -391Q1479 -399 1458 -399Q1437 -399 1418 -391Q1400 -383 1386 -370Q1373 -356 1365 -338Q1357 -319 1357 -299ZM1920 199H1786V-523H1818L1871 -460Q1889 -477 1911 -492Q1932 -507 1955 -518Q1979 -529 2003 -536Q2028 -542 2054 -542Q2109 -542 2157 -522Q2206 -502 2242 -466Q2279 -430 2300 -379Q2321 -328 2321 -266Q2321 -202 2300 -150Q2279 -99 2242 -63Q2206 -27 2157 -8Q2109 11 2054 11Q2036 11 2019 7Q2001 3 1985 -3Q1968 -10 1951 -18Q1935 -26 1920 -35ZM2187 -266Q2187 -299 2177 -326Q2166 -352 2148 -370Q2130 -389 2105 -398Q2081 -408 2054 -408Q2026 -408 2002 -398Q1978 -389 1960 -370Q1942 -352 1931 -326Q1921 -299 1921 -266Q1921 -234 1931 -208Q1942 -182 1960 -163Q1978 -145 2002 -134Q2026 -124 2054 -124Q2081 -124 2105 -134Q2130 -145 2148 -163Q2166 -182 2177 -208Q2187 -234 2187 -266ZM2529 0H2395V-523H2529ZM2838 -128Q2846 -125 2854 -125Q2862 -124 2870 -124Q2889 -124 2907 -129Q2925 -135 2941 -145Q2957 -155 2969 -169Q2982 -184 2990 -201L3087 -103Q3069 -77 3045 -56Q3021 -35 2992 -20Q2964 -5 2933 2Q2902 10 2870 10Q2814 10 2766 -11Q2717 -31 2681 -68Q2645 -104 2624 -155Q2603 -206 2603 -266Q2603 -328 2624 -379Q2645 -431 2681 -467Q2717 -503 2766 -523Q2814 -543 2870 -543Q2902 -543 2934 -535Q2965 -527 2993 -513Q3021 -498 3045 -477Q3070 -456 3088 -429ZM2907 -403Q2897 -406 2888 -407Q2879 -408 2870 -408Q2842 -408 2818 -398Q2794 -388 2776 -370Q2758 -351 2748 -325Q2738 -299 2738 -266Q2738 -259 2739 -250Q2739 -240 2741 -231Q2743 -221 2745 -212Q2748 -204 2751 -197ZM3289 0H3155V-523H3188L3231 -461Q3264 -490 3305 -506Q3346 -522 3390 -522H3507V-389H3390Q3369 -389 3350 -381Q3332 -374 3318 -360Q3304 -346 3296 -328Q3289 -309 3289 -288Z" fill="#fff3e0" />
+					<circle id="dot" cx="2461.7" cy="-707.9" r="100" fill="#ff7a1a" />
+				</svg>
+				<p class="line" style="top: 1010px; font-size: 62px" data-var-text="end">From camera to post.</p>
+				<p id="beta" class="line" style="top: 1106px; font-size: 48px; color: #ff7a1a" data-var-text="beta">Join the beta at sunpier.app</p>
+				<p id="pro" class="line" style="top: 1192px; font-size: 36px; font-weight: 500; color: #b9aa97" data-var-text="pro">Film looks are part of Pro</p>
+			</section>
+		</div>
+
+		<script>
+			window.__timelines = window.__timelines || {};
+			const video = gsap.timeline({ paused: true });
+
+			// Shot: the focus finds the peak and the shutter closes.
+			video.fromTo("#shot-photo", { scale: 1.08 }, { scale: 1, duration: 2, ease: "none" }, 0);
+			video.fromTo("#focus", { scale: 1.7 }, { scale: 1, duration: 0.45, ease: "power3.out" }, 0.35);
+			video.set("#focus", { borderColor: "#ff7a1a" }, 0.85);
+			video.fromTo("#blade-top", { yPercent: -100 }, { yPercent: 0, duration: 0.1, ease: "power2.in" }, 1.4);
+			video.fromTo("#blade-low", { yPercent: 100 }, { yPercent: 0, duration: 0.1, ease: "power2.in" }, 1.4);
+			video.to("#blade-top", { yPercent: -100, duration: 0.13, ease: "power2.out" }, 1.56);
+			video.to("#blade-low", { yPercent: 100, duration: 0.13, ease: "power2.out" }, 1.56);
+
+			// Sent: the photos drop out of the camera, and each one finds its place on the phone.
+			video.from("#camera", { y: 70, duration: 0.5, ease: "power3.out" }, 2);
+			video.from("#phone", { y: 300, duration: 0.55, ease: "power3.out" }, 2);
+			for (let i = 0; i < 9; i++) {
+				const x = 337 + (i % 3) * 137;
+				const y = 1310 + Math.floor(i / 3) * 137;
+				const at = 2.4 + i * 0.15;
+				video.set(`#tile${i}`, { x: 474, y: 880, scale: 1.7 }, 0);
+				video.to(`#tile${i}`, { x, duration: 0.42, ease: "power1.inOut" }, at);
+				video.to(`#tile${i}`, { y, scale: 1, duration: 0.42, ease: "power2.in" }, at);
+			}
+
+			// Edited: a look on every beat, then the light.
+			video.set(".look, .name, #light, #glow, #ring", { opacity: 0 }, 0);
+			for (let i = 0; i < 8; i++) {
+				const at = 4.75 + i * 0.25;
+				video.set(`#look${i}, #name${i}`, { opacity: 1 }, at);
+				video.set(`#name${i}`, { opacity: 0 }, at + 0.25);
+			}
+			video.set(".look", { opacity: 0 }, 6.75);
+			video.set("#look0, #light, #ring", { opacity: 1 }, 6.75);
+			video.to("#glow", { opacity: 1, duration: 0.2 }, 6.75);
+			video.set("#glow, #ring", { x: 900, y: 1180 }, 0);
+			video.to("#glow, #ring", { x: 250, duration: 1.35, ease: "power2.inOut" }, 6.95);
+			video.to("#glow, #ring", { y: 760, duration: 1.35, ease: "sine.inOut" }, 6.95);
+
+			// Posted: the print lands. Then the sun rises over the name.
+			video.fromTo("#print", { y: 260, rotation: 9, scale: 1.25 }, { y: 0, rotation: -3, scale: 1, duration: 0.5, ease: "back.out(1.4)" }, 8.5);
+			video.fromTo("#dot", { attr: { cy: 300 }, opacity: 0 }, { attr: { cy: -707.9 }, opacity: 1, duration: 0.6, ease: "power3.out" }, 10.5);
+			video.from("#beta", { opacity: 0, duration: 0.3 }, 11);
+			video.from("#pro", { opacity: 0, duration: 0.3 }, 11.2);
+			window.__timelines.main = video;
+		</script>
+	</body>
+</html>
