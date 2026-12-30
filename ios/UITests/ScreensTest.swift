@@ -112,8 +112,8 @@ final class ScreensTest: XCTestCase {
 
     private func allowPhotos() {
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-        let allow = springboard.buttons["Allow Full Access"]
-        // A new simulator always asks, but a busy one can take a while to show it.
+        let allow = springboard.buttons["Allow Full Access"].firstMatch
+        // iOS 27 lists the button twice. A new simulator always asks, but a busy one can take a while to show it.
         XCTAssert(allow.waitForExistence(timeout: 120))
         allow.tap()
     }
@@ -606,6 +606,9 @@ final class ScreensTest: XCTestCase {
         photos.element(boundBy: 1).tap()
         XCTAssertEqual(app.buttons["Edit"].value as? String, "Needs Pro")
         shot("110-pro-hook-on-edit")
+        // The hook stands on a dark circle at the corner of the icon.
+        let edit = app.buttons["Edit"].frame
+        XCTAssertLessThan(brightness(at: CGPoint(x: edit.midX + 11, y: edit.midY - 13)), 0.6)
         app.buttons["Edit"].tap()
         let buy = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Get Pro'")).firstMatch
         let price = app.descendants(matching: .any)["Pro price"].firstMatch
@@ -1174,6 +1177,36 @@ final class ScreensTest: XCTestCase {
         for _ in 0..<6 where !tile.exists || !tile.isHittable || search.exists && tile.frame.midY > search.frame.minY { app.swipeUp() }
         tile.tap()
         XCTAssert(app.buttons["\(name) layer"].waitForExistence(timeout: 10))
+    }
+
+    /// Isn't part of the usual run: how long saving takes, since the Photos service once kept some copies waiting (issue 2).
+    func testSavingManyCopies() {
+        app.launchArguments = []
+        app.launch()
+        app.tabBars.buttons["Library"].tap()
+        allowPhotos()
+        XCTAssert(app.buttons["Add iPhone photos"].waitForExistence(timeout: 20))
+        addFromIPhone([0])
+        var times: [Double] = []
+        for round in 1...15 {
+            XCTAssert(app.buttons["Edit"].waitForExistence(timeout: 30))
+            app.buttons["Edit"].tap()
+            waitUntilEnabled(app.buttons["Look Golden"])
+            app.buttons[round.isMultiple(of: 2) ? "Look Golden" : "Look Vivid"].tap()
+            waitUntilEnabled(app.buttons["Save"])
+            app.buttons["Save"].tap()
+            let choice = app.buttons["Save as a copy"]
+            XCTAssert(choice.waitForExistence(timeout: 10))
+            Thread.sleep(forTimeInterval: 1)
+            let start = Date.now
+            choice.tap()
+            XCTAssert(app.buttons["Cancel"].waitForNonExistence(timeout: 180), "Copy \(round) never ended, after \(times)")
+            times.append(Date.now.timeIntervalSince(start).rounded())
+            print("SAVED \(round) in \(times.last!) s")
+        }
+        // One that waits stands out from the others, however slow the computer is.
+        let usual = times.sorted()[times.count / 2]
+        XCTAssertLessThan(times.max()!, usual * 3 + 5, "\(times)")
     }
 
     /// Isn't part of the usual run: the pictures of the README, with the simulator's own photos in the cameras.
