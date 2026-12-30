@@ -228,7 +228,7 @@ struct PostScreen: View {
     /// iOS says that there is a link, but not which one, until it's pasted.
     nonisolated private static func hasCopiedLink() async -> Bool {
         await withCheckedContinuation { continuation in
-            UIPasteboard.general.detectPatterns(for: [.probableWebURL]) { @Sendable result in
+            UIPasteboard.general.detectPatterns(for: [\.probableWebURL]) { @Sendable result in
                 continuation.resume(returning: (try? result.get())?.isEmpty == false)
             }
         }

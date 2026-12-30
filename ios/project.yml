@@ -9,7 +9,6 @@ packages:
 settings:
   base:
     SWIFT_VERSION: "6.0"
-    TARGETED_DEVICE_FAMILY: "1"
 targets:
   Sunpier:
     type: application
@@ -29,6 +28,8 @@ targets:
         MARKETING_VERSION: "1.0.0"
         CURRENT_PROJECT_VERSION: "1"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        # Only here: XcodeGen adds the iPad to every target that does not say it itself.
+        TARGETED_DEVICE_FAMILY: "1"
         ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES: AppIconDark AppIconLight AppIconOcean
       configs:
         Debug:
@@ -72,6 +73,7 @@ targets:
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES
+        TARGETED_DEVICE_FAMILY: "1"
         PRODUCT_BUNDLE_IDENTIFIER: com.sunpier.app.uitests
 schemes:
   Sunpier:

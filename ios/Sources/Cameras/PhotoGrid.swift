@@ -77,18 +77,7 @@ struct PhotoGrid<Item, Cell: View>: View {
     @AppStorage(PhotosPerRow.key) private var perRow = PhotosPerRow.usual
     @ScaledMetric(relativeTo: .headline) private var titleHeight = 44.0
     @State private var width = 0.0
-    @State private var window = Window(top: 0, height: 900)
-
-    /// The part on screen. It changes in steps, so that scrolling a little costs nothing.
-    private struct Window: Equatable {
-        let top: Double
-        let height: Double
-
-        init(top: Double, height: Double) {
-            self.top = (top / 200).rounded(.down) * 200
-            self.height = (height / 200).rounded(.up) * 200
-        }
-    }
+    @State private var window = GridWindow(top: 0, height: 900)
 
     private struct Shown: Identifiable {
         let id: String
@@ -121,9 +110,9 @@ struct PhotoGrid<Item, Cell: View>: View {
                 }
             }
             .onGeometryChange(for: Double.self) { $0.size.width } action: { width = $0 }
-            .onGeometryChange(for: Window.self) { grid in
+            .onGeometryChange(for: GridWindow.self) { grid in
                 let part = grid.bounds(of: .scrollView(axis: .vertical))
-                return Window(top: Double(part?.minY ?? 0), height: Double(part?.height ?? 900))
+                return GridWindow(top: Double(part?.minY ?? 0), height: Double(part?.height ?? 900))
             } action: { window = $0 }
             .gesture(DragToSelect(isOn: selection != nil) { touch.start(at: $0, selected: selection?.wrappedValue ?? []) } moved: { point in
                 let order = { groups.flatMap { $0.items.map(name) } }
@@ -345,5 +334,16 @@ private struct DragToSelect: UIGestureRecognizerRepresentable {
             let place = pan.location(in: scroll)
             moved(CGPoint(x: place.x + way.width, y: place.y + way.height))
         }
+    }
+}
+
+/// The part on screen. It changes in steps, so that scrolling a little costs nothing.
+private struct GridWindow: Equatable {
+    let top: Double
+    let height: Double
+
+    init(top: Double, height: Double) {
+        self.top = (top / 200).rounded(.down) * 200
+        self.height = (height / 200).rounded(.up) * 200
     }
 }

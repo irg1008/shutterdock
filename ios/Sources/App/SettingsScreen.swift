@@ -12,7 +12,8 @@ struct SettingsScreen: View {
     /// Of the version. Enough of them open a secret look.
     @State private var taps = 0
 
-    private static let repository = "https://github.com/irg1008/shutterdock"
+    /// The website sends each of these on to where it lives, so that can change without a new version of the app.
+    private static let website = "https://sunpier.app"
     private static let support = "help@sunpier.app"
 
     var body: some View {
@@ -56,10 +57,10 @@ struct SettingsScreen: View {
                         }
                         .contextMenu { Button("Copy", systemImage: "document.on.document") { UIPasteboard.general.string = Self.support } }
                     }
-                    link("What's new", "sparkles", "/releases")
-                    link("Which cameras work", "camera", "/blob/main/CAMERAS.md")
-                    link("Tell us about your camera", "checkmark.seal", "/issues/new?template=camera.yml")
-                    link("Report a problem", "ladybug", "/issues/new?template=bug.yml")
+                    link("What's new", "sparkles", "/new")
+                    link("Which cameras work", "camera", "/cameras")
+                    link("Tell us about your camera", "checkmark.seal", "/camera-report")
+                    link("Report a problem", "ladybug", "/problem")
                 }
                 Section {
                     Label("Your photos stay on your iPhone", systemImage: "hand.raised")
@@ -69,7 +70,7 @@ struct SettingsScreen: View {
                     Text("\(appName) has no account, no ads and no tracking. It only talks to your cameras, over their own wifi, and to Apple if you buy something. Photos leave your iPhone only when you share them.")
                 }
                 Section {
-                    link("Source code and license", "chevron.left.forwardslash.chevron.right", "")
+                    link("Source code and license", "chevron.left.forwardslash.chevron.right", "/source")
                 } header: {
                     Text("About")
                 } footer: {
@@ -135,7 +136,7 @@ struct SettingsScreen: View {
     }
 
     @ViewBuilder private func link(_ title: LocalizedStringKey, _ symbol: String, _ path: String) -> some View {
-        if let page = URL(string: Self.repository + path) {
+        if let page = URL(string: Self.website + path) {
             Link(destination: page) { Label(title, systemImage: symbol) }
         }
     }
