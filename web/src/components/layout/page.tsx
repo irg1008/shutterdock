@@ -10,7 +10,7 @@ export function Menu({ className }: { className?: string }) {
 	const link =
 		"flex min-h-12 items-center font-display text-[clamp(1.125rem,1.6vw,1.375rem)] font-semibold decoration-[3px] underline-offset-8 hover:underline aria-[current=page]:underline";
 	return (
-		<nav aria-label={m.nav()} className={cn("flex", className)}>
+		<nav aria-label={m.nav()} className={cn("flex gap-[clamp(1.125rem,3vw,2.5rem)]", className)}>
 			<Link to="/cameras" className={link}>
 				{m.nav_cameras()}
 			</Link>
@@ -30,7 +30,7 @@ export function Header({ dot }: { dot?: string }) {
 					<Dot {...(dot && { className: dot })} />
 				</svg>
 			</Link>
-			<Menu className="gap-[clamp(1.125rem,3vw,2.5rem)]" />
+			<Menu />
 		</header>
 	);
 }
@@ -61,9 +61,8 @@ export function Footer({ children }: { children?: ReactNode }) {
 				</a>
 				<p className="flex min-h-11 items-center text-dim">{m.footer_note()}</p>
 			</div>
-			{/* Ends at the line that the letters stand on. */}
-			<div className="shell mt-9">
-				<div className="relative mb-[-5.4%]">
+			<div className="shell mt-9 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+				<div className="relative">
 					<svg
 						role="img"
 						aria-label="Sunpier"

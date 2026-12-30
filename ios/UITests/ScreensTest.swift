@@ -646,6 +646,9 @@ final class ScreensTest: XCTestCase {
         harbor.tap()
         XCTAssert(price.waitForExistence(timeout: 30))
         shot("112-pro-sheet")
+        // Another look changes only the colors of the sample.
+        app.buttons["Try Postcard"].tap()
+        shot("112-pro-other-look")
         app.buttons["Restore purchases"].tap()
         let nothing = app.staticTexts["This Apple Account hasn't bought Pro."]
         XCTAssert(nothing.waitForExistence(timeout: 30))
@@ -673,6 +676,14 @@ final class ScreensTest: XCTestCase {
         app.buttons["Edit"].tap()
         XCTAssert(app.buttons["Photo 1 of 2"].waitForExistence(timeout: 30))
         XCTAssertFalse(buy.exists)
+
+        // Settings says how it was bought.
+        app.terminate()
+        app.launch()
+        XCTAssert(app.buttons["Settings"].waitForExistence(timeout: 30))
+        app.buttons["Settings"].tap()
+        XCTAssert(app.staticTexts["Paid once, yours forever"].waitForExistence(timeout: 30))
+        shot("114-pro-in-settings")
     }
 
     func testLooks() {
@@ -911,6 +922,15 @@ final class ScreensTest: XCTestCase {
         wait(for: [expectation(for: hasAuto, evaluatedWith: app.buttons["Auto"])], timeout: 10)
         Thread.sleep(forTimeInterval: 3)
         shot("101-second-photo")
+        // The small pictures show this photo now.
+        app.buttons["Looks"].tap()
+        waitUntilEnabled(app.buttons["Look Golden"])
+        shot("101-second-looks")
+        app.buttons["Lens"].tap()
+        XCTAssert(app.buttons["Add an effect"].waitForExistence(timeout: 10))
+        shot("101-second-lens")
+        app.buttons["Adjust"].tap()
+        XCTAssert(app.buttons["Auto"].waitForExistence(timeout: 10))
         app.buttons["Undo"].tap()
         wait(for: [expectation(for: NSPredicate(format: "value == 'Off'"), evaluatedWith: app.buttons["Auto"])], timeout: 10)
         app.buttons["Redo"].tap()

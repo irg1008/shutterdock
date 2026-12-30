@@ -122,6 +122,10 @@ test("the example goes from the name to the app and back to the start", async ({
 	await scrollTo(5.2);
 	await expect.poll(() => opacity("Get every new photo.")).toBeGreaterThan(0.95);
 	await expect.poll(() => opacity("Pick your camera.")).toBe(0);
+	// The editor stands still beside its text before the looks take the photo over.
+	await scrollTo(6.4);
+	await expect.poll(() => opacity("Edit every detail.")).toBeGreaterThan(0.95);
+	await expect.poll(() => opacity("Get every new photo.")).toBe(0);
 	await scrollTo(20);
 	await page.getByRole("link", { name: "Back to the start" }).click();
 	await expect(page).toHaveURL(/:\d+\/$/);
@@ -193,6 +197,30 @@ test("the beta takes an email, also twice, and nothing else", async ({ page }) =
 	}
 	await page.getByRole("button", { name: "Close" }).click();
 	await expect(page.getByRole("dialog")).toBeHidden();
+});
+
+test("the beta dialog stays above the keyboard", async ({ page }) => {
+	await open(page, "/");
+	await page.getByRole("button", { name: "Join the beta" }).first().click();
+	const dialog = page.getByRole("dialog");
+	await expect(dialog).toBeVisible();
+	// No browser here has a keyboard on the screen, so this says that one takes the lower part.
+	const free = await page.evaluate(() => {
+		const seen = window.visualViewport;
+		if (!seen) return 0;
+		const height = innerHeight * 0.62;
+		Object.defineProperty(seen, "height", { value: height });
+		seen.dispatchEvent(new Event("resize"));
+		return height;
+	});
+	await expect
+		.poll(async () => {
+			const box = await dialog.boundingBox();
+			return box ? Math.abs(box.y + box.height / 2 - free / 2) : 999;
+		})
+		.toBeLessThan(2);
+	const box = await dialog.boundingBox();
+	expect((box?.y ?? 0) + (box?.height ?? 999)).toBeLessThanOrEqual(free);
 });
 
 test.describe("with a browser in Spanish", () => {

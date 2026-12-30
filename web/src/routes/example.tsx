@@ -69,7 +69,8 @@ function useScroll() {
 const CAPTIONS = [
 	{ title: m.show_connect_title, text: m.show_connect, from: 3.8, to: 4.8 },
 	{ title: m.show_get_title, text: m.show_get, from: 4.8, to: 5.7 },
-	{ title: m.show_edit_title, text: m.show_edit, from: 6.65, to: 7.45, isOverPhoto: true },
+	{ title: m.show_tools_title, text: m.show_tools, from: 5.85, to: 6.95 },
+	{ title: m.show_edit_title, text: m.show_edit, from: 7.85, to: 8.65, isOverPhoto: true },
 ];
 
 const whole = "absolute inset-0 size-full object-cover object-[50%_42%]";
@@ -199,7 +200,11 @@ function Example() {
 
 				<div
 					className="absolute inset-0"
-					style={{ opacity: s.photo.opacity, clipPath: s.photo.clip }}
+					style={{
+						opacity: s.photo.opacity,
+						clipPath: s.photo.clip,
+						transform: `translate(${phone.shiftX}px, ${phone.shiftY}px)`,
+					}}
 				>
 					<img {...photo("original")} sizes="max(100vw, 92vh)" alt="" className={whole} />
 					<div className="absolute inset-0 bg-linear-to-t from-[rgb(8_10_8/0.6)] to-transparent to-70%" />

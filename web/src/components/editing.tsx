@@ -184,7 +184,7 @@ function Light() {
 						onKeyDown={(event) => step(event, (x, y) => move(x * 0.03, y * 0.03))}
 						className={cn(
 							grip,
-							"size-10 -translate-1/2 rounded-full border-3 border-white shadow-[0_0_0_1px_rgb(0_0_0/0.4)]",
+							"size-10 -translate-1/2 rounded-full border-3 border-white shadow-[0_0_0_1px_rgb(0_0_0/0.4)] after:size-18",
 						)}
 					/>
 				</div>

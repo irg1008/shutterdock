@@ -1731,6 +1731,16 @@
         }
       }
     },
+    "Ends on %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Termina el %@"
+          }
+        }
+      }
+    },
     "Everything" : {
       "localizations" : {
         "es" : {
@@ -3451,6 +3461,16 @@
         }
       }
     },
+    "Paid once, yours forever" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pagado una vez, tuyo para siempre"
+          }
+        }
+      }
+    },
     "Part to keep" : {
       "localizations" : {
         "es" : {
@@ -3957,6 +3977,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Se renueva cada año hasta que canceles"
+          }
+        }
+      }
+    },
+    "Renews on %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se renueva el %@"
           }
         }
       }
