@@ -1068,8 +1068,12 @@ final class ScreensTest: XCTestCase {
         let ours = apple.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Sunpier'")).firstMatch
         if !ours.waitForExistence(timeout: 20) { print(apple.debugDescription) }
         XCTAssert(ours.exists, "Photos doesn't list Sunpier")
-        ours.tap()
-        XCTAssert(app.wait(for: .runningForeground, timeout: 60))
+        // The list can still be moving, or a question about notifications can lie over it.
+        for _ in 0..<3 where app.state != .runningForeground {
+            if ours.exists { ours.tap() }
+            _ = app.wait(for: .runningForeground, timeout: 25)
+        }
+        XCTAssertEqual(app.state, .runningForeground)
         XCTAssert(app.buttons["Edit"].waitForExistence(timeout: 60))
         shot("112-shared-photo")
         // Only photos that were on the iPhone before can be removed without deleting them.

@@ -13,8 +13,8 @@ prepare "$clean"
 xcrun simctl shutdown "$clean"
 
 xcrun simctl list runtimes
-# Newer ones can ignore the pretend App Store, so buying is tested on iOS 26.2.
-older=$(xcrun simctl list runtimes | grep -oE 'com.apple.CoreSimulator.SimRuntime.iOS-26-2$' | tail -1)
+# Newer ones can ignore the pretend App Store, so buying is tested on iOS 26.2, or on 27.0 where that is the oldest.
+older=$(xcrun simctl list runtimes | grep -oE 'com.apple.CoreSimulator.SimRuntime.iOS-(26-2|27-0)$' | sort | head -1)
 failed=()
 run() {
   local test=$1
