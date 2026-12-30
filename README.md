@@ -71,7 +71,7 @@ With a free Apple ID, the app stops opening after 7 days. That is Apple's limit.
 - `ios/Sources` holds the SwiftUI screens.
 - `ios/Tests/fake_cameras.py` simulates all four cameras, so the whole app can be tested without one.
 - `camera-tests/` has one Python script per camera model, to learn how a real one behaves.
-- `design/` draws the logo and the app icons, and [design/brand](design/brand/README.md) is the brand guide.
+- `design/` draws the logo and the app icons, and [design/brand](design/brand/README.md) is the brand guide. After a change there, `bun scripts/brand.ts` in `web/` brings it to the website.
 - [docs/app.md](docs/app.md) explains what isn't obvious from the code.
 
 The bundle identifier is `com.sunpier.app`. Don't change it, or iOS will treat the update as a different app.
