@@ -44,8 +44,9 @@ export const terms: Record<Language, { title: string; body: ReactNode }> = {
 						Pro paid once stays yours. It never renews, and a price change never costs you anything.
 					</li>
 					<li>
-						We may add other plans later, with their own features and price. Pro doesn't include
-						them, whether you subscribe or paid once.
+						We may add a higher plan later, with its own features and price. Pro doesn't include it.
+						If you paid once for Pro, you get that plan at a lower yearly price than others, and
+						when you stop paying for it, you go back to the Pro you own.
 					</li>
 					<li>Refunds go through Apple.</li>
 				</ul>
@@ -103,8 +104,9 @@ export const terms: Record<Language, { title: string; body: ReactNode }> = {
 						nada.
 					</li>
 					<li>
-						Más adelante podemos añadir otros planes, con sus propias funciones y su precio. Pro no
-						los incluye, ni con suscripción ni pagado una vez.
+						Más adelante podemos añadir un plan superior, con sus propias funciones y su precio. Pro
+						no lo incluye. Si pagaste Pro una vez, tendrás ese plan por un precio anual más bajo que
+						los demás, y cuando dejes de pagarlo, vuelves al Pro que ya es tuyo.
 					</li>
 					<li>Los reembolsos se piden a Apple.</li>
 				</ul>
