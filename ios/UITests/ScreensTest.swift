@@ -1139,8 +1139,13 @@ final class ScreensTest: XCTestCase {
         shot("68-lens-search")
         // Leaves the search, which hides the Close button.
         app.searchFields.firstMatch.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 3) + "\n")
-        // The bar moves while the search closes, and a tap on it is lost until it stands still.
         Thread.sleep(forTimeInterval: 2)
+        // The search field's own button, on the right, is named Close too, and only leaves the search.
+        if app.buttons["Close"].firstMatch.frame.midX > app.frame.midX {
+            app.buttons["Close"].firstMatch.tap()
+            // The sheet shrinks to half the screen.
+            Thread.sleep(forTimeInterval: 2)
+        }
         for name in ["Cancel", "close"] where !app.buttons["Close"].firstMatch.isHittable && app.buttons[name].firstMatch.isHittable { app.buttons[name].firstMatch.tap() }
         app.buttons["Close"].firstMatch.tap()
         XCTAssert(app.navigationBars["Add an effect"].waitForNonExistence(timeout: 10))
