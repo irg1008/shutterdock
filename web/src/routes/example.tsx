@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { BetaButton } from "#/components/layout/beta-button";
-import { Boat, Dot, Letters, WORD } from "#/components/logo";
+import { Boat, Letters, WORD } from "#/components/logo";
 import { Button } from "#/components/ui/button";
 import { page } from "#/lib/page";
 import { LOOKS, photo } from "#/lib/photos";
@@ -87,19 +87,36 @@ function Example() {
 				className={cn("sticky top-0 h-lvh overflow-hidden", !state && "*:invisible")}
 				style={{ background: `color-mix(in oklab, var(--color-night) ${s.dark * 100}%, #ffe9cc)` }}
 			>
-				<svg
-					aria-hidden
-					className={cn("absolute inset-0 size-full", !s.word.isShown && "invisible")}
-				>
-					<g
-						transform={`translate(${s.word.x} ${s.word.y}) scale(${s.word.scale}) translate(${-WORD.dot.x} ${-WORD.dot.y})`}
-					>
-						<g opacity={s.dark}>
+				{s.word.isShown && (
+					<>
+						<svg
+							aria-hidden
+							viewBox={`0 ${-WORD.top} ${WORD.width} ${WORD.height}`}
+							className={cn("absolute", s.word.isWhole && "morph-name")}
+							style={{
+								opacity: s.dark,
+								left: s.word.x - WORD.dot.x * s.word.scale,
+								top: s.word.y - (WORD.dot.y + WORD.top) * s.word.scale,
+								width: WORD.width * s.word.scale,
+								height: WORD.height * s.word.scale,
+							}}
+						>
 							<Letters />
-						</g>
-						<Dot />
-					</g>
-				</svg>
+						</svg>
+						<div
+							className={cn(
+								"absolute -translate-1/2 rounded-full bg-sun",
+								s.word.isWhole && "morph-dot",
+							)}
+							style={{
+								left: s.word.x,
+								top: s.word.y,
+								width: 2 * WORD.dot.radius * s.word.scale,
+								height: 2 * WORD.dot.radius * s.word.scale,
+							}}
+						/>
+					</>
+				)}
 
 				<div
 					className="absolute inset-0"
@@ -122,7 +139,7 @@ function Example() {
 						}}
 					>
 						<div
-							className="absolute overflow-hidden"
+							className={cn("absolute overflow-hidden", screen.app === 1 && "invisible")}
 							style={{ inset: phone.bezel, borderRadius: phone.radius - phone.bezel }}
 						>
 							<img
@@ -148,7 +165,9 @@ function Example() {
 					<div
 						className={cn(
 							place,
-							"overflow-hidden bg-linear-150 from-[#ff9a2b] to-[#f2541a] text-cream",
+							"overflow-hidden text-cream",
+							// The logo's color would show as a thin line around the app.
+							screen.app < 1 ? "bg-linear-150 from-[#ff9a2b] to-[#f2541a]" : "bg-[#0b0a0a]",
 						)}
 						style={{
 							width: screen.width,

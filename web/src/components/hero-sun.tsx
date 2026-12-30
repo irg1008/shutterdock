@@ -131,7 +131,7 @@ export function Sun() {
 	return (
 		<div className="hero-name sink">
 			<div className="hero-dot">
-				<div className="size-full rounded-full bg-sun" />
+				<div className="morph-dot size-full rounded-full bg-sun" />
 			</div>
 		</div>
 	);
@@ -141,7 +141,7 @@ export function Sun() {
 export function Flare(handle: ReturnType<typeof useSun>[1]) {
 	return (
 		<>
-			<div aria-hidden className="hero-name sink pointer-events-none mix-blend-screen">
+			<div aria-hidden className="hero-name sink morph-flare pointer-events-none mix-blend-screen">
 				<div className="flare hero-dot">
 					<div className="absolute top-1/2 left-1/2 size-[58cqw] min-h-120 min-w-120 -translate-1/2 bg-[radial-gradient(closest-side,rgb(255_236_200/0.95)_0,rgb(255_190_110/0.6)_8%,rgb(255_150_60/0.26)_28%,rgb(255_130_40/0.08)_60%,transparent)]" />
 					<div className="absolute top-1/2 left-1/2 h-[0.5cqw] w-[95cqw] -translate-1/2 bg-[radial-gradient(closest-side,rgb(255_214_160/0.75),transparent)]" />

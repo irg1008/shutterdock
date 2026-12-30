@@ -23,7 +23,6 @@
 
 	html {
 		@apply bg-night;
-		scroll-behavior: smooth;
 	}
 
 	body {
@@ -110,6 +109,20 @@
 	syntax: "<number>";
 	inherits: true;
 	initial-value: 1;
+}
+
+/* Darkens the lower part for the text. */
+.hero-shade {
+	position: absolute;
+	top: calc(var(--height) * 0.45);
+	width: 100%;
+	height: calc(var(--height) * 0.55);
+	background: linear-gradient(to top, rgb(10 13 9 / 0.82), transparent);
+}
+
+.hero-land-shade {
+	aspect-ratio: 1400 / 1531;
+	mask: url("/photos/front.webp") 0 0 / 100% 100%;
 }
 
 .hero-photo {
@@ -215,8 +228,111 @@
 	}
 }
 
+/* Between the first screen and the example only the name moves. The rest keeps its place in front of it or behind. */
+.morph-name {
+	view-transition-name: name;
+}
+
+.morph-dot {
+	view-transition-name: dot;
+}
+
+.morph-land {
+	view-transition-name: land;
+}
+
+.morph-flare {
+	view-transition-name: flare;
+}
+
+.morph-words {
+	view-transition-name: words;
+}
+
+/* One picture as a whole fades without anything shining through. */
+:active-view-transition-type(footer, fade) .hero * {
+	view-transition-name: none;
+}
+
+:active-view-transition-type(footer) {
+	& .foot-name {
+		view-transition-name: name;
+	}
+
+	& .foot-dot {
+		view-transition-name: dot;
+	}
+}
+
+::view-transition-group(*) {
+	animation-duration: 0.75s;
+	animation-timing-function: cubic-bezier(0.6, 0, 0.15, 1);
+}
+
+/* The layers of the first screen go dark together, since fading would let each shine through the next.
+   Only the mountains also dissolve: the photo behind has the same ones, and the name comes in front. */
+@keyframes set {
+	60% {
+		filter: brightness(0.07);
+		opacity: 1;
+	}
+	to {
+		filter: brightness(0.07);
+		opacity: 0;
+	}
+}
+
+@keyframes dissolve {
+	60%,
+	to {
+		filter: brightness(0.07);
+		opacity: 0;
+	}
+}
+
+:active-view-transition-type(sunset) {
+	&::view-transition-old(root),
+	&::view-transition-old(land),
+	&::view-transition-old(flare),
+	&::view-transition-old(words) {
+		animation: 0.75s ease-in-out both set;
+		mix-blend-mode: normal;
+	}
+
+	&::view-transition-old(land) {
+		animation-name: dissolve;
+	}
+
+	&::view-transition-new(root) {
+		animation-delay: 0.3s;
+		animation-duration: 0.45s;
+		mix-blend-mode: normal;
+	}
+}
+
+:active-view-transition-type(sunrise) {
+	&::view-transition-new(root),
+	&::view-transition-new(land),
+	&::view-transition-new(flare),
+	&::view-transition-new(words) {
+		animation: 0.75s ease-in-out reverse both set;
+		mix-blend-mode: normal;
+	}
+
+	&::view-transition-new(land) {
+		animation-name: dissolve;
+	}
+
+	&::view-transition-old(root) {
+		animation-duration: 0.45s;
+		mix-blend-mode: normal;
+	}
+}
+
 @media (prefers-reduced-motion: reduce) {
-	html {
-		scroll-behavior: auto;
+	::view-transition-group(*),
+	::view-transition-old(*),
+	::view-transition-new(*) {
+		animation: none !important;
 	}
 }

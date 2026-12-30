@@ -66,7 +66,7 @@ export function scene(at: number, width: number, height: number) {
 		/** How much of the dark background is left. The letters go with it, since they are as light as what comes. */
 		dark: at < 7.5 ? 1 - ease(at, 0.95, 1.6) : 1,
 		hint: 1 - ease(at, 0.05, 0.3),
-		word: { x, y, scale, isShown: at < 1.9 || at > 8.4 },
+		word: { x, y, scale, isShown: at < 1.9 || at > 8.4, isWhole: depth < 0.5 },
 		phone: {
 			isShown: at > 1.4 && at < 7,
 			x: left,

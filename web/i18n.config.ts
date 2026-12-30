@@ -6,6 +6,8 @@ export const i18n: CompilerOptions = {
 	outdir: "./src/paraglide",
 	strategy: ["url", "baseLocale"],
 	emitTsDeclarations: true,
+	// By default Vite writes other files here than compile() does, and each would break the site for the other.
+	outputStructure: "message-modules",
 	urlPatterns: [
 		{
 			pattern: "/:path(.*)?",

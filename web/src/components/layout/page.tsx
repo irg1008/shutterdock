@@ -61,15 +61,20 @@ export function Footer({ children }: { children?: ReactNode }) {
 				</a>
 				<p className="flex min-h-11 items-center text-dim">{m.footer_note()}</p>
 			</div>
-			<svg
-				role="img"
-				aria-label="Sunpier"
-				viewBox={`0 -820 ${WORD.width} 830`}
-				className="shell mt-9 block h-auto"
-			>
-				<Letters />
-				<Dot />
-			</svg>
+			{/* Ends at the line that the letters stand on. */}
+			<div className="shell mt-9">
+				<div className="relative mb-[-5.4%]">
+					<svg
+						role="img"
+						aria-label="Sunpier"
+						viewBox={`0 ${-WORD.top} ${WORD.width} ${WORD.height}`}
+						className="foot-name block h-auto w-full"
+					>
+						<Letters />
+					</svg>
+					<div className="foot-dot absolute top-[1.18%] left-[67.13%] aspect-square w-[5.686%] rounded-full bg-sun" />
+				</div>
+			</div>
 		</footer>
 	);
 }

@@ -40,9 +40,11 @@ function Hero() {
 					sizes={wide}
 					alt={m.photo_alt()}
 					fetchPriority="high"
+					decoding="sync"
 					className="hero-photo"
 				/>
-				<h1 className="hero-name sink">
+				<div className="hero-shade" />
+				<h1 className="hero-name sink morph-name">
 					<svg
 						role="img"
 						aria-label="Sunpier"
@@ -54,19 +56,25 @@ function Hero() {
 				</h1>
 				<Sun />
 				{/* The same photo without its sky, so that the name stands behind the mountains. */}
-				<img
-					draggable={false}
-					{...photo("front")}
-					sizes={wide}
-					data-land
-					alt=""
-					fetchPriority="high"
-					className="hero-photo pointer-events-none"
-				/>
-				<div className="pointer-events-none absolute inset-0 top-[45%] bg-linear-to-t from-[rgb(10_13_9/0.82)] to-transparent" />
+				<div className="morph-land pointer-events-none absolute inset-0 overflow-hidden">
+					<img
+						draggable={false}
+						{...photo("front")}
+						sizes={wide}
+						data-land
+						alt=""
+						fetchPriority="high"
+						decoding="sync"
+						className="hero-photo"
+					/>
+					{/* As dark as the photo behind, so that nobody sees them come and go. */}
+					<div className="hero-photo hero-land-shade">
+						<div className="hero-shade" />
+					</div>
+				</div>
 				<Flare {...handle} />
 				<Menu className="absolute inset-x-(--edge) top-4.5 justify-between text-[#17110b]" />
-				<div className="absolute inset-x-(--edge) bottom-[clamp(1.75rem,4vw,3.5rem)] flex flex-wrap items-end justify-between gap-x-15 gap-y-6">
+				<div className="morph-words absolute inset-x-(--edge) bottom-[clamp(1.75rem,4vw,3.5rem)] flex flex-wrap items-end justify-between gap-x-15 gap-y-6">
 					<p className="max-w-[11em] font-display text-[clamp(2.375rem,5vw,4.5rem)] leading-none font-semibold tracking-[-0.035em] text-balance">
 						{m.hero_title()}
 					</p>

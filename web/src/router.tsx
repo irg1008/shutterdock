@@ -5,6 +5,19 @@ import { deLocalizeUrl, localizeUrl } from "#/paraglide/runtime";
 
 import { routeTree } from "./routeTree.gen";
 
+/** Between the first screen and the example the name moves from one to the other. The styles say how, for each case. */
+function morph({ fromLocation, toLocation }: { fromLocation?: Place; toLocation: Place }) {
+	const [from, to] = [fromLocation?.pathname, toLocation.pathname];
+	if (from === "/" && to === "/example") {
+		return [window.scrollY < window.innerHeight / 2 ? "sunset" : "footer"];
+	}
+	if (from !== "/example" || to !== "/") return false;
+	// In the middle of the example there is no name that could move.
+	return [document.querySelector(".morph-name") ? "sunrise" : "fade"];
+}
+
+type Place = { pathname: string };
+
 export function getRouter() {
 	return createRouter({
 		routeTree,
@@ -15,6 +28,7 @@ export function getRouter() {
 		},
 		scrollRestoration: true,
 		defaultPreload: "intent",
+		defaultViewTransition: { types: morph },
 		defaultNotFoundComponent: NotFound,
 	});
 }
