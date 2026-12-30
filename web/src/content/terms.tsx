@@ -45,8 +45,8 @@ export const terms: Record<Language, { title: string; body: ReactNode }> = {
 					</li>
 					<li>
 						We may add a higher plan later, with its own features and price. Pro doesn't include it.
-						If you paid once for Pro, you get that plan at a lower yearly price than others, and
-						when you stop paying for it, you go back to the Pro you own.
+						If you paid once for Pro and try that plan, you go back to the Pro you own when you stop
+						paying for it.
 					</li>
 					<li>Refunds go through Apple.</li>
 				</ul>
@@ -105,8 +105,8 @@ export const terms: Record<Language, { title: string; body: ReactNode }> = {
 					</li>
 					<li>
 						Más adelante podemos añadir un plan superior, con sus propias funciones y su precio. Pro
-						no lo incluye. Si pagaste Pro una vez, tendrás ese plan por un precio anual más bajo que
-						los demás, y cuando dejes de pagarlo, vuelves al Pro que ya es tuyo.
+						no lo incluye. Si pagaste Pro una vez y pruebas ese plan, vuelves al Pro que ya es tuyo
+						cuando dejes de pagarlo.
 					</li>
 					<li>Los reembolsos se piden a Apple.</li>
 				</ul>
