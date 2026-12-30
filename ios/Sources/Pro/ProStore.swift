@@ -1,0 +1,106 @@
+import Foundation
+import Observation
+import StoreKit
+
+/// Whether this person has Pro. Apple keeps that with their Apple account, so the app needs no accounts of its own.
+@MainActor @Observable
+final class ProStore {
+    /// The install file on GitHub can't sell anything, so it comes without what is part of Pro.
+    #if FREE
+    static let isIncluded = false
+    #else
+    static let isIncluded = true
+    #endif
+    /// Apple never lets these change once they were used.
+    private static let foreverID = "sunpier.pro.forever"
+    private static let yearlyID = "sunpier.pro.yearly"
+    private static let ownedKey = "ownsPro"
+    private static let lockKey = "testsPro"
+
+    /// The launch offer, paid once. The yearly one takes over after its last day.
+    private(set) var forever: Product?
+    private(set) var yearly: Product?
+    /// From last time until Apple answers, so that nothing looks locked for a moment.
+    private(set) var isOwned = UserDefaults.standard.bool(forKey: ProStore.ownedKey)
+    /// Only versions from the App Store or TestFlight can sell Pro, so the others lock nothing. Tryout versions, which are never released, can turn it on in Settings.
+    var isLocking: Bool {
+        didSet { UserDefaults.standard.set(isLocking, forKey: Self.lockKey) }
+    }
+    /// The day it comes out in the App Store, set right before that version goes to Apple.
+    private static let launch: DateComponents? = nil
+    /// The launch offer lasts a month from that day.
+    let offerEnds: Date? = {
+        let calendar = Calendar(identifier: .gregorian)
+        return ProStore.launch.flatMap { calendar.date(from: $0) }.flatMap { calendar.date(byAdding: .month, value: 1, to: $0) }
+    }()
+
+    /// Once the offer is over it isn't shown anymore, even if Apple still sells it for a while.
+    var offered: Product? { offerEnds.map { Date.now < $0 } ?? true ? forever ?? yearly : yearly ?? forever }
+    var isLocked: Bool { isLocking && !isOwned }
+
+    /// What the sheet says about money. Nil until the App Store answers.
+    struct Price: Equatable {
+        let text: String
+        let isOnce: Bool
+        /// What it costs after the launch offer.
+        var later: String?
+    }
+
+    var price: Price? {
+        if let offered { return Price(text: offered.displayPrice, isOnce: offered.subscription == nil, later: yearly?.displayPrice) }
+        #if DEBUG || TRYOUT
+        // These versions can't always ask the App Store, and the sheet has to be judged with a price on it.
+        return Price(text: "$1.99", isOnce: true, later: "$4.99")
+        #else
+        return nil
+        #endif
+    }
+
+    init() {
+        var locks = false
+        #if DEBUG
+        locks = ProcessInfo.processInfo.environment["PRO"] != nil
+        #elseif STORE
+        locks = true
+        #elseif TRYOUT
+        locks = UserDefaults.standard.bool(forKey: Self.lockKey)
+        #endif
+        isLocking = locks
+        // Also what was bought on another device, approved by a parent, or refunded.
+        Task { [weak self] in
+            for await update in Transaction.updates {
+                if case .verified(let transaction) = update { await transaction.finish() }
+                await self?.refresh()
+            }
+        }
+        Task { await refresh() }
+    }
+
+    func locks(_ look: Look) -> Bool { look.group == .film && isLocked }
+
+    func load() async {
+        let products = (try? await Product.products(for: [Self.foreverID, Self.yearlyID])) ?? []
+        forever = products.first { $0.id == Self.foreverID }
+        yearly = products.first { $0.id == Self.yearlyID }
+    }
+
+    /// Throws when Apple's signature on the purchase isn't right.
+    func finish(_ purchase: VerificationResult<Transaction>) async throws {
+        try await purchase.payloadValue.finish()
+        await refresh()
+    }
+
+    func restore() async throws {
+        try await AppStore.sync()
+        await refresh()
+    }
+
+    private func refresh() async {
+        var owns = false
+        for await entitlement in Transaction.currentEntitlements {
+            if case .verified(let transaction) = entitlement, [Self.foreverID, Self.yearlyID].contains(transaction.productID) { owns = true }
+        }
+        isOwned = owns
+        UserDefaults.standard.set(owns, forKey: Self.ownedKey)
+    }
+}

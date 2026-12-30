@@ -11,6 +11,26 @@
         }
       }
     },
+    "%@ Pro" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Pro"
+          }
+        }
+      }
+    },
+    "%@ added to %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadido a %2$@: %1$@"
+          }
+        }
+      }
+    },
     "%@ can't be made from its RAW file on this iPhone. Choose RAW to get the original." : {
       "localizations" : {
         "es" : {
@@ -51,12 +71,12 @@
         }
       }
     },
-    "%@ has no account, no ads and no tracking. It only talks to your cameras, over their own wifi, and sends nothing to anyone. Photos leave your iPhone only when you share them." : {
+    "%@ has no account, no ads and no tracking. It only talks to your cameras, over their own wifi, and to Apple if you buy something. Photos leave your iPhone only when you share them." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ no tiene cuentas, anuncios ni rastreo. Solo habla con tus cámaras, por su propio wifi, y no envía nada a nadie. Las fotos solo salen de tu iPhone cuando tú las compartes."
+            "value" : "%@ no tiene cuentas, anuncios ni rastreo. Solo habla con tus cámaras, por su propio wifi, y con Apple si compras algo. Las fotos solo salen de tu iPhone cuando tú las compartes."
           }
         }
       }
@@ -127,6 +147,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Opciones de %@"
+          }
+        }
+      }
+    },
+    "%@ removed" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quitado: %@"
           }
         }
       }
@@ -541,6 +571,16 @@
         }
       }
     },
+    "All film looks · Batch editing" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todos los looks de película · Edición por lotes"
+          }
+        }
+      }
+    },
     "All looks" : {
       "localizations" : {
         "es" : {
@@ -651,6 +691,16 @@
         }
       }
     },
+    "Attic" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desván"
+          }
+        }
+      }
+    },
     "Auto" : {
       "localizations" : {
         "es" : {
@@ -687,6 +737,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Haces"
+          }
+        }
+      }
+    },
+    "Before and after" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antes y después"
           }
         }
       }
@@ -861,6 +921,26 @@
         }
       }
     },
+    "Change all %@ photos" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambiar las %@ fotos"
+          }
+        }
+      }
+    },
+    "Change all %lld photos" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambiar las %lld fotos"
+          }
+        }
+      }
+    },
     "Change what %@ may use there: Photos, and the local network to reach your cameras." : {
       "localizations" : {
         "es" : {
@@ -917,6 +997,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Quitar todos los cambios"
+          }
+        }
+      }
+    },
+    "Clear filters" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quitar criterios"
           }
         }
       }
@@ -1051,6 +1141,16 @@
         }
       }
     },
+    "Contact support" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contactar con soporte"
+          }
+        }
+      }
+    },
     "Contrast" : {
       "localizations" : {
         "es" : {
@@ -1087,6 +1187,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Coordenadas"
+          }
+        }
+      }
+    },
+    "Copy" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiar"
           }
         }
       }
@@ -1217,6 +1327,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Fluorescente blanco día"
+          }
+        }
+      }
+    },
+    "Daybreak" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Amanecer"
           }
         }
       }
@@ -1671,6 +1791,16 @@
         }
       }
     },
+    "Film" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Película"
+          }
+        }
+      }
+    },
     "Film simulation" : {
       "localizations" : {
         "es" : {
@@ -1901,6 +2031,26 @@
         }
       }
     },
+    "Get Pro" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Consigue Pro"
+          }
+        }
+      }
+    },
+    "Get Pro for %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Consigue Pro por %@"
+          }
+        }
+      }
+    },
     "Get all new" : {
       "localizations" : {
         "es" : {
@@ -2027,6 +2177,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Halo"
+          }
+        }
+      }
+    },
+    "Harbor" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Puerto"
           }
         }
       }
@@ -2221,16 +2381,6 @@
         }
       }
     },
-    "In another app" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "En otra app"
-          }
-        }
-      }
-    },
     "In the other app, open your post and choose Share, then Copy link." : {
       "localizations" : {
         "es" : {
@@ -2307,6 +2457,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Paisaje"
+          }
+        }
+      }
+    },
+    "Launch offer" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oferta de lanzamiento"
           }
         }
       }
@@ -2421,6 +2581,16 @@
         }
       }
     },
+    "Look" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filtro"
+          }
+        }
+      }
+    },
     "Look %@" : {
       "localizations" : {
         "es" : {
@@ -2471,12 +2641,42 @@
         }
       }
     },
+    "Make the curve larger" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ampliar la curva"
+          }
+        }
+      }
+    },
+    "Make the curve smaller" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reducir la curva"
+          }
+        }
+      }
+    },
     "Manual" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Manual"
+          }
+        }
+      }
+    },
+    "Matinee" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Matiné"
           }
         }
       }
@@ -2651,12 +2851,32 @@
         }
       }
     },
+    "Name of the app or site" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nombre de la app o web"
+          }
+        }
+      }
+    },
     "Name this look" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nombre del filtro"
+          }
+        }
+      }
+    },
+    "Needs Pro" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Necesita Pro"
           }
         }
       }
@@ -2691,6 +2911,16 @@
         }
       }
     },
+    "Newsprint" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Periódico"
+          }
+        }
+      }
+    },
     "Night" : {
       "localizations" : {
         "es" : {
@@ -2701,12 +2931,32 @@
         }
       }
     },
+    "Night Bus" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bus nocturno"
+          }
+        }
+      }
+    },
     "No access to Photos" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sin acceso a Fotos"
+          }
+        }
+      }
+    },
+    "No camera with you? Edit the photos you already have." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿No tienes la cámara a mano? Edita las fotos que ya tienes."
           }
         }
       }
@@ -2881,12 +3131,12 @@
         }
       }
     },
-    "Nothing here is \"%@\"." : {
+    "Nothing here fits all of these filters." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nada aquí coincide con \"%@\"."
+            "value" : "Nada aquí cumple todos estos criterios."
           }
         }
       }
@@ -2941,6 +3191,36 @@
         }
       }
     },
+    "Off, changes only go to the photo on screen. Each photo always keeps its own crop." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin marcar, los cambios solo van a la foto en pantalla. Cada foto conserva siempre su recorte."
+          }
+        }
+      }
+    },
+    "Offer ends %@. New buyers then pay %@ a year." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La oferta termina el %1$@. Después, quien compre pagará %2$@ al año."
+          }
+        }
+      }
+    },
+    "Offer for the first month after launch. New buyers then pay %@ a year." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oferta del primer mes tras el lanzamiento. Después, quien compre pagará %@ al año."
+          }
+        }
+      }
+    },
     "On" : {
       "localizations" : {
         "es" : {
@@ -2987,6 +3267,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "En este iPhone, abre Ajustes > Wi-Fi y únete a la red de la cámara. Si iOS dice que no hay internet, sigue conectado."
+          }
+        }
+      }
+    },
+    "One year" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un año"
+          }
+        }
+      }
+    },
+    "Only in the first month. Then %@ a year." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo durante el primer mes. Después, %@ al año."
           }
         }
       }
@@ -3181,6 +3481,16 @@
         }
       }
     },
+    "Pay once, keep it forever" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paga una vez, tuyo para siempre"
+          }
+        }
+      }
+    },
     "Photo" : {
       "localizations" : {
         "es" : {
@@ -3191,12 +3501,32 @@
         }
       }
     },
+    "Photo %lld of %lld" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Foto %lld de %lld"
+          }
+        }
+      }
+    },
     "Photo details" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Detalles de la foto"
+          }
+        }
+      }
+    },
+    "Photo options" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opciones de la foto"
           }
         }
       }
@@ -3231,6 +3561,16 @@
         }
       }
     },
+    "Photos and videos" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fotos y vídeos"
+          }
+        }
+      }
+    },
     "Photos couldn't open this photo." : {
       "localizations" : {
         "es" : {
@@ -3247,6 +3587,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Fotos de %@"
+          }
+        }
+      }
+    },
+    "Photos per row" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fotos por fila"
           }
         }
       }
@@ -3307,6 +3657,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Retrato"
+          }
+        }
+      }
+    },
+    "Postcard" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Postal"
           }
         }
       }
@@ -3521,6 +3881,16 @@
         }
       }
     },
+    "Remove filter: %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quitar criterio: %@"
+          }
+        }
+      }
+    },
     "Remove from %@" : {
       "localizations" : {
         "es" : {
@@ -3571,6 +3941,16 @@
         }
       }
     },
+    "Renews every year until you cancel" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se renueva cada año hasta que canceles"
+          }
+        }
+      }
+    },
     "Report a problem" : {
       "localizations" : {
         "es" : {
@@ -3597,6 +3977,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Restaurar una copia"
+          }
+        }
+      }
+    },
+    "Restore purchases" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restaurar compras"
           }
         }
       }
@@ -3687,6 +4077,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Brillo de la escena"
+          }
+        }
+      }
+    },
+    "Scroll handle" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Barra de desplazamiento"
+          }
+        }
+      }
+    },
+    "Search effects" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscar efectos"
           }
         }
       }
@@ -3917,6 +4327,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tipo de obturador"
+          }
+        }
+      }
+    },
+    "Silver" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plata"
           }
         }
       }
@@ -4221,6 +4641,16 @@
         }
       }
     },
+    "Terms" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Condiciones"
+          }
+        }
+      }
+    },
     "Tested" : {
       "localizations" : {
         "es" : {
@@ -4267,6 +4697,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Eso no era un enlace web. Copia antes el enlace de tu publicación."
+          }
+        }
+      }
+    },
+    "The App Store can't be reached right now. Try again later." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ahora no se puede conectar con el App Store. Inténtalo más tarde."
           }
         }
       }
@@ -4431,6 +4871,26 @@
         }
       }
     },
+    "The purchase waits for approval. Pro opens by itself once it's approved." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La compra espera aprobación. Pro se activa solo en cuanto se apruebe."
+          }
+        }
+      }
+    },
+    "This Apple Account hasn't bought Pro." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta cuenta de Apple no ha comprado Pro."
+          }
+        }
+      }
+    },
     "This file isn't a complete .cube LUT." : {
       "localizations" : {
         "es" : {
@@ -4451,12 +4911,12 @@
         }
       }
     },
-    "This is a 1D LUT, which only changes brightness. ShutterDock needs a 3D one." : {
+    "This is a 1D LUT, which only changes brightness. Sunpier needs a 3D one." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Este es un LUT 1D, que solo cambia el brillo. ShutterDock necesita uno 3D."
+            "value" : "Este es un LUT 1D, que solo cambia el brillo. Sunpier necesita uno 3D."
           }
         }
       }
@@ -4487,6 +4947,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Hoy"
+          }
+        }
+      }
+    },
+    "Try %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Probar %@"
           }
         }
       }
@@ -4551,6 +5021,16 @@
         }
       }
     },
+    "Type" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tipo"
+          }
+        }
+      }
+    },
     "Underwater" : {
       "localizations" : {
         "es" : {
@@ -4567,6 +5047,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Deshacer"
+          }
+        }
+      }
+    },
+    "Until %@. Then %@ a year." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hasta el %1$@. Después, %2$@ al año."
           }
         }
       }
@@ -4877,6 +5367,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Copiaste un enlace"
+          }
+        }
+      }
+    },
+    "You have Pro" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tienes Pro"
           }
         }
       }

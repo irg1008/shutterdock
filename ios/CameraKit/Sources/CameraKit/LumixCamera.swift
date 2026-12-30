@@ -168,7 +168,7 @@ actor LumixCamera: CameraSession {
     private func askForAccess(step: @Sendable (ConnectionStep) -> Void) async throws {
         for attempt in 0..<60 {
             let reply = try await command([
-                "mode": "accctrl", "type": "req_acc", "value": Self.deviceID, "value2": "ShutterDock",
+                "mode": "accctrl", "type": "req_acc", "value": Self.deviceID, "value2": "Sunpier",
             ])
             let code = reply.firstMatch(of: /<result>\s*(\w+)/).map { String($0.1) }
                 ?? reply.split(separator: ",").first.map(String.init) ?? ""

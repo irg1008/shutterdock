@@ -31,9 +31,9 @@ jobs:
         run: |
           run=$(gh run list --workflow ios.yml --branch main --event push --commit "$GITHUB_SHA" --status success --json databaseId --jq '.[0].databaseId // empty')
           [ -n "$run" ] || { echo "::error::The tests of this commit haven't passed on main"; exit 1; }
-          gh run download "$run" --name ShutterDock
+          gh run download "$run" --name Sunpier
       # Until the App Store version, every release is an early one.
       - name: Publish
         run: |
           case "$TAG" in v0.*) early=--prerelease ;; *) early= ;; esac
-          gh release create "$TAG" ShutterDock.ipa --verify-tag --title "ShutterDock ${TAG#v}" --notes-file notes.md $early
+          gh release create "$TAG" Sunpier.ipa --verify-tag --title "Sunpier ${TAG#v}" --notes-file notes.md $early

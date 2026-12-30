@@ -1,5 +1,5 @@
 # XcodeGen turns this into an Xcode project, so nobody has to edit one by hand on Windows.
-name: ShutterDock
+name: Sunpier
 options:
   deploymentTarget:
     iOS: "26.0"
@@ -11,7 +11,7 @@ settings:
     SWIFT_VERSION: "6.0"
     TARGETED_DEVICE_FAMILY: "1"
 targets:
-  ShutterDock:
+  Sunpier:
     type: application
     platform: iOS
     sources: [Sources]
@@ -25,41 +25,59 @@ targets:
     settings:
       base:
         # Never change this: iOS would treat a new value as a different app and lose its data.
-        PRODUCT_BUNDLE_IDENTIFIER: io.github.irg1008.wificam
-        MARKETING_VERSION: "0.5.0"
+        PRODUCT_BUNDLE_IDENTIFIER: com.sunpier.app
+        MARKETING_VERSION: "1.0.0"
         CURRENT_PROJECT_VERSION: "1"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES: AppIconDark AppIconLight AppIconOcean
+      configs:
+        Debug:
+          # Without it, the simulator of iOS 26.5 ignores the pretend App Store of the tests.
+          CODE_SIGN_ENTITLEMENTS: UITests/Debug.entitlements
     info:
       path: Sources/Info.plist
       properties:
-        CFBundleDisplayName: ShutterDock
+        CFBundleDisplayName: Sunpier
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleLocalizations: [en, es]
         UILaunchScreen: {}
+        # Nothing is encrypted beyond what iOS does itself, so the App Store needs no export papers.
+        ITSAppUsesNonExemptEncryption: false
+        # Puts the app in the Share menu of Photos and Files.
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: Photo or video
+            CFBundleTypeRole: Editor
+            LSHandlerRank: Alternate
+            LSItemContentTypes: [public.image, public.camera-raw-image, public.movie]
+        LSSupportsOpeningDocumentsInPlace: true
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
-        NSLocalNetworkUsageDescription: ShutterDock talks to your camera over the camera's own wifi.
+        NSLocalNetworkUsageDescription: Sunpier talks to your camera over the camera's own wifi.
         BGTaskSchedulerPermittedIdentifiers: [$(PRODUCT_BUNDLE_IDENTIFIER).download]
-        NSPhotoLibraryUsageDescription: ShutterDock saves your camera's photos to Photos and sorts them into albums.
+        NSPhotoLibraryUsageDescription: Sunpier saves your camera's photos to Photos and sorts them into albums.
         # The GX8 only speaks plain HTTP. The app contacts nothing but the cameras.
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: true
-  ShutterDockUITests:
+  SunpierUITests:
     type: bundle.ui-testing
     platform: iOS
-    sources: [UITests]
+    sources:
+      - path: UITests
+        excludes: [Pro.storekit, Debug.entitlements]
+      # Pretends to be the App Store while testing.
+      - path: UITests/Pro.storekit
+        buildPhase: resources
     dependencies:
-      - target: ShutterDock
+      - target: Sunpier
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES
-        PRODUCT_BUNDLE_IDENTIFIER: io.github.irg1008.wificam.uitests
+        PRODUCT_BUNDLE_IDENTIFIER: com.sunpier.app.uitests
 schemes:
-  ShutterDock:
+  Sunpier:
     build:
       targets:
-        ShutterDock: all
-        ShutterDockUITests: [test]
+        Sunpier: all
+        SunpierUITests: [test]
     test:
-      targets: [ShutterDockUITests]
+      targets: [SunpierUITests]

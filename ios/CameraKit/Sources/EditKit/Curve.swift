@@ -18,6 +18,9 @@ public struct Curve: Codable, Equatable, Sendable {
 
     public init() {}
 
+    /// From dark to bright.
+    init(_ points: (Double, Double)...) { self.points = points.map { Point($0.0, $0.1) } }
+
     /// Adds a point on the line. Returns its place, or nil when there is no room for it.
     public mutating func add(at x: Double) -> Int? {
         guard points.count < Self.mostPoints, points.allSatisfy({ abs($0.x - x) >= Self.gap }), (0...1).contains(x) else { return nil }

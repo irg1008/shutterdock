@@ -16,6 +16,7 @@ struct CamerasScreen: View {
     @State private var isPicking = false
     @State private var isPickingFiles = false
     @State private var files = FileImport()
+    private let actions = QuickActions.shared
 
     private var brands: [Brand] {
         let added = chosen.map { $0.split(separator: ",").compactMap { Brand(rawValue: String($0)) } } ?? used
@@ -35,34 +36,49 @@ struct CamerasScreen: View {
 
     var body: some View {
         NavigationStack(path: $path) {
-            ScrollView {
-                VStack(spacing: 12) {
-                    if brands.isEmpty {
-                        Text("Which camera do you have?")
-                            .font(.title3.weight(.semibold))
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                        BrandGrid(add: add)
-                        importButtons.padding(.top, 8)
-                    } else {
-                        ForEach(brands) { brand in
-                            BrandCard(
-                                brand: brand, gallery: gallery?.brand == brand ? gallery : nil,
-                                connect: { connect(brand) }, disconnect: disconnect, open: { opened = $0 }
-                            ) { remove(brand) }
+            ScrollViewReader { scroll in
+                ScrollView {
+                    VStack(spacing: 12) {
+                        PageTitle(title: String(localized: "Cameras"))
+                        if brands.isEmpty {
+                            Text("Which camera do you have?")
+                                .font(.title3.weight(.semibold))
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            BrandGrid(add: add)
+                            Text("No camera with you? Edit the photos you already have.")
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.top, 8)
+                            importButtons
+                        } else {
+                            ForEach(brands) { brand in
+                                BrandCard(
+                                    brand: brand, gallery: gallery?.brand == brand ? gallery : nil,
+                                    connect: { connect(brand) }, disconnect: disconnect, open: { opened = $0 }
+                                ) { remove(brand) }
+                            }
+                            Label("Join the camera's wifi in Settings first, with any VPN off.", systemImage: "wifi")
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                                .padding(.top, 8)
                         }
-                        Label("Join the camera's wifi in Settings first, with any VPN off.", systemImage: "wifi")
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                            .padding(.top, 8)
+                        if !otherCameras.isEmpty { others }
                     }
-                    if !otherCameras.isEmpty { others }
+                    .padding(.horizontal)
+                    .animation(.snappy, value: brands)
+                    .id("top")
                 }
-                .padding(.horizontal)
-                .animation(.snappy, value: brands)
+                .leadingTitle(String(localized: "Cameras"))
+                .onChange(of: library.restarts) {
+                    guard library.tab == .cameras else { return }
+                    opened = nil
+                    withAnimation { scroll.scrollTo("top", anchor: .top) }
+                }
             }
+            .onChange(of: actions.wanted, initial: true) { run() }
             .navigationTitle("Cameras")
-            // On the left, at the top and while scrolling, as in the Library.
-            .toolbarTitleDisplayMode(.inlineLarge)
+            .toolbarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Settings", systemImage: "gearshape") { showsSettings = true }
@@ -108,6 +124,24 @@ struct CamerasScreen: View {
             library.reload()
         }
         .task { library.reload() }
+    }
+
+    /// What was picked in the menu of the app's icon.
+    private func run() {
+        switch actions.wanted {
+        case .camera(let brand):
+            opened = nil
+            // Already open, or still connecting.
+            if path != [brand] { connect(brand) }
+        case .add(.files):
+            (path, opened) = ([], nil)
+            isPickingFiles = true
+        case .open(let shared):
+            (path, opened) = ([], nil)
+            files.start(shared, areShared: true, library: library, added: showImported)
+        default: return
+        }
+        actions.wanted = nil
     }
 
     /// A long import can end while something else is open, which stays.
@@ -266,7 +300,7 @@ private struct OwnedCameraRow: View {
             .accessibilityHidden(true)
             Text(title.translated).font(.body.weight(.medium))
             Spacer()
-            Text(countText(camera.count, videos: camera.videos)).foregroundStyle(.secondary)
+            Text(countText(camera.count, videos: camera.videos)).foregroundStyle(.secondary).contentTransition(.numericText()).animation(.snappy, value: camera.count)
             Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
                 .accessibilityHidden(true)
         }

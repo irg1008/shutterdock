@@ -7,7 +7,7 @@ enum ImportSource: String, CaseIterable {
     case iPhone = "Add photos from this iPhone"
     case files = "Import from an SD card or Files"
 
-    var symbol: String { self == .iPhone ? "photo.on.rectangle" : "sdcard" }
+    var symbol: String { self == .iPhone ? "photo.badge.plus" : "sdcard" }
 }
 
 /// Every brand, with its series of cameras, and importing from a card.
@@ -121,11 +121,26 @@ final class FileImport {
 
     static let types: [UTType] = [.image, .rawImage, .movie]
 
-    func start(_ files: [URL], library: LibraryModel, added: @escaping ([String]) -> Void) {
-        guard task == nil, !files.isEmpty else { return }
+    /// Shared photos that came while others were still being imported.
+    private var waiting: [URL] = []
+
+    /// Shared photos are often in Photos already. Those only join the Library, without a second copy.
+    func start(_ files: [URL], areShared: Bool = false, library: LibraryModel, added: @escaping ([String]) -> Void) {
+        guard !files.isEmpty else { return }
+        guard task == nil else {
+            if areShared { waiting += files }
+            return
+        }
         progress = (0, files.count)
         task = Task {
-            let new = await run(files)
+            var new = await run(files, areShared)
+            while !waiting.isEmpty, message == nil {
+                let more = waiting
+                waiting = []
+                progress = (0, more.count)
+                new += await run(more, true)
+            }
+            waiting = []
             progress = nil
             task = nil
             library.reload()
@@ -137,7 +152,7 @@ final class FileImport {
     func cancel() { task?.cancel() }
 
     /// Returns the new photos.
-    private func run(_ files: [URL]) async -> [String] {
+    private func run(_ files: [URL], _ areShared: Bool) async -> [String] {
         guard await PhotoLibrary.requestAccess() else {
             message = String(localized: "Allow \(appName) to use Photos in Settings, then import again.")
             return []
@@ -147,10 +162,22 @@ final class FileImport {
         var known = Set(UserDefaults.standard.stringArray(forKey: Self.key) ?? [])
         var saved: [String] = []
         var (skipped, failed) = (0, 0)
+        // iOS leaves copies of shared photos in the app's own folder.
+        defer { if areShared { for file in files where file.path.contains("/Documents/Inbox/") { try? FileManager.default.removeItem(at: file) } } }
         for group in joinedByName(files) {
             if Task.isCancelled { break }
+            if areShared, PhotoLibrary.hasFullAccess, let known = await PhotoLibrary.original(of: group[0]) {
+                do {
+                    try await PhotoLibrary.include(known)
+                    saved.append(known)
+                } catch {
+                    failed += 1
+                }
+                progress?.done += group.count
+                continue
+            }
             let marks = group.map(Self.mark)
-            if marks.allSatisfy(known.contains) {
+            if !areShared, marks.allSatisfy(known.contains) {
                 skipped += 1
             } else {
                 do {

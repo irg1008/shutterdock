@@ -3,7 +3,6 @@ import EditKit
 import ImageIO
 import Photos
 import Synchronization
-import os
 import UIKit
 import UniformTypeIdentifiers
 
@@ -36,7 +35,6 @@ nonisolated func countText(_ count: Int, videos: Int) -> String {
 /// Everything here is nonisolated: Photos runs its change blocks on its own queue.
 nonisolated enum PhotoLibrary {
     static let downloadsTitle = "All downloads"
-    static let log = Logger(subsystem: "io.github.irg1008.wificam", category: "photos")
 
     /// Albums need full access. With less, photos are still saved but can't be sorted.
     static func requestAccess() async -> Bool {
@@ -52,9 +50,7 @@ nonisolated enum PhotoLibrary {
     ) async throws -> String {
         let album = hasFullAccess ? try await downloadsAlbum() : nil
         let saved = Created()
-        log.notice("save: album ready")
         try await PHPhotoLibrary.shared().performChanges {
-            log.notice("save: in the change")
             let request = PHAssetCreationRequest.forAsset()
             if let taken { request.creationDate = taken }
             for (index, file) in files.enumerated() {
@@ -71,7 +67,6 @@ nonisolated enum PhotoLibrary {
                 PHAssetCollectionChangeRequest(for: collection)?.addAssets([photo] as NSArray)
             }
         }
-        log.notice("save: done")
         remember([saved.id: camera])
         return saved.id
     }
@@ -144,24 +139,87 @@ nonisolated enum PhotoLibrary {
         UserDefaults.standard.set(Array(fromIPhone.union(assets)), forKey: fromIPhoneKey)
     }
 
+    /// A photo that is in Photos, for the Library. Nothing changes when it's there already.
+    static func include(_ asset: String) async throws {
+        let album = try await downloadsAlbum()
+        if !assets(in: album).contains(where: { $0.localIdentifier == asset }) { try await addFromIPhone([asset]) }
+    }
+
+    /// The photo in Photos that a file is a copy of: taken in the same second, with the same name.
+    static func original(of file: URL) async -> String? {
+        guard let source = CGImageSourceCreateWithURL(file as CFURL, nil),
+            let details = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+            let exif = details[kCGImagePropertyExifDictionary] as? [CFString: Any],
+            let text = exif[kCGImagePropertyExifDateTimeOriginal] as? String
+        else { return nil }
+        let format = DateFormatter()
+        format.locale = Locale(identifier: "en_US_POSIX")
+        format.timeZone = .gmt
+        format.dateFormat = "yyyy:MM:dd HH:mm:ss"
+        guard let taken = format.date(from: text) else { return nil }
+        // Files rarely say in which time zone that was. Zones differ by quarters of an hour.
+        let options = PHFetchOptions()
+        options.predicate = NSPredicate(
+            format: "creationDate >= %@ AND creationDate <= %@", taken.addingTimeInterval(-50401) as NSDate, taken.addingTimeInterval(50401) as NSDate
+        )
+        let name = file.deletingPathExtension().lastPathComponent.lowercased()
+        var found: String?
+        PHAsset.fetchAssets(with: .image, options: options).enumerateObjects { asset, _, stop in
+            guard let date = asset.creationDate else { return }
+            let rest = abs(date.timeIntervalSince(taken)).truncatingRemainder(dividingBy: 900)
+            guard min(rest, 900 - rest) < 1.5,
+                names(of: asset).contains(where: { ($0 as NSString).deletingPathExtension.lowercased() == name })
+            else { return }
+            found = asset.localIdentifier
+            stop.pointee = true
+        }
+        return found
+    }
+
     /// The app didn't download these, so deleting them would delete the only copy.
     static var fromIPhone: Set<String> { Set(UserDefaults.standard.stringArray(forKey: fromIPhoneKey) ?? []) }
 
     private static let fromIPhoneKey = "fromIPhone"
 
+    /// Where photos were before they were removed.
+    struct Removed: Sendable {
+        var albums: [String: [String]] = [:]
+        var fromIPhone: Set<String> = []
+    }
+
     /// Takes photos out of the app and its albums. They stay in Photos.
-    static func forget(_ assets: [String]) async throws {
-        for album in albums() { try await remove(assets, from: album.id) }
+    static func forget(_ assets: [String]) async throws -> Removed {
+        var removed = Removed(fromIPhone: fromIPhone.intersection(assets))
+        for album in albums() {
+            let places = try await remove(assets, from: album.id).albums
+            removed.albums.merge(places) { $1 }
+        }
         UserDefaults.standard.set(Array(fromIPhone.subtracting(assets)), forKey: fromIPhoneKey)
+        return removed
+    }
+
+    static func restore(_ removed: Removed) async throws {
+        for (album, assets) in removed.albums { try await add(assets, to: album) }
+        UserDefaults.standard.set(Array(fromIPhone.union(removed.fromIPhone)), forKey: fromIPhoneKey)
+    }
+
+    /// Such as "3 photos".
+    static func count(_ assets: [String]) -> String {
+        let found = PHAsset.fetchAssets(withLocalIdentifiers: assets, options: nil)
+        return countText(found.count, videos: found.countOfAssets(with: .video))
     }
 
     /// The photos stay in Photos and in the other albums.
-    static func remove(_ assets: [String], from album: String) async throws {
+    static func remove(_ assets: [String], from album: String) async throws -> Removed {
+        let wanted = Set(assets)
+        let there = Self.assets(in: album).map(\.localIdentifier).filter(wanted.contains)
+        guard !there.isEmpty else { return Removed() }
         try await PHPhotoLibrary.shared().performChanges {
             guard let collection = collection(album) else { return }
             let photos = PHAsset.fetchAssets(withLocalIdentifiers: assets, options: nil)
             PHAssetCollectionChangeRequest(for: collection)?.removeAssets(photos)
         }
+        return Removed(albums: [album: there])
     }
 
     /// iOS asks first, and keeps them in Recently Deleted for a while. Returns false when the answer was no.
@@ -202,15 +260,13 @@ nonisolated enum PhotoLibrary {
     }
 
     private static func folder() -> PHCollectionList? {
-        var found: PHCollectionList?
+        var found: [String: PHCollectionList] = [:]
         PHCollectionList.fetchCollectionLists(with: .folder, subtype: .any, options: nil)
-            .enumerateObjects { list, _, stop in
-                if list.localizedTitle == appName {
-                    found = list
-                    stop.pointee = true
-                }
+            .enumerateObjects { list, _, _ in
+                if let title = list.localizedTitle, found[title] == nil { found[title] = list }
             }
-        return found
+        // The app was called ShutterDock until 0.5, and its albums are still in that folder.
+        return found[appName] ?? found["ShutterDock"]
     }
 
     private static func collection(_ id: String) -> PHAssetCollection? {
@@ -242,6 +298,36 @@ nonisolated enum PhotoLibrary {
         }
         remember(found)
         return known.merging(found) { $1 }
+    }
+
+    private static let lensesKey = "lenses"
+
+    /// The lens of each photo, for those whose file names one. Every file is read only once.
+    static func lenses(of assets: [String]) async -> [String: String] {
+        var known = UserDefaults.standard.dictionary(forKey: lensesKey) as? [String: String] ?? [:]
+        var isNew = false
+        for asset in assets where known[asset] == nil {
+            if Task.isCancelled { break }
+            let file = await beginning(of: asset)
+            // Empty when iCloud can't be reached, so it's tried again later.
+            if file?.isEmpty == true { continue }
+            known[asset] = file.flatMap { ShotDetails($0) }?.lens?.trimmingCharacters(in: .whitespaces) ?? ""
+            isNew = true
+        }
+        if isNew { UserDefaults.standard.set(known, forKey: lensesKey) }
+        let wanted = Set(assets)
+        return known.filter { wanted.contains($0.key) && !$0.value.isEmpty }
+    }
+
+    /// Those that have a RAW, alone or next to a JPEG.
+    static func raws(in assets: [String]) async -> Set<String> {
+        var raws: Set<String> = []
+        PHAsset.fetchAssets(withLocalIdentifiers: assets, options: nil).enumerateObjects { asset, _, stop in
+            if Task.isCancelled { stop.pointee = true }
+            let files = asset.mediaType == .image ? PHAssetResource.assetResources(for: asset) : []
+            if files.contains(where: { UTType($0.uniformTypeIdentifier)?.conforms(to: .rawImage) == true }) { raws.insert(asset.localIdentifier) }
+        }
+        return raws
     }
 
     /// The camera of the newest photo comes first.
@@ -372,6 +458,38 @@ nonisolated enum PhotoLibrary {
             throw CocoaError(.fileReadUnknown)
         }
         try jpeg.write(to: file)
+    }
+
+    /// Lets another app take a photo as it looks now, without where it was taken. Nothing is made before it asks.
+    static func provide(_ asset: PHAsset, through provider: NSItemProvider) {
+        let id = asset.localIdentifier
+        let isVideo = asset.mediaType == .video
+        let original = names(of: asset).first.map { URL(filePath: $0) }
+        let name = original?.deletingPathExtension().lastPathComponent ?? appName
+        let type: UTType = isVideo ? original.flatMap { UTType(filenameExtension: $0.pathExtension) } ?? .quickTimeMovie : .jpeg
+        provider.suggestedName = name
+        provider.registerFileRepresentation(for: type, visibility: .all, openInPlace: false) { done in
+            let answer = Answer(done)
+            Task {
+                do {
+                    guard let asset = PHAsset.fetchAssets(withLocalIdentifiers: [id], options: nil).firstObject else { throw CocoaError(.fileReadNoSuchFile) }
+                    let folder = URL.temporaryDirectory.appending(path: "dragged-\(UUID())")
+                    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                    let file = folder.appending(path: name).appendingPathExtension(for: type)
+                    if isVideo { _ = try await export(asset, to: file) } else { try await writeJPEG(asset, to: file, longestSide: nil, keepsPlace: false) }
+                    answer.send(file, false, nil)
+                } catch {
+                    answer.send(nil, false, error)
+                }
+            }
+            return nil
+        }
+    }
+
+    /// iOS takes the answer on any thread, but the compiler can't know that.
+    private struct Answer: @unchecked Sendable {
+        let send: (URL?, Bool, (any Error)?) -> Void
+        init(_ send: @escaping (URL?, Bool, (any Error)?) -> Void) { self.send = send }
     }
 
     static func export(_ asset: PHAsset, to file: URL) async throws -> URL {

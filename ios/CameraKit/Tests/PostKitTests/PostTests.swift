@@ -13,10 +13,14 @@ struct PostTests {
         ("https://es.pinterest.com/pin/1/", "Pinterest", "https://es.pinterest.com/pin/1/"),
         ("https://www.pinterest.es/pin/1/", "Pinterest", "https://www.pinterest.es/pin/1/"),
         ("https://flic.kr/p/abc", "Flickr", "https://flic.kr/p/abc"),
-        ("https://www.example.com/photo", "example.com", "https://www.example.com/photo"),
+        ("https://www.example.com/photo", "Example", "https://www.example.com/photo"),
+        ("https://www.behance.net/gallery/1", "Behance", "https://www.behance.net/gallery/1"),
+        ("https://me.example.co.uk/a", "Example", "https://me.example.co.uk/a"),
+        ("https://youtu.be/abc", "YouTube", "https://youtu.be/abc"),
+        ("https://192.168.1.2/a", "192.168.1.2", "https://192.168.1.2/a"),
         // Not Instagram, whatever it calls itself.
-        ("https://notinstagram.com/p/1", "notinstagram.com", "https://notinstagram.com/p/1"),
-        ("https://instagram.com.example.org/p/1", "instagram.com.example.org", "https://instagram.com.example.org/p/1"),
+        ("https://notinstagram.com/p/1", "Notinstagram", "https://notinstagram.com/p/1"),
+        ("https://instagram.com.example.org/p/1", "Example", "https://instagram.com.example.org/p/1"),
     ]) func linksSayWhereTheyAreFrom(_ text: String, _ place: String, _ clean: String) throws {
         let link = try #require(PostLink.find(in: text))
         #expect(PostLink.place(of: link) == place)

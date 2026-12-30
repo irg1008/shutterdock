@@ -49,6 +49,8 @@ struct PostScreen: View {
     @State private var network: Network?
     @State private var isOther = false
     @State private var text = ""
+    /// Typed for a place that isn't in the list. Empty for the name in the link.
+    @State private var name = ""
     @State private var date = Date.now
     @State private var hasCopiedLink = false
     @State private var isWrong = false
@@ -89,6 +91,7 @@ struct PostScreen: View {
                 isOther = network == nil
                 text = post.link?.absoluteString ?? ""
                 date = post.date
+                if isOther, post.app != "Another app", post.app != post.link.map(PostLink.place) { name = post.app }
             }
             hasCopiedLink = await Self.hasCopiedLink()
         }
@@ -98,6 +101,7 @@ struct PostScreen: View {
             isOther = network == nil
         }
         .animation(.snappy, value: hasText)
+        .animation(.snappy, value: isOther)
     }
 
     private var pasteCard: some View {
@@ -164,6 +168,17 @@ struct PostScreen: View {
                 }
             }
             .frame(minHeight: 52)
+            if isOther {
+                Divider()
+                HStack(spacing: 12) {
+                    Image(systemName: "tag").foregroundStyle(.secondary).frame(width: 24)
+                    // The name in the link shows here until another one is typed.
+                    TextField("Name of the app or site", text: $name, prompt: link.map { Text(verbatim: PostLink.place(of: $0)) })
+                        .autocorrectionDisabled()
+                        .accessibilityIdentifier("Name of the post's place")
+                }
+                .frame(minHeight: 52)
+            }
             Divider()
             HStack(spacing: 12) {
                 Image(systemName: "calendar").foregroundStyle(.secondary).frame(width: 24)
@@ -177,7 +192,8 @@ struct PostScreen: View {
 
     private func save() {
         var saved = post ?? Post(app: "")
-        saved.app = link.map(PostLink.place) ?? network?.rawValue ?? (post?.network == nil ? post?.app : nil) ?? "Another app"
+        let typed = isOther ? name.trimmingCharacters(in: .whitespaces) : ""
+        saved.app = !typed.isEmpty ? typed : link.map(PostLink.place) ?? network?.rawValue ?? "Another app"
         saved.link = link
         saved.date = date
         log.save(saved, for: photos)
@@ -358,7 +374,8 @@ struct LinkOffer: View {
             .minimumScaleFactor(0.8)
             Spacer(minLength: 0)
             Button("Add link", action: add).font(.subheadline.weight(.semibold)).buttonStyle(.glass)
-            Button("Close", systemImage: "xmark", action: close).labelStyle(.iconOnly).buttonStyle(.plain).frame(width: 30, height: 44)
+            Button(action: close) { Image(systemName: "xmark").frame(width: 36, height: 44).contentShape(.rect) }
+                .buttonStyle(.plain).accessibilityLabel("Close")
         }
         .padding(.leading, 12)
         .padding(.trailing, 8)

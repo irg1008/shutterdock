@@ -24,7 +24,7 @@ What isn't obvious from the code. For the cameras and their protocols, see [came
 
 ## Library and sharing
 
-- **iPhone photos:** they are added with Apple's picker (`IPhonePhotos.swift`) and only listed in the app's album, never copied. Deleting one deletes the only copy, so the bin also offers "Remove from ShutterDock".
+- **iPhone photos:** they are added with Apple's picker (`IPhonePhotos.swift`) and only listed in the app's album, never copied. Deleting one deletes the only copy, so the bin also offers "Remove from Sunpier".
 - **Paging:** only a swipe picks another photo, since closing the editor can also move the pages. `PagedPhotos` checks which page is really on screen. SwiftUI can ignore a scroll position set at the start without a sign, which once made edited copies look unedited.
 - **Sheets:** a sheet doesn't notice a change to state that only the sheet reads. Read it in the view's `body`.
 - **Sharing:** shared photos have upright pixels (`PhotoFile.writeUpright`), since some apps ignore the orientation tag. Unchanged full-size JPEGs are copied without decoding (`PhotoLibrary.writeJPEG`).

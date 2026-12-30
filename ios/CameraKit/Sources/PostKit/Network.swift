@@ -50,8 +50,25 @@ public enum PostLink {
         return path == "/" ? host : host + path
     }
 
-    /// Such as "Instagram", or "example.com" for places the app doesn't know.
-    public static func place(of link: URL) -> String { Network(link: link)?.rawValue ?? name(of: link) }
+    /// Such as "Instagram", or "Example" for example.com, which the app doesn't know.
+    public static func place(of link: URL) -> String {
+        if let network = Network(link: link) { return network.rawValue }
+        let site = name(of: link)
+        // An address of numbers has no name in it.
+        guard site.contains(where: \.isLetter), !site.contains(":") else { return site }
+        var labels = site.split(separator: ".")
+        // Such as "co" in example.co.uk.
+        if labels.count > 2, labels[labels.count - 1].count == 2, shared.contains(String(labels[labels.count - 2])) { labels.removeLast() }
+        let own = String(labels.count > 1 ? labels[labels.count - 2] : labels[0])
+        return spellings[own] ?? own.prefix(1).uppercased() + own.dropFirst()
+    }
+
+    private static let shared: Set<String> = ["co", "com", "org", "net", "gov", "edu", "ac", "or", "ne"]
+    /// Names that aren't only a capital letter away from their address.
+    private static let spellings = [
+        "vsco": "VSCO", "youtube": "YouTube", "youtu": "YouTube", "linkedin": "LinkedIn", "deviantart": "DeviantArt",
+        "bsky": "Bluesky", "wordpress": "WordPress", "smugmug": "SmugMug", "whatsapp": "WhatsApp",
+    ]
 
     private static func name(of link: URL) -> String {
         let host = link.host()?.lowercased() ?? ""

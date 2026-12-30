@@ -7,14 +7,31 @@ struct SettingsScreen: View {
     @Environment(\.openURL) private var openURL
     @Environment(LibraryModel.self) private var library
     @Environment(LookStore.self) private var looks
+    @Environment(ProStore.self) private var pro
+    @State private var wanted: ProRequest?
     /// Of the version. Enough of them open a secret look.
     @State private var taps = 0
 
     private static let repository = "https://github.com/irg1008/shutterdock"
+    private static let support = "help@sunpier.app"
 
     var body: some View {
         NavigationStack {
             Form {
+                #if TRYOUT
+                Section { Toggle(isOn: Bindable(pro).isLocking) { Text(verbatim: "Try the Pro lock") } }
+                #endif
+                if pro.isLocking {
+                    Section {
+                        if pro.isOwned {
+                            Label("You have Pro", systemImage: "checkmark.seal.fill")
+                        } else {
+                            Button { wanted = ProRequest {} } label: {
+                                Label { Text("Get Pro") } icon: { ProBadge() }
+                            }
+                        }
+                    }
+                }
                 Section("App icon") { AppIconPicker() }
                 Section {
                     LabeledContent("Photos") { Text(photos) }
@@ -27,6 +44,18 @@ struct SettingsScreen: View {
                     Text("Change what \(appName) may use there: Photos, and the local network to reach your cameras.")
                 }
                 Section("Help") {
+                    if let email {
+                        Link(destination: email) {
+                            // The address too, for iPhones without a mail app.
+                            Label {
+                                Text("Contact support")
+                                Text(verbatim: Self.support)
+                            } icon: {
+                                Image(systemName: "envelope")
+                            }
+                        }
+                        .contextMenu { Button("Copy", systemImage: "document.on.document") { UIPasteboard.general.string = Self.support } }
+                    }
                     link("What's new", "sparkles", "/releases")
                     link("Which cameras work", "camera", "/blob/main/CAMERAS.md")
                     link("Tell us about your camera", "checkmark.seal", "/issues/new?template=camera.yml")
@@ -37,7 +66,7 @@ struct SettingsScreen: View {
                 } header: {
                     Text("Privacy")
                 } footer: {
-                    Text("\(appName) has no account, no ads and no tracking. It only talks to your cameras, over their own wifi, and sends nothing to anyone. Photos leave your iPhone only when you share them.")
+                    Text("\(appName) has no account, no ads and no tracking. It only talks to your cameras, over their own wifi, and to Apple if you buy something. Photos leave your iPhone only when you share them.")
                 }
                 Section {
                     link("Source code and license", "chevron.left.forwardslash.chevron.right", "")
@@ -62,6 +91,7 @@ struct SettingsScreen: View {
                 }
                 .sensoryFeedback(trigger: taps) { _, taps in taps == Self.tapsToUnlock ? .success : taps > 3 && taps < Self.tapsToUnlock ? .selection : nil }
             }
+            .proSheet($wanted)
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done", role: .close) { dismiss() } } }
@@ -82,6 +112,21 @@ struct SettingsScreen: View {
         case .notDetermined: "Not asked yet"
         default: "Off"
         }
+    }
+
+    /// An email with what support always has to ask for. People see it before they send it.
+    private var email: URL? {
+        var machine = utsname()
+        uname(&machine)
+        let model = withUnsafeBytes(of: &machine.machine) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }
+        var email = URLComponents()
+        email.scheme = "mailto"
+        email.path = Self.support
+        email.queryItems = [
+            URLQueryItem(name: "subject", value: appName),
+            URLQueryItem(name: "body", value: "\n\n\n\(version), \(model), iOS \(UIDevice.current.systemVersion)"),
+        ]
+        return email.url
     }
 
     private var version: String {

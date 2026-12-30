@@ -4,11 +4,17 @@
 python3 -m venv /tmp/venv && /tmp/venv/bin/pip install -q pillow
 clean=$(xcrun simctl create clean "iPhone 13 mini")
 # A new simulator prepares Photos on first use, which can hold up its permission box for minutes.
-xcrun simctl bootstatus "$clean" -b > /dev/null
-xcrun simctl launch "$clean" com.apple.mobileslideshow
-sleep 10
+prepare() {
+  xcrun simctl bootstatus "$1" -b > /dev/null
+  xcrun simctl launch "$1" com.apple.mobileslideshow
+  sleep 10
+}
+prepare "$clean"
 xcrun simctl shutdown "$clean"
 
+xcrun simctl list runtimes
+# Newer ones can ignore the pretend App Store, so buying is tested on iOS 26.2.
+older=$(xcrun simctl list runtimes | grep -oE 'com.apple.CoreSimulator.SimRuntime.iOS-26-2$' | tail -1)
 failed=()
 run() {
   local test=$1
@@ -18,25 +24,35 @@ run() {
   /tmp/venv/bin/python Tests/fake_cameras.py > /tmp/fakes.log 2>&1 &
   fakes=$!
   for _ in $(seq 60); do grep -q ready /tmp/fakes.log && break; sleep 1; done
-  device=$(xcrun simctl clone "$clean" "$test")
+  if [ -n "$older" ] && [ "$test" = testPro ]; then
+    device=$(xcrun simctl create "$test" "iPhone 13 mini" "$older")
+    prepare "$device"
+  else
+    device=$(xcrun simctl clone "$clean" "$test")
+  fi
   xcrun simctl bootstatus "$device" -b > /dev/null
   # Where the app is stuck, if it is: what each of its threads does, once a minute.
   mkdir -p "screenshots/$test"
-  (n=0; while sleep 60; do n=$((n + 1)); sample ShutterDock 1 -file "screenshots/$test/threads-$n.txt" > /dev/null 2>&1; done) &
+  (n=0; while sleep 60; do n=$((n + 1)); sample Sunpier 1 -file "screenshots/$test/threads-$n.txt" > /dev/null 2>&1; done) &
   watcher=$!
   walk() {
     rm -rf "$test.xcresult"
+    # Xcode sometimes hangs for good, which would use up the time of all other tests. The longest one takes 7 minutes.
+    (sleep 900; echo "$test hung and was stopped"; pkill -f "only-testing:SunpierUITests/ScreensTest/$test") &
+    local limit=$! result
     xcodebuild test-without-building -quiet -testProductsPath ScreensTest.xctestproducts \
       -destination "id=$device" -resultBundlePath "$test.xcresult" \
-      -only-testing:"ShutterDockUITests/ScreensTest/$test" 2>&1 | tee "/tmp/$test.log"
-    return "${PIPESTATUS[0]}"
+      -only-testing:"SunpierUITests/ScreensTest/$test" 2>&1 | tee "/tmp/$test.log"
+    result=${PIPESTATUS[0]}
+    kill "$limit" 2> /dev/null
+    return "$result"
   }
   # A busy simulator sometimes can't start any app at all. Only then the test gets a second chance.
   walk || { grep -q "Simulator device failed to launch" "/tmp/$test.log" && echo "$test couldn't start, once more" && walk; } || {
     failed+=("$test")
     # What the app said, and what Photos complained about inside it.
     xcrun simctl spawn "$device" log show --last 6m --info --style compact --predicate \
-      'subsystem == "io.github.irg1008.wificam" OR (process == "ShutterDock" AND subsystem CONTAINS "photo" AND messageType == error)' | tail -80 | sed 's/^/LOG /'
+      'subsystem == "com.sunpier.app" OR (process == "Sunpier" AND subsystem CONTAINS "photo" AND messageType == error)' | tail -80 | sed 's/^/LOG /'
   }
   xcrun xcresulttool export attachments --path "$test.xcresult" --output-path "screenshots/$test"
   [ "$test" = testLaunchTime ] && xcrun xcresulttool get test-results metrics --path "$test.xcresult"
@@ -62,7 +78,7 @@ for test in "${failed[@]}"; do
   xcrun xcresulttool get test-results summary --path "$test.xcresult" | grep failureText | sed 's/^/error: /'
 done
 [ ${#failed[@]} -eq 0 ] && exit 0
-for report in ~/Library/Logs/DiagnosticReports/ShutterDock-*.ips; do
+for report in ~/Library/Logs/DiagnosticReports/Sunpier-*.ips; do
   [ -e "$report" ] || break
   python3 - "$report" <<'END'
 import json, sys

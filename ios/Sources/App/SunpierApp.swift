@@ -2,19 +2,22 @@ import CameraKit
 import SwiftUI
 
 /// The name shown inside the app and used for its folder in Photos.
-let appName = "ShutterDock"
+let appName = "Sunpier"
 
 @main
-struct ShutterDockApp: App {
+struct SunpierApp: App {
     @State private var library = LibraryModel()
     @State private var log = PhotoLog()
     @State private var looks = LookStore()
     @State private var edits = EditLog()
     @State private var clipboard = EditClipboard()
+    @State private var pro = ProStore()
+    @Environment(\.scenePhase) private var phase
+    @UIApplicationDelegateAdaptor private var delegate: AppDelegate
 
     var body: some Scene {
         WindowGroup {
-            TabView(selection: $library.tab) {
+            TabView(selection: Binding { library.tab } set: { library.pick($0) }) {
                 Tab("Cameras", systemImage: "camera", value: .cameras) { CamerasScreen() }
                 Tab("Library", systemImage: "photo.on.rectangle.angled", value: .library) { LibraryScreen() }
             }
@@ -23,7 +26,17 @@ struct ShutterDockApp: App {
             .environment(looks)
             .environment(edits)
             .environment(clipboard)
+            .environment(pro)
             .tint(.orange)
+            .onChange(of: QuickActions.shared.wanted, initial: true) { _, wanted in
+                switch wanted {
+                case .camera, .add(.files), .open: library.tab = .cameras
+                case .library, .add(.iPhone): library.tab = .library
+                case nil: break
+                }
+            }
+            .onOpenURL { if $0.isFileURL { QuickActions.shared.open($0) } }
+            .onChange(of: phase, initial: true) { if phase != .inactive { QuickActions.shared.update() } }
         }
     }
 

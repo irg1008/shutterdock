@@ -1,0 +1,59 @@
+{
+  "identifier": "5A1C0D11",
+  "nonRenewingSubscriptions": [],
+  "products": [
+    {
+      "displayPrice": "1.99",
+      "internalID": "6E0A0001",
+      "localizations": [
+        {
+          "description": "All film looks and batch editing",
+          "displayName": "Sunpier Pro",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "sunpier.pro.forever",
+      "referenceName": "Sunpier Pro",
+      "familyShareable": false,
+      "type": "NonConsumable"
+    }
+  ],
+  "settings": {
+    "_locale": "en_US",
+    "_storefront": "USA"
+  },
+  "subscriptionGroups": [
+    {
+      "id": "21500001",
+      "localizations": [],
+      "name": "Pro",
+      "subscriptions": [
+        {
+          "displayPrice": "4.99",
+          "internalID": "6E0A0002",
+          "localizations": [
+            {
+              "description": "All film looks and batch editing",
+              "displayName": "Sunpier Pro for a year",
+              "locale": "en_US"
+            }
+          ],
+          "productID": "sunpier.pro.yearly",
+          "referenceName": "Sunpier Pro for a year",
+          "adHocOffers": [],
+          "codeOffers": [],
+          "familyShareable": false,
+          "groupNumber": 1,
+          "introductoryOffer": null,
+          "recurringSubscriptionPeriod": "P1Y",
+          "subscriptionGroupID": "21500001",
+          "type": "RecurringSubscription"
+        }
+      ]
+    }
+  ],
+  "version": {
+    "major": 3,
+    "minor": 0
+  }
+}

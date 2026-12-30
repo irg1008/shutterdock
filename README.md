@@ -1,8 +1,11 @@
 <div align="center">
 
-<img src="docs/images/icon.png" width="128" alt="ShutterDock's logo: a boat at sunset">
-
-# ShutterDock
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/logo-dark.png">
+    <img src="docs/images/logo-light.png" width="420" alt="Sunpier">
+  </picture>
+</h1>
 
 ### Tired of having 7 apps to transfer, edit and post your photos?
 
@@ -18,13 +21,13 @@
 
 I own four cameras from three brands. Each brand has its own app, and most of them are slow, lose the connection or haven't been cared for in years. So I kept carrying an SD card reader.
 
-ShutterDock is the app I wanted instead. It talks to the camera directly over its wifi, and the photos go straight into Apple Photos.
+Sunpier is the app I wanted instead. It talks to the camera directly over its wifi, and the photos go straight into Apple Photos.
 
 ## What it does
 
 - <img src="docs/images/icons/transfer.svg" width="20" align="absmiddle" alt=""> **Transfer** full-size JPEG, RAW and video, or get all new photos with one tap.
 - <img src="docs/images/icons/edit.svg" width="20" align="absmiddle" alt=""> **Edit** light, color, curves and crop, step by step. The original stays safe.
-- <img src="docs/images/icons/copy.svg" width="20" align="absmiddle" alt=""> **Copy an edit** and paste it onto as many photos as you like.
+- <img src="docs/images/icons/copy.svg" width="20" align="absmiddle" alt=""> **Copy an edit** and paste it onto another photo. Changing many photos at once comes with Pro, in the App Store version.
 - <img src="docs/images/icons/light.svg" width="20" align="absmiddle" alt=""> **Add light** with 21 lens effects in layers: sun rays, flares, window light, fog and more.
 - <img src="docs/images/icons/looks.svg" width="20" align="absmiddle" alt=""> **Use LUTs**: import them, make your own and export them.
 - <img src="docs/images/icons/frame.svg" width="20" align="absmiddle" alt=""> **Frame** a photo with its camera and settings.
@@ -49,9 +52,9 @@ Canon, Sony, OM System, Olympus, Leica, GoPro and DJI come later.
 
 ## Install
 
-ShutterDock is an early version and isn't on the App Store yet. It needs iOS 26 or later. From Windows, macOS or Linux:
+Sunpier is an early version and isn't on the App Store yet. It needs iOS 26 or later. From Windows, macOS or Linux:
 
-1. Download `ShutterDock.ipa` from the [latest release](https://github.com/irg1008/shutterdock/releases).
+1. Download `Sunpier.ipa` from the [latest release](https://github.com/irg1008/shutterdock/releases).
 2. Install [iloader](https://github.com/nab138/iloader/releases). On Windows, it also needs [iTunes](https://apple.co/ms).
 3. Connect the iPhone by cable, open iloader, sign in and import the file. A separate Apple ID is safer, since iloader is a third-party tool.
 4. If iOS asks, trust the certificate and turn on Developer Mode in Settings.
@@ -71,7 +74,7 @@ With a free Apple ID, the app stops opening after 7 days. That is Apple's limit.
 - `design/` draws the logo and the app icons.
 - [docs/app.md](docs/app.md) explains what isn't obvious from the code.
 
-The bundle identifier still says `wificam`. Don't change it, or iOS will treat the update as a different app.
+The bundle identifier is `com.sunpier.app`. Don't change it, or iOS will treat the update as a different app.
 
 ## Get involved
 
@@ -81,10 +84,10 @@ The bundle identifier still says `wificam`. Don't change it, or iOS will treat t
 
 ## License
 
-[PolyForm Noncommercial 1.0.0](LICENSE.md). You can use, change, fork and share the code for anything that doesn't make money. Selling it, or an app made from it, isn't allowed. The ShutterDock name, logo and app icons aren't part of the license, so give your version its own.
+[PolyForm Noncommercial 1.0.0](LICENSE.md). You can use, change, fork and share the code for anything that doesn't make money. Selling it, or an app made from it, isn't allowed. The Sunpier name, logo, app icons and photos aren't part of the license, so give your version its own.
 
 ## Credits
 
 The camera protocols build on work by [libfuji](https://github.com/petabyt/libfuji), [fujikit](https://github.com/maam00/fujikit), [ptpip-d5300](https://github.com/DethCount/ptpip-d5300), [airnef](https://github.com/horshack-dpreview/airnef) and [lumix-upnp-dump](https://github.com/klausweiss/lumix-upnp-dump). Brand logo shapes come from [Simple Icons](https://simpleicons.org).
 
-ShutterDock is an independent project. It isn't made or endorsed by any camera brand. Brand names and logos belong to their owners.
+Sunpier is an independent project. It isn't made or endorsed by any camera brand. Brand names and logos belong to their owners.

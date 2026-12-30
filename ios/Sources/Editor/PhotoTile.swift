@@ -7,6 +7,8 @@ struct PhotoTile: View {
     var sample: CGImage?
     var isOn = false
     var isFavorite = false
+    /// Needs Pro, which this person doesn't have.
+    var isPro = false
 
     var body: some View {
         VStack(spacing: 5) {
@@ -25,12 +27,40 @@ struct PhotoTile: View {
                 .overlay(alignment: .topTrailing) {
                     if isFavorite { Image(systemName: "heart.fill").font(.caption2).foregroundStyle(.white).shadow(radius: 2).padding(6) }
                 }
+                .overlay(alignment: .bottomLeading) { if isPro { ProBadge().padding(5) } }
             Text(name.translated).font(.caption.weight(isOn ? .semibold : .regular)).lineLimit(1)
         }
         // Without this, the hidden sides of a wide photo take taps meant for the next one.
         .contentShape([.interaction, .accessibility, .contextMenuPreview, .dragPreview], .rect(cornerRadius: 14))
         .accessibilityElement(children: .ignore)
         .accessibilityAddTraits(isOn ? [.isButton, .isSelected] : .isButton)
+        .accessibilityValue(isPro ? Text("Needs Pro") : Text(verbatim: ""))
+    }
+}
+
+/// Marks what needs Pro.
+struct ProBadge: View {
+    var body: some View {
+        Hook().stroke(.orange, style: StrokeStyle(lineWidth: 1.8, lineCap: .round, lineJoin: .round))
+            .frame(width: 13, height: 13)
+            .padding(5)
+            .background(.black.opacity(0.75), in: .circle)
+    }
+}
+
+/// A fishing hook, the symbol of Pro.
+struct Hook: Shape {
+    func path(in rect: CGRect) -> Path {
+        var hook = Path()
+        // Drawn on a square of 24.
+        hook.addEllipse(in: CGRect(x: 13, y: 1.5, width: 5, height: 5))
+        hook.move(to: CGPoint(x: 15.5, y: 6.5))
+        hook.addLine(to: CGPoint(x: 15.5, y: 16))
+        hook.addArc(center: CGPoint(x: 10, y: 16), radius: 5.5, startAngle: .zero, endAngle: .degrees(180), clockwise: false)
+        hook.addLine(to: CGPoint(x: 4.5, y: 11))
+        hook.addLine(to: CGPoint(x: 8, y: 14.5))
+        let scale = min(rect.width, rect.height) / 24
+        return hook.applying(CGAffineTransform(translationX: rect.minX, y: rect.minY).scaledBy(x: scale, y: scale))
     }
 }
 

@@ -2,13 +2,12 @@ import CameraKit
 import CoreImage
 import EditKit
 import Photos
-import os
 
 /// A photo opened for editing. Photos keeps the original, so every edit can be undone later.
 nonisolated struct PhotoSource: @unchecked Sendable {
+    /// From before the app got its own ID. It stays, so that photos edited back then can still be changed.
     private static let format = "io.github.irg1008.wificam.edit"
     private static let version = "1"
-    private static let log = Logger(subsystem: "io.github.irg1008.wificam", category: "editor")
 
     let asset: PHAsset
     private let input: PHContentEditingInput
@@ -55,7 +54,8 @@ nonisolated struct PhotoSource: @unchecked Sendable {
     struct Change: @unchecked Sendable {
         let asset: PHAsset
         let edit: PhotoEdit
-        fileprivate let output: PHContentEditingOutput
+        /// Nil to go back to the original.
+        fileprivate let output: PHContentEditingOutput?
     }
 
     /// Changes the photo itself.
@@ -65,6 +65,7 @@ nonisolated struct PhotoSource: @unchecked Sendable {
 
     /// Draws the photo with its edit, for `apply`.
     func change(_ edit: PhotoEdit, grade: Grade, with context: CIContext) throws -> Change {
+        if edit == PhotoEdit(), isChanged { return Change(asset: asset, edit: edit, output: nil) }
         guard let original = image() else { throw CocoaError(.fileReadCorruptFile) }
         return try change(edit) { try PhotoFile.write(edit.apply(to: original, grade: grade), like: original, to: $0, with: context) }
     }
@@ -82,7 +83,10 @@ nonisolated struct PhotoSource: @unchecked Sendable {
     static func apply(_ changes: [Change]) async throws {
         guard !changes.isEmpty else { return }
         try await PHPhotoLibrary.shared().performChanges {
-            for change in changes { PHAssetChangeRequest(for: change.asset).contentEditingOutput = change.output }
+            for change in changes {
+                let request = PHAssetChangeRequest(for: change.asset)
+                if let output = change.output { request.contentEditingOutput = output } else { request.revertAssetContentToOriginal() }
+            }
         }
     }
 
@@ -97,19 +101,15 @@ nonisolated struct PhotoSource: @unchecked Sendable {
         try FileManager.default.copyItem(at: file, to: copy)
         let picture = folder.appending(path: "picture.jpg")
         if edit != PhotoEdit() { try PhotoFile.write(edit.apply(to: original, grade: grade), like: original, to: picture, with: context) }
-        Self.log.notice("copy: drawn")
         let id = asset.localIdentifier
         let camera = await PhotoLibrary.cameras(of: [id])[id] ?? "Other cameras"
         let new = try await PhotoLibrary.save([copy], from: camera, taken: asset.creationDate)
-        Self.log.notice("copy: added")
         guard edit != PhotoEdit() else { return new }
         // In a second step. A photo added together with its edit shows the edit in the grid, but not when it's opened.
         guard let added = PHAsset.fetchAssets(withLocalIdentifiers: [new], options: nil).firstObject,
             let source = await Self.open(added)
         else { throw CocoaError(.fileReadUnknown) }
-        Self.log.notice("copy: opened")
         try await Self.apply([source.change(edit) { try FileManager.default.copyItem(at: picture, to: $0) }])
-        Self.log.notice("copy: edited")
         return new
     }
 

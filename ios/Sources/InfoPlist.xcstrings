@@ -6,7 +6,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ShutterDock habla con tu cámara por el wifi de la propia cámara."
+            "value" : "Sunpier habla con tu cámara por el wifi de la propia cámara."
           }
         }
       }
@@ -16,7 +16,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ShutterDock guarda las fotos de tu cámara en Fotos y las ordena en álbumes."
+            "value" : "Sunpier guarda las fotos de tu cámara en Fotos y las ordena en álbumes."
           }
         }
       }

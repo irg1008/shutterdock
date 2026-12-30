@@ -1,6 +1,46 @@
 # What's new
 
-Versions follow [semantic versioning](https://semver.org): the last number is for fixes, the middle one for new features. 1.0.0 will be the first App Store version. The number in brackets inside the app is the build.
+Versions follow [semantic versioning](https://semver.org): the last number is for fixes, the middle one for new features. 1.0.0 is the first App Store version. The number in brackets inside the app is the build.
+
+## 1.0.0
+
+**ShutterDock is now called Sunpier.** It installs next to the old app. Your photos and albums are in Apple Photos and show up by themselves. For your posts and notes, save them to a file in the old app's Library menu and open that file in the new one, then delete the old app.
+
+### New
+
+- Edit many photos at once: select them, tap Edit, and swipe between them. A tick decides whether a change goes to all photos or only to the one on screen. Every photo keeps its earlier edits and its own crop.
+- Contact support, in Settings, opens an email to us. No GitHub account needed.
+- Auto, in Adjust, balances light and color with one tap, and a slider sets how much. You can still change everything after it. With many photos, each gets its own balance.
+- Eight film looks of our own, from soft negatives to hard black and white.
+- Sunpier Pro, in the App Store version: the film looks and changing many photos at once. Everything else is free.
+- Filter the Library by camera, lens, look, RAW or video, and combine filters.
+- Open a photo from the Share menu of Files, or of Apple Photos, without making a second copy.
+- Drag across photos to select many, in the Library and in a camera's gallery.
+- Pinch the photos to see more or fewer in a row. They follow your fingers, and the photo between them stays there.
+- Drag the scroll handle to go through a long list fast, with the day beside it.
+- Hold a photo and drag it into an album, or into another app. Chosen photos go into an album together.
+- Undo, after removing photos from an album or from Sunpier.
+- Hold the app's icon on the Home Screen to connect to your last camera, open the Library or add photos.
+- Tap an open tab again to go back to its start.
+- Looks you try stay in the row until you close the editor, so you can compare them.
+- An open photo in the Library has a menu to add it to an album, add a post or write a note.
+- Chosen photos have the same tick as in Apple's photo picker, in the Library and in a camera's gallery.
+- Search finds a lens effect by its name or its group.
+- You can feel it when you pick a look, turn or crop, move a favorite, select photos, or save.
+
+- Curves cover less of the photo, and a button makes them larger.
+- A post outside the known networks is named after its site, such as Behance, or whatever you type.
+- Drag a message down or to a side to close it.
+
+### Fixed
+
+- In light mode, the Library no longer turns black for a moment when the editor opens.
+- A photo let go over an album always goes into it.
+
+- Only photos that Sunpier changed count as edited, not portraits straight from the iPhone's camera.
+- The titles of Cameras and Library start large on the page, and stay on the left of the bar while scrolling.
+- Albums are no longer cut off when you hold them, or hold a photo over them.
+- The ticks on chosen photos are always orange.
 
 ## 0.5.0
 

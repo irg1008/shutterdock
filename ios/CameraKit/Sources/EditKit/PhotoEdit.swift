@@ -44,11 +44,16 @@ public struct PhotoEdit: Codable, Equatable, Sendable {
         frame = try saved.decodeIfPresent(Frame.self, forKey: .frame) ?? frame
     }
 
+    /// Such as "Mono". Nil without a look, or with one turned all the way down.
+    public var lookName: String? {
+        guard let look, strength > 0 else { return nil }
+        return String(look.split(separator: ":", maxSplits: 1).last ?? "").replacing(".cube", with: "")
+    }
+
     /// Such as "Look Mono, effects, crop".
     public var summary: String {
         var parts: [String] = []
-        if let look, strength > 0 {
-            let name = String(look.split(separator: ":", maxSplits: 1).last ?? "").replacing(".cube", with: "")
+        if let name = lookName {
             parts.append(String(localized: "look \(Bundle.main.localizedString(forKey: name, value: name, table: nil))", bundle: .main))
         }
         if color != ColorEdit() { parts.append(String(localized: "light and color", bundle: .main)) }
