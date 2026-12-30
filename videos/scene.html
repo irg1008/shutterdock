@@ -1,0 +1,124 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Sunpier video</title>
+<style>
+	@font-face {
+		font-family: Funnel;
+		src: url("/font.woff2");
+		font-weight: 300 800;
+	}
+	* {
+		box-sizing: border-box;
+		margin: 0;
+	}
+	body {
+		position: relative;
+		overflow: hidden;
+		height: 100vh;
+		background: #14100c;
+		color: #fff3e0;
+		font-family: Funnel, sans-serif;
+	}
+	img {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+	}
+	#words {
+		position: absolute;
+		inset: 0 0 auto;
+		padding: 150px 48px 110px;
+		background: linear-gradient(#14100c 62%, transparent);
+	}
+	h1 {
+		font-size: 76px;
+		font-weight: 600;
+		line-height: 1.02;
+		letter-spacing: -0.03em;
+		text-wrap: balance;
+	}
+	#note {
+		margin-top: 18px;
+		color: #ff7a1a;
+		font-size: 34px;
+		font-weight: 600;
+	}
+	#end {
+		position: absolute;
+		inset: 0;
+		display: grid;
+		align-content: center;
+		justify-items: center;
+		gap: 40px;
+		background: #14100c;
+		font-size: 46px;
+		font-weight: 600;
+	}
+	#end svg {
+		width: 700px;
+	}
+</style>
+<img id="old" alt="" />
+<img id="now" alt="" />
+<div id="words">
+	<h1></h1>
+	<p id="note"></p>
+</div>
+<div id="end">
+	<svg viewBox="0 -820 3518 1030"></svg>
+	<p></p>
+</div>
+<script type="module">
+	const { plan, language, letters, counts } = await (await fetch("/setup.json")).json();
+	const at = (id) => document.querySelector(id);
+	at("#end svg").innerHTML =
+		`<path d="${letters}" fill="#fff3e0"/><circle cx="2461.7" cy="-707.9" r="100" fill="#ff7a1a"/>`;
+	at("#end p").textContent = plan.end[language];
+	await document.fonts.load("600 76px Funnel");
+
+	const FADE = 0.35;
+	const soft = (share) => {
+		const part = Math.min(1, Math.max(0, share));
+		return part * part * (3 - 2 * part);
+	};
+	let from = 0;
+	const scenes = plan.scenes.map((scene) => {
+		const start = from;
+		from += scene.seconds;
+		return { ...scene, start };
+	});
+	const picture = (scene, time) => {
+		const count = counts[scene.clip];
+		const share = Math.min(1, Math.max(0, (time - scene.start) / (scene.seconds + FADE)));
+		return `/clips/${scene.clip}/${String(Math.round(share * (count - 1)) + 1).padStart(5, "0")}.jpg`;
+	};
+	const show = async (image, source) => {
+		if (image.getAttribute("src") !== source) image.src = source;
+		await image.decode();
+	};
+
+	/** Draws one moment, so every frame is the same each time it is filmed. */
+	window.draw = async (time) => {
+		const index = Math.max(0, scenes.findLastIndex((scene) => scene.start <= time));
+		const scene = scenes[index];
+		const before = scenes[index - 1];
+		const fade = before ? soft((time - scene.start) / FADE) : 1;
+		await Promise.all([
+			show(at("#now"), picture(scene, time)),
+			before && fade < 1 && show(at("#old"), picture(before, time)),
+		]);
+		at("#now").style.opacity = fade;
+		const words = soft((time - scene.start - 0.1) / 0.3);
+		const [title, note] = [at("h1"), at("#note")];
+		title.textContent = scene[language];
+		note.textContent = scene.note?.[language] ?? "";
+		for (const text of [title, note]) {
+			text.style.opacity = words;
+			text.style.transform = `translateY(${(1 - words) * 24}px)`;
+		}
+		at("#end").style.opacity = soft((time - from) / FADE);
+	};
+	window.length = from + plan.end.seconds;
+</script>
