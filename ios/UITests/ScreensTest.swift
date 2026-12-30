@@ -612,14 +612,16 @@ final class ScreensTest: XCTestCase {
         // Several photos need Pro, one doesn't.
         app.buttons["Select"].tap()
         photos.element(boundBy: 0).tap()
-        XCTAssertNotEqual(app.buttons["Edit"].value as? String, "Needs Pro")
+        XCTAssert(app.buttons["Edit"].exists)
         photos.element(boundBy: 1).tap()
-        XCTAssertEqual(app.buttons["Edit"].value as? String, "Needs Pro")
+        // VoiceOver says what the hook shows.
+        let hooked = app.buttons["Edit, Needs Pro"]
+        XCTAssert(hooked.waitForExistence(timeout: 10))
         shot("110-pro-hook-on-edit")
         // The hook stands on a dark circle at the corner of the icon.
-        let edit = app.buttons["Edit"].frame
+        let edit = hooked.frame
         XCTAssertLessThan(brightness(at: CGPoint(x: edit.midX + 11, y: edit.midY - 13)), 0.6)
-        app.buttons["Edit"].tap()
+        hooked.tap()
         let buy = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Get Pro'")).firstMatch
         let price = app.descendants(matching: .any)["Pro price"].firstMatch
         // The list of looks behind it has a Close button too.
