@@ -1198,12 +1198,21 @@ final class ScreensTest: XCTestCase {
             let choice = app.buttons["Save as a copy"]
             XCTAssert(choice.waitForExistence(timeout: 10))
             Thread.sleep(forTimeInterval: 1)
-            let start = Date.now
+            var start = Date.now
             choice.tap()
+            // A lost tap leaves the menu open, which looks like a save that never ends.
+            if !choice.waitForNonExistence(timeout: 5) {
+                start = Date.now
+                choice.tap()
+            }
             XCTAssert(app.buttons["Cancel"].waitForNonExistence(timeout: 180), "Copy \(round) never ended, after \(times)")
             times.append(Date.now.timeIntervalSince(start).rounded())
-            print("SAVED \(round) in \(times.last!) s")
         }
+        // The log leaves out what a test prints.
+        let list = XCTAttachment(string: "Seconds for each copy: \(times)")
+        list.name = "saving-times"
+        list.lifetime = .keepAlways
+        add(list)
         // One that waits stands out from the others, however slow the computer is.
         let usual = times.sorted()[times.count / 2]
         XCTAssertLessThan(times.max()!, usual * 3 + 5, "\(times)")
