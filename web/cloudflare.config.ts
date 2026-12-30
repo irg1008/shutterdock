@@ -6,6 +6,7 @@ export default defineConfig({
 		compatibilityDate: "2026-12-08",
 		compatibilityFlags: ["nodejs_compat"],
 		entrypoint: "./src/server.ts",
+		domains: ["sunpier.app", "www.sunpier.app"],
 		observability: { enabled: true },
 	},
 });
