@@ -130,3 +130,12 @@ Sunpier talks like a friend who takes photos: plain, short, sure of itself.
 | Screenshots | `cream` or `night` | None | One thing the screen does |
 | Social post | Photo from side to side | Name, small | One line, or nothing |
 | Website | `night`, with `cream` sections | Name | |
+
+## One place for all of it
+
+This folder is the original. The website shows it at `sunpier.app/brand` and gives every file an address that stays the same, such as `sunpier.app/brand/name-on-dark.svg`. `sunpier.app/brand/tokens.json` lists the colors, sizes, fonts and logos for other sites and apps.
+
+- After a change here, run `bun scripts/brand.ts` in `web/`. A test fails until that is done.
+- Never rename or remove a file or a name in `tokens.json` once it's public. Something may be reading it.
+- The iPhone app has its own copy, so it works without internet. It changes with the app's next version.
+- Banners and videos are finished pictures. They have to be made again.

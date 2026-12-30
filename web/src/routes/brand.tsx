@@ -81,14 +81,14 @@ function Brand() {
 					{ICONS.map((icon) => (
 						<li
 							key={icon}
-							className="flex flex-col items-center gap-3 bg-night px-1 py-6 text-base"
+							className="flex flex-col items-center gap-3 rounded-[14px] bg-night px-1 py-6 text-base"
 						>
 							<img alt="" src={`/brand/${icon}.svg`} width="48" height="48" />
 							{text.icons.names[icon]}
 						</li>
 					))}
 				</ul>
-				<p className="mt-1.5 flex items-center gap-5 bg-night p-6 text-cream">
+				<p className="mt-1.5 flex items-center gap-5 rounded-[14px] bg-night p-6 text-cream">
 					<img alt="" src="/brand/pro-hook.svg" width="48" height="48" />
 					{text.icons.pro}
 				</p>
@@ -107,7 +107,7 @@ function Brand() {
 								alt={m.photo_alt()}
 								sizes="(min-width: 81rem) 40rem, 50vw"
 								loading="lazy"
-								className="h-auto w-full"
+								className="h-auto w-full rounded-[20px]"
 							/>
 							<figcaption className="mt-3 text-base">{caption}</figcaption>
 						</figure>
@@ -191,7 +191,7 @@ function Logos({ text }: { text: (typeof brand)["en"]["logo"] }) {
 								href={`/brand/${file}.svg`}
 								download={`sunpier-${file}.svg`}
 								aria-label={text.file.replace("{name}", name)}
-								className={cn("group relative grid h-60 place-items-center", box)}
+								className={cn("group relative grid h-60 place-items-center rounded-[14px]", box)}
 							>
 								<img alt="" src={`/brand/${file}.svg`} className={size} />
 								<span className="absolute bottom-4 left-5 text-base group-hover:underline">
@@ -213,7 +213,7 @@ function Logos({ text }: { text: (typeof brand)["en"]["logo"] }) {
 			<ul className="mt-6 grid grid-cols-2 gap-1.5 lg:grid-cols-4">
 				{MISTAKES.map(({ letters, box }, place) => (
 					<li key={text.mistakes[place]}>
-						<div className="grid h-40 place-items-center overflow-hidden inset-ring-2 inset-ring-ink">
+						<div className="grid h-40 place-items-center overflow-hidden rounded-[14px] inset-ring-2 inset-ring-ink">
 							{letters ? (
 								<svg
 									aria-hidden
@@ -259,7 +259,7 @@ function Colors({ text }: { text: (typeof brand)["en"]["color"] }) {
 						aria-label={`${name}. ${text.copy.replace("{hex}", hex)}`}
 						style={{ background: hex }}
 						className={cn(
-							"flex h-60 w-full cursor-pointer flex-col p-5 text-left",
+							"flex h-60 w-full cursor-pointer flex-col rounded-[14px] p-5 text-left",
 							isDark ? "text-cream" : "text-ink",
 							name === "Cream" && "inset-ring-2 inset-ring-ink",
 						)}
