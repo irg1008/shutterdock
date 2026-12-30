@@ -1844,18 +1844,32 @@ final class ScreensTest: XCTestCase {
         shot("96-album-menu")
         app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.95)).tap()
         XCTAssert(app.buttons["Delete album"].waitForNonExistence(timeout: 10))
-        // The chosen ones together, onto the albums that come up at the bottom.
+        // The albums only come up at the bottom where there are none on top.
+        let shelf = app.windows.firstMatch.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 147, dy: 690))
+        photos.element(boundBy: 1).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            .press(forDuration: 1, thenDragTo: shelf, withVelocity: .slow, thenHoldForDuration: 1)
+        XCTAssert(album("1 photo").exists)
+        // A press that didn't move opens the menu.
+        if app.buttons["Add to album"].exists { app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.95)).tap() }
+        _ = app.buttons["Add to album"].waitForNonExistence(timeout: 5)
+        app.tabBars.buttons["Cameras"].tap()
+        XCTAssert(photo("X30, 3 photos").waitForExistence(timeout: 20))
+        photo("X30, 3 photos").tap()
+        wait(for: [expectation(for: NSPredicate(format: "count == 3"), evaluatedWith: photos)], timeout: 20)
+        // The chosen ones together.
         app.buttons["Select"].tap()
         photos.element(boundBy: 1).press(forDuration: 0.05, thenDragTo: photos.element(boundBy: 2))
         XCTAssert(app.navigationBars["2 selected"].waitForExistence(timeout: 10))
         Thread.sleep(forTimeInterval: 1)
         checkTick(on: photos.element(boundBy: 1))
-        let shelf = app.windows.firstMatch.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 147, dy: 690))
-        for hold in [0.7, 1, 1.5] where album("1 photo").exists {
+        let added = app.staticTexts["2 photos added to Trip"]
+        for hold in [0.7, 1, 1.5] where !added.exists {
             photos.element(boundBy: 1).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
                 .press(forDuration: hold, thenDragTo: shelf, withVelocity: .slow, thenHoldForDuration: 2)
-            guard !album("3 photos").waitForExistence(timeout: 10) else { break }
+            guard !added.waitForExistence(timeout: 5) else { break }
         }
+        app.navigationBars.buttons.firstMatch.tap()
+        app.tabBars.buttons["Library"].tap()
         XCTAssert(album("3 photos").waitForExistence(timeout: 15))
 
         // Removing can be taken back.
@@ -1867,6 +1881,24 @@ final class ScreensTest: XCTestCase {
         shot("94-undo", settles: false)
         app.buttons["Undo"].tap()
         wait(for: [expectation(for: NSPredicate(format: "count == 3"), evaluatedWith: photos)], timeout: 20)
+
+        // Onto "New album", which asks for a name first.
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssert(app.buttons["New album"].waitForExistence(timeout: 10))
+        Thread.sleep(forTimeInterval: 2)
+        let name = app.textFields["Name"]
+        for hold in [0.7, 1, 1.5] where !name.exists {
+            photos.element(boundBy: 0).press(forDuration: hold, thenDragTo: app.buttons["New album"], withVelocity: .slow, thenHoldForDuration: 1.5)
+            guard !name.waitForExistence(timeout: 10) else { break }
+            if app.buttons["Add to album"].exists { app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.95)).tap() }
+            _ = app.buttons["Add to album"].waitForNonExistence(timeout: 5)
+        }
+        name.typeText("Coast")
+        shot("97-dropped-on-new-album")
+        app.buttons["Create"].tap()
+        let coast = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Coast' AND label CONTAINS '1 photo'")).firstMatch
+        XCTAssert(coast.waitForExistence(timeout: 20))
+        shot("98-new-album-with-photo")
     }
 
     func testAppIcon() {
