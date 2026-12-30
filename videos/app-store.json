@@ -1,0 +1,41 @@
+{
+	"size": [886, 1920],
+	"scenes": [
+		{
+			"clip": "gallery",
+			"seconds": 5,
+			"en": "New photos, straight from your camera.",
+			"es": "Fotos nuevas, directas de tu cámara."
+		},
+		{
+			"clip": "looks",
+			"seconds": 5.5,
+			"en": "Film looks in one tap.",
+			"es": "Looks de película con un toque.",
+			"note": { "en": "Part of Sunpier Pro", "es": "Parte de Sunpier Pro" }
+		},
+		{
+			"clip": "lens",
+			"seconds": 5.5,
+			"en": "Put the light where you want it.",
+			"es": "Pon la luz donde quieras."
+		},
+		{
+			"clip": "curves",
+			"seconds": 5,
+			"en": "Curves you shape with a finger.",
+			"es": "Dale forma a las curvas con el dedo."
+		},
+		{
+			"clip": "frame",
+			"seconds": 3.5,
+			"en": "Framed and ready to post.",
+			"es": "Con marco y lista para publicar."
+		}
+	],
+	"end": {
+		"seconds": 2.5,
+		"en": "The home for your camera.",
+		"es": "La casa de tu cámara."
+	}
+}
