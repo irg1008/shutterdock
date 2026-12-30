@@ -30,7 +30,7 @@ jobs:
   # The install file and the quick tests: about 3 minutes, on every push. A pull request from here had its push already.
   build:
     if: github.event_name == 'push' || github.event.pull_request.head.repo.fork
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
@@ -61,7 +61,7 @@ jobs:
 
   camera-tests:
     if: github.event_name == 'push' || github.event.pull_request.head.repo.fork
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
@@ -85,7 +85,7 @@ jobs:
   # Xcode knows every text in the app, so a new one without its translation shows here.
   translations:
     if: github.event_name == 'push' || github.event.pull_request.head.repo.fork
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
@@ -128,7 +128,7 @@ jobs:
   screens-build:
     needs: known
     if: needs.known.outputs.passed == 'false'
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
@@ -149,7 +149,7 @@ jobs:
 
   screens:
     needs: screens-build
-    runs-on: macos-26
+    runs-on: xcode-27
     env:
       SLOW_COMPUTER: 1
       TESTS: ${{ matrix.tests }}
