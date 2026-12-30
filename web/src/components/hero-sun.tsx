@@ -141,25 +141,31 @@ export function Sun() {
 export function Flare(handle: ReturnType<typeof useSun>[1]) {
 	return (
 		<>
-			<div aria-hidden className="hero-name sink morph-flare pointer-events-none mix-blend-screen">
-				<div className="flare hero-dot">
-					<div className="absolute top-1/2 left-1/2 size-[58cqw] min-h-120 min-w-120 -translate-1/2 bg-[radial-gradient(closest-side,rgb(255_236_200/0.95)_0,rgb(255_190_110/0.6)_8%,rgb(255_150_60/0.26)_28%,rgb(255_130_40/0.08)_60%,transparent)]" />
-					<div className="absolute top-1/2 left-1/2 h-[0.5cqw] w-[95cqw] -translate-1/2 bg-[radial-gradient(closest-side,rgb(255_214_160/0.75),transparent)]" />
-				</div>
-				{GHOSTS.map((ghost) => (
-					<div key={ghost.along} className="flare hero-dot" style={{ "--along": ghost.along }}>
-						<div
-							className="absolute top-1/2 left-1/2 -translate-1/2 rounded-full"
-							style={{
-								width: `max(${ghost.size}cqw, ${ghost.size * 8}px)`,
-								aspectRatio: 1,
-								background: ghost.isRing
-									? `radial-gradient(closest-side, transparent 78%, ${ghost.color} 90%, transparent)`
-									: `radial-gradient(closest-side, ${ghost.color} 82%, transparent)`,
-							}}
-						/>
+			{/* As large as the first screen, since Safari cuts and shifts what sticks out of a layer that blends. */}
+			<div
+				aria-hidden
+				className="morph-flare pointer-events-none absolute inset-0 overflow-hidden mix-blend-screen"
+			>
+				<div className="hero-name sink">
+					<div className="flare hero-dot">
+						<div className="absolute top-1/2 left-1/2 size-[58cqw] min-h-120 min-w-120 -translate-1/2 bg-[radial-gradient(closest-side,rgb(255_236_200/0.95)_0,rgb(255_190_110/0.6)_8%,rgb(255_150_60/0.26)_28%,rgb(255_130_40/0.08)_60%,transparent)]" />
+						<div className="absolute top-1/2 left-1/2 h-[0.5cqw] w-[95cqw] -translate-1/2 bg-[radial-gradient(closest-side,rgb(255_214_160/0.75),transparent)]" />
 					</div>
-				))}
+					{GHOSTS.map((ghost) => (
+						<div key={ghost.along} className="flare hero-dot" style={{ "--along": ghost.along }}>
+							<div
+								className="absolute top-1/2 left-1/2 -translate-1/2 rounded-full"
+								style={{
+									width: `max(${ghost.size}cqw, ${ghost.size * 8}px)`,
+									aspectRatio: 1,
+									background: ghost.isRing
+										? `radial-gradient(closest-side, transparent 78%, ${ghost.color} 90%, transparent)`
+										: `radial-gradient(closest-side, ${ghost.color} 82%, transparent)`,
+								}}
+							/>
+						</div>
+					))}
+				</div>
 			</div>
 			<div className="hero-name sink pointer-events-none z-1">
 				<button

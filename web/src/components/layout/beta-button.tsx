@@ -87,6 +87,25 @@ function BetaForm({ onJoined }: { onJoined: () => void }) {
 	);
 }
 
+/** An iPhone's keyboard covers the page without making it smaller, so the dialog has to be told what is left. */
+function keepInSight(card: HTMLElement | null) {
+	const seen = window.visualViewport;
+	if (!card || !seen) return undefined;
+	const fit = () => {
+		// Someone zoomed in with two fingers, which is no keyboard.
+		if (seen.scale > 1.01) return;
+		card.style.setProperty("--seen-top", `${seen.offsetTop}px`);
+		card.style.setProperty("--seen-height", `${seen.height}px`);
+	};
+	fit();
+	seen.addEventListener("resize", fit);
+	seen.addEventListener("scroll", fit);
+	return () => {
+		seen.removeEventListener("resize", fit);
+		seen.removeEventListener("scroll", fit);
+	};
+}
+
 /** Asks for an email. Later, a TestFlight link can take its place. */
 export function BetaButton() {
 	const [hasJoined, setHasJoined] = useState(false);
@@ -97,7 +116,10 @@ export function BetaButton() {
 			</Dialog.Trigger>
 			<Dialog.Portal>
 				<Dialog.Overlay className="dialog-shade fixed inset-0 z-50 bg-black/60 backdrop-blur-sm" />
-				<Dialog.Content className="dialog-card fixed top-1/2 left-1/2 z-50 max-h-[calc(100dvh-2rem)] w-[min(27rem,100%-2rem)] -translate-1/2 overflow-y-auto rounded-4xl bg-cream p-7 text-ink outline-none">
+				<Dialog.Content
+					ref={keepInSight}
+					className="dialog-card fixed left-1/2 z-50 w-[min(27rem,100%-2rem)] -translate-1/2 overflow-y-auto rounded-4xl bg-cream p-7 text-ink outline-none"
+				>
 					<Dialog.Title className="pr-10 text-[2rem] leading-none tracking-[-0.03em]">
 						{hasJoined ? m.beta_done() : m.beta()}
 					</Dialog.Title>
