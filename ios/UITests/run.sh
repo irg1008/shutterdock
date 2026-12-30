@@ -23,14 +23,14 @@ run() {
   : > /tmp/fakes.log
   # The simulator's own photos look better in pictures of the app than drawings do.
   photos=""
-  [ "$test" = testReadme ] && photos=$(find ~/Library/Developer/CoreSimulator/Devices/"$clean"/data/Media/DCIM -name '*.JPG' -print -quit) && photos=$(dirname "$photos") && ls "$photos"
+  [[ "$test" = testReadme* ]] && photos=$(find ~/Library/Developer/CoreSimulator/Devices/"$clean"/data/Media/DCIM -name '*.JPG' -print -quit) && photos=$(dirname "$photos") && ls "$photos"
   PHOTOS=$photos /tmp/venv/bin/python Tests/fake_cameras.py > /tmp/fakes.log 2>&1 &
   fakes=$!
   for _ in $(seq 60); do grep -q ready /tmp/fakes.log && break; sleep 1; done
   if [ -n "$older" ] && [ "$test" = testPro ]; then
     device=$(xcrun simctl create "$test" "iPhone 13 mini" "$older")
     prepare "$device"
-  elif [ "$test" = testReadme ]; then
+  elif [[ "$test" = testReadme* ]]; then
     # Pictures for the App Store, which wants the largest iPhone and makes the others from it.
     device=$(xcrun simctl create "$test" "${STORE_PHONE:-iPhone 17 Pro Max}")
     prepare "$device"

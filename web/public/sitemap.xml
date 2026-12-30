@@ -49,6 +49,18 @@
 		<xhtml:link rel="alternate" hreflang="x-default" href="https://sunpier.app/support"/>
 	</url>
 	<url>
+		<loc>https://sunpier.app/brand</loc>
+		<xhtml:link rel="alternate" hreflang="en" href="https://sunpier.app/brand"/>
+		<xhtml:link rel="alternate" hreflang="es" href="https://sunpier.app/es/brand"/>
+		<xhtml:link rel="alternate" hreflang="x-default" href="https://sunpier.app/brand"/>
+	</url>
+	<url>
+		<loc>https://sunpier.app/es/brand</loc>
+		<xhtml:link rel="alternate" hreflang="en" href="https://sunpier.app/brand"/>
+		<xhtml:link rel="alternate" hreflang="es" href="https://sunpier.app/es/brand"/>
+		<xhtml:link rel="alternate" hreflang="x-default" href="https://sunpier.app/brand"/>
+	</url>
+	<url>
 		<loc>https://sunpier.app/privacy</loc>
 		<xhtml:link rel="alternate" hreflang="en" href="https://sunpier.app/privacy"/>
 		<xhtml:link rel="alternate" hreflang="es" href="https://sunpier.app/es/privacy"/>

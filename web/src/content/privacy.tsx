@@ -33,6 +33,14 @@ export const privacy: Record<Language, { title: string; heading: string; body: R
 							"Purchases",
 							"Apple handles them with your Apple Account. We never see your name or how you pay.",
 						],
+						[
+							"Crash reports",
+							"Apple sends us these only if you turned on sharing with app developers in iOS Settings. They say what went wrong and on which iPhone model, not who you are.",
+						],
+						[
+							"The test version, in TestFlight",
+							"Apple shows us your iPhone model and iOS version, how often you opened the app, crashes, and the feedback you send. We see your name and email address if we invited you by email or you add them.",
+						],
 					]}
 				/>
 				<p>
@@ -101,6 +109,14 @@ export const privacy: Record<Language, { title: string; heading: string; body: R
 						[
 							"Compras",
 							"Las gestiona Apple con tu cuenta de Apple. Nunca vemos tu nombre ni cómo pagas.",
+						],
+						[
+							"Informes de fallos",
+							"Apple solo nos los envía si has activado compartirlos con los desarrolladores en los Ajustes de iOS. Dicen qué falló y en qué modelo de iPhone, no quién eres.",
+						],
+						[
+							"La versión de prueba, en TestFlight",
+							"Apple nos muestra tu modelo de iPhone y la versión de iOS, cuántas veces abriste la app, los fallos y los comentarios que envías. Vemos tu nombre y tu correo si te invitamos por correo o si los añades.",
 						],
 					]}
 				/>
