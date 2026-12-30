@@ -13,6 +13,7 @@ struct SettingsScreen: View {
     @State private var taps = 0
 
     private static let repository = "https://github.com/irg1008/shutterdock"
+    private static let support = "help@sunpier.app"
 
     var body: some View {
         NavigationStack {
@@ -43,6 +44,18 @@ struct SettingsScreen: View {
                     Text("Change what \(appName) may use there: Photos, and the local network to reach your cameras.")
                 }
                 Section("Help") {
+                    if let email {
+                        Link(destination: email) {
+                            // The address too, for iPhones without a mail app.
+                            Label {
+                                Text("Contact support")
+                                Text(verbatim: Self.support)
+                            } icon: {
+                                Image(systemName: "envelope")
+                            }
+                        }
+                        .contextMenu { Button("Copy", systemImage: "document.on.document") { UIPasteboard.general.string = Self.support } }
+                    }
                     link("What's new", "sparkles", "/releases")
                     link("Which cameras work", "camera", "/blob/main/CAMERAS.md")
                     link("Tell us about your camera", "checkmark.seal", "/issues/new?template=camera.yml")
@@ -99,6 +112,21 @@ struct SettingsScreen: View {
         case .notDetermined: "Not asked yet"
         default: "Off"
         }
+    }
+
+    /// An email with what support always has to ask for. People see it before they send it.
+    private var email: URL? {
+        var machine = utsname()
+        uname(&machine)
+        let model = withUnsafeBytes(of: &machine.machine) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }
+        var email = URLComponents()
+        email.scheme = "mailto"
+        email.path = Self.support
+        email.queryItems = [
+            URLQueryItem(name: "subject", value: appName),
+            URLQueryItem(name: "body", value: "\n\n\n\(version), \(model), iOS \(UIDevice.current.systemVersion)"),
+        ]
+        return email.url
     }
 
     private var version: String {

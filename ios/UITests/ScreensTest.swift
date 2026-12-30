@@ -1509,6 +1509,11 @@ final class ScreensTest: XCTestCase {
         app.buttons["Settings"].tap()
         XCTAssert(app.buttons["Orange icon"].waitForExistence(timeout: 10))
         XCTAssert(app.buttons["Orange icon"].isSelected)
+        let support = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Contact support'")).firstMatch
+        for _ in 0..<5 where !support.exists { app.swipeUp(velocity: .slow) }
+        XCTAssert(support.label.contains("help@sunpier.app"))
+        shot("13-settings-help")
+        for _ in 0..<5 where !app.buttons["Orange icon"].isHittable { app.swipeDown(velocity: .slow) }
         for name in ["Light icon", "Dark icon", "Ocean icon"] {
             app.buttons[name].tap()
             // iOS confirms every icon change with its own message.

@@ -9,6 +9,7 @@ Versions follow [semantic versioning](https://semver.org): the last number is fo
 ### New
 
 - Edit many photos at once: select them, tap Edit, and swipe between them. A tick decides whether a change goes to all photos or only to the one on screen. Every photo keeps its earlier edits and its own crop.
+- Contact support, in Settings, opens an email to us. No GitHub account needed.
 - Auto, in Adjust, balances light and color with one tap, and a slider sets how much. You can still change everything after it. With many photos, each gets its own balance.
 - Eight film looks of our own, from soft negatives to hard black and white.
 - Sunpier Pro, in the App Store version: the film looks and changing many photos at once. Everything else is free.
