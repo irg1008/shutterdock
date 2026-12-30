@@ -76,7 +76,6 @@ struct EditorScreen: View {
         } message: {
             Text(model.problem ?? "")
         }
-        .sensoryFeedback(.selection, trigger: tool)
         .sensoryFeedback(.selection, trigger: model.place)
         .sensoryFeedback(.impact, trigger: model.paused)
         .sensoryFeedback(.selection, trigger: model.edit.look)
@@ -337,15 +336,26 @@ private struct PhotoStrip: View {
     }
 }
 
-/// The tools in a floating glass bar, as in Photos.
+/// The tools in a floating glass bar, as in Photos. Tap one, or drag the shape behind the chosen one.
 private struct ToolBar: View {
     @Binding var tool: EditorScreen.Tool
-    @Namespace private var selection
+    /// Where the finger is while it drags the shape. Nil the rest of the time, also when the system takes the touch away.
+    @GestureState(resetTransaction: Transaction(animation: .snappy)) private var finger: CGFloat?
+    @State private var width: CGFloat = 0
+
+    private let tools = EditorScreen.Tool.allCases
+    private var share: CGFloat { width / CGFloat(tools.count) }
+
+    private func picked(at place: CGFloat) -> EditorScreen.Tool {
+        guard share > 0 else { return tool }
+        return tools[min(max(Int(place / share), 0), tools.count - 1)]
+    }
 
     var body: some View {
+        let shown = finger.map(picked(at:)) ?? tool
         HStack(spacing: 0) {
-            ForEach(EditorScreen.Tool.allCases, id: \.self) { item in
-                let isOn = item == tool
+            ForEach(tools, id: \.self) { item in
+                let isOn = item == shown
                 Button { withAnimation(.snappy) { tool = item } } label: {
                     VStack(spacing: 1) {
                         Image(systemName: item.symbol).font(.system(size: 20, weight: .medium)).frame(height: 24)
@@ -354,9 +364,6 @@ private struct ToolBar: View {
                     .foregroundStyle(isOn ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
                     // As wide as the screen allows, so that the chosen one is a pill and not a circle.
                     .frame(maxWidth: .infinity).frame(height: 46)
-                    .background {
-                        if isOn { Capsule().fill(.fill.secondary).matchedGeometryEffect(id: "selection", in: selection) }
-                    }
                     .contentShape(.capsule)
                 }
                 .buttonStyle(.plain)
@@ -364,6 +371,21 @@ private struct ToolBar: View {
                 .accessibilityAddTraits(isOn ? .isSelected : [])
             }
         }
+        .background(alignment: .leading) {
+            Capsule().fill(.fill.secondary)
+                .frame(width: share)
+                .scaleEffect(finger == nil ? 1 : 1.08)
+                .offset(x: finger.map { min(max($0 - share / 2, 0), width - share) } ?? share * CGFloat(tools.firstIndex(of: tool) ?? 0))
+        }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        .highPriorityGesture(DragGesture(minimumDistance: 6)
+            .updating($finger) { drag, finger, transaction in
+                transaction.animation = .snappy(duration: 0.15)
+                finger = drag.location.x
+            }
+            // The tool changes when the finger lets go, as in Apple's bars.
+            .onEnded { drag in withAnimation(.snappy) { tool = picked(at: drag.location.x) } })
+        .sensoryFeedback(.selection, trigger: shown)
         .padding(4)
         .glassEffect(.regular.interactive(), in: .capsule)
     }

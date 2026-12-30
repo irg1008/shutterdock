@@ -1400,7 +1400,11 @@ final class ScreensTest: XCTestCase {
         picture.swipeLeft()
         shot("67-zoomed-and-moved")
         picture.doubleTap()
-        app.buttons["Effects"].tap()
+        // The shape behind the chosen tool can be dragged to another one, past the ones between.
+        app.buttons["Looks"].press(forDuration: 0.05, thenDragTo: app.buttons["Frame"], withVelocity: .slow, thenHoldForDuration: 0.2)
+        XCTAssert(app.buttons["Frame"].isSelected && !app.buttons["Looks"].isSelected)
+        app.buttons["Frame"].press(forDuration: 0.05, thenDragTo: app.buttons["Effects"], withVelocity: .slow, thenHoldForDuration: 0.2)
+        XCTAssert(app.buttons["Effects"].isSelected)
         app.sliders.firstMatch.adjust(toNormalizedSliderPosition: 0.9)
         app.buttons["Light leak"].tap()
         app.sliders.firstMatch.adjust(toNormalizedSliderPosition: 0.6)
