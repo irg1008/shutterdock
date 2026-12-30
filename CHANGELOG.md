@@ -8,6 +8,10 @@ Versions follow [semantic versioning](https://semver.org): the last number is fo
 
 - A double tap on a lens effect hides it or shows it again every time, also when the effect was selected or let go before.
 
+### Changed
+
+- This is Sunpier Lite, free and without Pro. The last line of Settings says so. Pro comes later: the film looks, and changing many photos at once.
+
 ## 1.0.1
 
 ### Fixed on iOS 27
