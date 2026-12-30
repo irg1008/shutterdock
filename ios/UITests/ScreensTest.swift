@@ -112,8 +112,8 @@ final class ScreensTest: XCTestCase {
 
     private func allowPhotos() {
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-        let allow = springboard.buttons["Allow Full Access"]
-        // A new simulator always asks, but a busy one can take a while to show it.
+        let allow = springboard.buttons["Allow Full Access"].firstMatch
+        // iOS 27 lists the button twice. A new simulator always asks, but a busy one can take a while to show it.
         XCTAssert(allow.waitForExistence(timeout: 120))
         allow.tap()
     }
@@ -1192,7 +1192,7 @@ final class ScreensTest: XCTestCase {
             XCTAssert(app.buttons["Edit"].waitForExistence(timeout: 30))
             app.buttons["Edit"].tap()
             waitUntilEnabled(app.buttons["Look Golden"])
-            app.buttons[round.isMultiple(of: 2) ? "Look Golden" : "Look Mono"].tap()
+            app.buttons[round.isMultiple(of: 2) ? "Look Golden" : "Look Vivid"].tap()
             waitUntilEnabled(app.buttons["Save"])
             app.buttons["Save"].tap()
             let choice = app.buttons["Save as a copy"]
