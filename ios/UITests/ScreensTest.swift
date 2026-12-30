@@ -1100,9 +1100,9 @@ final class ScreensTest: XCTestCase {
         // Swirl has a place too, first in the middle.
         addLens("Swirl")
         XCTAssert(light.waitForExistence(timeout: 10))
-        let middle = light.frame
+        let swirlStart = light.frame
         drag(picture, from: CGVector(dx: 0.4, dy: 0.8), to: CGVector(dx: 0.2, dy: 0.8))
-        XCTAssertEqual(light.frame.midX - middle.midX, picture.frame.width * -0.2, accuracy: 25)
+        XCTAssertEqual(light.frame.midX - swirlStart.midX, picture.frame.width * -0.2, accuracy: 25)
         Thread.sleep(forTimeInterval: 5)
         shot("77-swirl-moved")
         // A tap on the chosen effect lets go of it, and the next one takes it back.
