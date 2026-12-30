@@ -717,6 +717,49 @@ final class ScreensTest: XCTestCase {
         shot("116-pro-refunded")
     }
 
+    /// The version without Pro never mentions it, even where the App Store could sell it.
+    func testLite() {
+        app.launchEnvironment["LITE"] = "1"
+        app.launchEnvironment["PRO"] = "1"
+        app.launch()
+        app.tabBars.buttons["Library"].tap()
+        allowPhotos()
+        XCTAssert(app.buttons["Add iPhone photos"].waitForExistence(timeout: 20))
+        addFromIPhone([0, 1])
+        XCTAssert(app.buttons["Edit"].waitForExistence(timeout: 60))
+        app.navigationBars.buttons.firstMatch.tap()
+        wait(for: [expectation(for: NSPredicate(format: "count == 2"), evaluatedWith: photos)], timeout: 20)
+
+        app.buttons["Select"].tap()
+        photos.element(boundBy: 0).tap()
+        photos.element(boundBy: 1).tap()
+        XCTAssert(app.buttons["Edit"].wait(for: \.isEnabled, toEqual: false, timeout: 10))
+        shot("117-lite-two-photos")
+        photos.element(boundBy: 1).tap()
+        waitUntilEnabled(app.buttons["Edit"])
+        app.buttons["Edit"].tap()
+        waitUntilEnabled(app.buttons["Look Golden"])
+        app.buttons["All looks"].tap()
+        XCTAssert(app.buttons["Favorite Golden"].waitForExistence(timeout: 10))
+        let search = app.searchFields.firstMatch
+        search.tap()
+        search.typeText("Harbor")
+        XCTAssert(app.buttons["Favorite Golden"].waitForNonExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["Harbor"].exists)
+        shot("118-lite-looks")
+
+        app.terminate()
+        app.launch()
+        XCTAssert(app.buttons["Settings"].waitForExistence(timeout: 30))
+        app.buttons["Settings"].tap()
+        XCTAssert(app.buttons["Orange icon"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["Get Pro"].exists)
+        let version = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Sunpier Lite '")).firstMatch
+        for _ in 0..<5 where !version.exists || !version.isHittable { app.swipeUp() }
+        XCTAssert(version.exists)
+        shot("119-lite-settings")
+    }
+
     func testLooks() {
         app.launch()
         app.tabBars.buttons["Library"].tap()

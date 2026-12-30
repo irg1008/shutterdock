@@ -71,6 +71,16 @@
         }
       }
     },
+    "%@ has no account, no ads and no tracking. It only talks to your cameras, over their own wifi. Photos leave your iPhone only when you share them." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ no tiene cuentas, anuncios ni rastreo. Solo habla con tus cámaras, por su propio wifi. Las fotos solo salen de tu iPhone cuando tú las compartes."
+          }
+        }
+      }
+    },
     "%@ has no account, no ads and no tracking. It only talks to your cameras, over their own wifi, and to Apple if you buy something. Photos leave your iPhone only when you share them." : {
       "localizations" : {
         "es" : {

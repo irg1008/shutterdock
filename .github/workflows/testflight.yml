@@ -4,6 +4,13 @@ name: TestFlight
 # The environment holds APPLE_TEAM_ID, ASC_KEY_ID, ASC_ISSUER_ID and ASC_KEY, the text of the .p8 file.
 on:
   workflow_dispatch:
+    inputs:
+      version:
+        description: Lite has no Pro in it. Normal sells Pro.
+        type: choice
+        options: [lite, normal]
+
+run-name: TestFlight, ${{ inputs.version }}
 
 permissions:
   contents: read
@@ -33,7 +40,7 @@ jobs:
             git diff --quiet "$tested" HEAD -- . && echo "Same app as $tested" && exit 0
           done
           echo "::error::The tests of this app haven't passed on main"; exit 1
-      # STORE turns on what only works with the App Store, which is buying Pro.
+      # STORE turns on what only works with the App Store, which is buying Pro. LITE leaves out all of Pro.
       # Unsigned here, since signing for development needs a registered iPhone. The next step signs it.
       - name: Build
         run: |
@@ -41,7 +48,7 @@ jobs:
           xcodegen generate
           xcodebuild archive -quiet -project Sunpier.xcodeproj -scheme Sunpier -configuration Release \
             -destination "generic/platform=iOS" -archivePath Sunpier.xcarchive \
-            CODE_SIGNING_ALLOWED=NO TARGETED_DEVICE_FAMILY=1 SWIFT_ACTIVE_COMPILATION_CONDITIONS=STORE CURRENT_PROJECT_VERSION=$((1000 + GITHUB_RUN_NUMBER))
+            CODE_SIGNING_ALLOWED=NO TARGETED_DEVICE_FAMILY=1 SWIFT_ACTIVE_COMPILATION_CONDITIONS=${{ inputs.version == 'normal' && 'STORE' || 'LITE' }} CURRENT_PROJECT_VERSION=$((1000 + GITHUB_RUN_NUMBER))
       - name: Create a certificate for this upload
         env: &apple
           TEAM: ${{ secrets.APPLE_TEAM_ID }}
