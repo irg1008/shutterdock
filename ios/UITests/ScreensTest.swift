@@ -11,6 +11,9 @@ final class ScreensTest: XCTestCase {
         app.launchEnvironment["SIMULATED_CAMERAS"] = "1"
         // As if these brands had been added.
         app.launchArguments = ["-brands", "x30,d5300,gx8"]
+        // The test before this one may have run on the same simulator.
+        app.launchEnvironment["TEST_RUN"] = UUID().uuidString
+        app.resetAuthorizationStatus(for: .photos)
     }
 
     override func tearDown() async throws {

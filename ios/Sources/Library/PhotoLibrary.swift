@@ -118,7 +118,7 @@ nonisolated enum PhotoLibrary {
             let album = PHAssetCollectionChangeRequest.creationRequestForAssetCollection(withTitle: title)
                 .placeholderForCreatedAssetCollection
             let parent = known.flatMap(list).flatMap { PHCollectionListChangeRequest(for: $0) }
-                ?? PHCollectionListChangeRequest.creationRequestForCollectionList(withTitle: appName)
+                ?? PHCollectionListChangeRequest.creationRequestForCollectionList(withTitle: folderTitle)
             parent.addChildCollections([album] as NSArray)
             created.id = album.localIdentifier
         }
@@ -266,7 +266,14 @@ nonisolated enum PhotoLibrary {
                 if let title = list.localizedTitle, found[title] == nil { found[title] = list }
             }
         // The app was called ShutterDock until 0.5, and its albums are still in that folder.
-        return found[appName] ?? found["ShutterDock"]
+        return found[folderTitle] ?? found["ShutterDock"]
+    }
+
+    private static var folderTitle: String {
+        #if DEBUG
+        if let run = TestRun.name { return "\(appName) \(run)" }
+        #endif
+        return appName
     }
 
     private static func collection(_ id: String) -> PHAssetCollection? {
