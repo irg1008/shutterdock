@@ -19,6 +19,7 @@
 	"dependencies": {
 		"@fontsource-variable/funnel-display": "^6.0.0",
 		"@fontsource-variable/funnel-sans": "^6.0.0",
+		"@tanstack/react-form": "^1.33.6",
 		"@tanstack/react-router": "^1.172.1",
 		"@tanstack/react-start": "^1.170.3",
 		"class-variance-authority": "^0.7.1",

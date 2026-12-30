@@ -175,3 +175,48 @@ test("the curve, the light and the crop work", async ({ page }) => {
 	expect(moved?.x).toBeCloseTo(whole?.x ?? 0, 0);
 	expect(moved?.width).toBeCloseTo(smaller?.width ?? 0, 0);
 });
+
+test("the beta takes an email, also twice, and nothing else", async ({ page }) => {
+	await open(page, "/");
+	const join = () =>
+		page.getByRole("dialog").getByRole("button", { name: "Join the beta" }).click();
+	for (let time = 0; time < 2; time++) {
+		await page.reload();
+		await page.waitForSelector("html[data-hydrated]");
+		await page.getByRole("button", { name: "Join the beta" }).first().click();
+		await page.getByLabel("Email").fill("not an email");
+		await join();
+		await expect(page.getByRole("alert")).toHaveText(/doesn't look like/);
+		await page.getByLabel("Email").fill("Tester@Example.com");
+		await join();
+		await expect(page.getByRole("dialog")).toContainText("You're on the list.");
+	}
+	await page.getByRole("button", { name: "Close" }).click();
+	await expect(page.getByRole("dialog")).toBeHidden();
+});
+
+test.describe("with a browser in Spanish", () => {
+	test.use({ locale: "es-ES" });
+
+	test("the beta takes an email", async ({ page }) => {
+		await open(page, "/");
+		await expect(page).toHaveURL(/\/es\/?$/);
+		await page.getByRole("button", { name: "Probar la beta" }).first().click();
+		await page.getByLabel("Correo").fill("prueba@example.com");
+		await page.getByRole("dialog").getByRole("button", { name: "Probar la beta" }).click();
+		await expect(page.getByRole("dialog")).toContainText("Ya estás en la lista.");
+	});
+});
+
+test("the name moves to the example and back, and the first screen opens at the top", async ({
+	page,
+}) => {
+	const problems = await open(page, "/");
+	await page.getByRole("link", { name: "See an example" }).first().click();
+	await expect(page).toHaveURL(/\/example$/);
+	await page.evaluate(() => scrollTo(0, 3 * innerHeight));
+	await page.getByRole("link", { name: "Close the example" }).click();
+	await expect(page).toHaveURL(/\/$/);
+	await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
+	expect(problems).toEqual([]);
+});

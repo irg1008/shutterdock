@@ -61,6 +61,12 @@ export const privacy: Record<Language, { title: string; heading: string; body: R
 					browser. The site runs on Cloudflare, which processes your IP address to deliver the pages
 					and to keep attacks away.
 				</p>
+				<h2>The beta list</h2>
+				<p>
+					If you join the beta on this website, we keep your email address, your language and the
+					date in a database at Cloudflare in the EU. We only use them to tell you when you can try
+					the app. We delete them when the beta ends, or as soon as you ask.
+				</p>
 				<h2>Other places</h2>
 				<p>
 					Some links lead to GitHub or Apple, and a link you saved to a post opens the site of that
@@ -123,6 +129,12 @@ export const privacy: Record<Language, { title: string; heading: string; body: R
 					No tiene analítica, ni publicidad, ni cookies. Se abre en el idioma de tu navegador. La
 					web funciona en Cloudflare, que procesa tu dirección IP para entregar las páginas y evitar
 					ataques.
+				</p>
+				<h2>La lista de la beta</h2>
+				<p>
+					Si te apuntas a la beta en esta web, guardamos tu correo, tu idioma y la fecha en una base
+					de datos de Cloudflare en la UE. Solo los usamos para avisarte cuando puedas probar la
+					app. Los borramos cuando termine la beta, o en cuanto nos lo pidas.
 				</p>
 				<h2>Otros sitios</h2>
 				<p>

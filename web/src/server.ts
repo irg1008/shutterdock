@@ -29,7 +29,8 @@ export default {
 		const away = redirectFor(url.pathname);
 		if (away) return sendTo(away);
 
-		const translated = languageRedirect(url, request.headers);
+		// Only opening a page. A form that is sent would lose its data on the way.
+		const translated = request.method === "GET" && languageRedirect(url, request.headers);
 		if (translated) return sendTo(translated);
 
 		const page = await paraglideMiddleware(request, () => startEntry.fetch(request));

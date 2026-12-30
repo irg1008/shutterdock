@@ -8,8 +8,6 @@
 	"nav_cameras": "Cameras",
 	"nav_support": "Support",
 	"beta": "Join the beta",
-	"beta_subject": "Sunpier beta",
-	"beta_body": "Hi, I'd like to try Sunpier.\n\nMy camera: \nMy iPhone: ",
 	"soon": "Coming soon to the App Store.",
 	"hero_title": "The home for your camera.",
 	"hero_text": "Bring full-size photos to your iPhone, edit them, and keep track of where you posted them.",
@@ -31,7 +29,7 @@
 	"faq_camera_q": "My camera isn't on the list. Will it work?",
 	"faq_camera_a": "It may. Fujifilm, Nikon and Panasonic models with wifi often speak the same way as the tested ones. Any camera works from its SD card.",
 	"faq_when_q": "When can I install it?",
-	"faq_when_a": "Soon, from the App Store. To try it before, write to us and tell us which camera you have.",
+	"faq_when_a": "Soon, from the App Store. To try it before, join the beta with your email.",
 	"faq_android_q": "Is there a version for Android, iPad or a computer?",
 	"faq_android_a": "Not yet. We want the iPhone app to be excellent first.",
 	"faq_remote_q": "Can it control the camera?",
@@ -95,5 +93,13 @@
 	"corner_top_right": "Top right corner",
 	"corner_bottom_left": "Bottom left corner",
 	"corner_bottom_right": "Bottom right corner",
-	"cameras_page": "Compatible cameras: Fujifilm, Nikon, Panasonic"
+	"cameras_page": "Compatible cameras: Fujifilm, Nikon, Panasonic",
+	"beta_text": "Leave your email and we'll write to you when you can try Sunpier on your iPhone.",
+	"beta_email": "Email",
+	"beta_wrong": "That doesn't look like an email address.",
+	"beta_failed": "It wasn't saved. Try again in a minute.",
+	"beta_use": "We only use it for the beta, and delete it when you ask.",
+	"beta_done": "You're on the list.",
+	"beta_done_text": "We'll write to you when you can try Sunpier.",
+	"close": "Close"
 }
