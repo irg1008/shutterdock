@@ -29,7 +29,24 @@ export const terms: Record<Language, { title: string; body: ReactNode }> = {
 						period ends. You can cancel in the settings of your Apple Account, and you keep Pro
 						until the period ends.
 					</li>
-					<li>What you buy once stays yours and never renews.</li>
+					<li>
+						Prices can change. For new buyers, the price shown in the app when you buy is the one
+						that counts.
+					</li>
+					<li>
+						We may raise the price of a subscription you already have when our costs, taxes or
+						Apple's fees go up, or when Pro gets new features. The new price only starts with a
+						later renewal, never within a period you have paid for. Apple tells you beforehand and
+						asks you to agree where that is required. If you don't want the new price, cancel before
+						that renewal.
+					</li>
+					<li>
+						Pro paid once stays yours. It never renews, and a price change never costs you anything.
+					</li>
+					<li>
+						We may add other plans later, with their own features and price. Pro doesn't include
+						them, whether you subscribe or paid once.
+					</li>
 					<li>Refunds go through Apple.</li>
 				</ul>
 				<p>Your rights as a consumer in your country always apply, whatever these terms say.</p>
@@ -70,7 +87,25 @@ export const terms: Record<Language, { title: string; body: ReactNode }> = {
 						el periodo. Puedes cancelarla en los ajustes de tu cuenta de Apple, y conservas Pro
 						hasta que acabe el periodo.
 					</li>
-					<li>Lo que compras una vez es tuyo y nunca se renueva.</li>
+					<li>
+						Los precios pueden cambiar. Para compras nuevas, cuenta el precio que enseña la app al
+						comprar.
+					</li>
+					<li>
+						Podemos subir el precio de una suscripción que ya tienes si suben nuestros costes, los
+						impuestos o las comisiones de Apple, o si Pro incluye funciones nuevas. El precio nuevo
+						solo se aplica a partir de una renovación posterior, nunca durante un periodo que ya has
+						pagado. Apple te avisa antes y te pide que aceptes cuando hace falta. Si no quieres el
+						precio nuevo, cancela antes de esa renovación.
+					</li>
+					<li>
+						Pro pagado una vez es tuyo. Nunca se renueva, y un cambio de precio nunca te cuesta
+						nada.
+					</li>
+					<li>
+						Más adelante podemos añadir otros planes, con sus propias funciones y su precio. Pro no
+						los incluye, ni con suscripción ni pagado una vez.
+					</li>
 					<li>Los reembolsos se piden a Apple.</li>
 				</ul>
 				<p>
