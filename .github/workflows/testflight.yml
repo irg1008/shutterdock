@@ -22,12 +22,17 @@ jobs:
         working-directory: ios
     steps:
       - uses: actions/checkout@v7
-      - name: The tests of this commit passed
+        with:
+          fetch-depth: 0
+      - name: The tests of this app passed
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          run=$(gh run list --workflow ios.yml --branch main --event push --commit "$GITHUB_SHA" --status success --json databaseId --jq '.[0].databaseId // empty')
-          [ -n "$run" ] || { echo "::error::The tests of this commit haven't passed on main"; exit 1; }
+          # A commit that leaves the app alone, such as one for this file, has no tests of its own.
+          for tested in $(gh run list --workflow ios.yml --branch main --event push --status success --limit 10 --json headSha --jq '.[].headSha'); do
+            git diff --quiet "$tested" HEAD -- . && echo "Same app as $tested" && exit 0
+          done
+          echo "::error::The tests of this app haven't passed on main"; exit 1
       # STORE turns on what only works with the App Store, which is buying Pro.
       # Unsigned here, since signing for development needs a registered iPhone. The next step signs it.
       - name: Build
@@ -36,9 +41,9 @@ jobs:
           xcodegen generate
           xcodebuild archive -quiet -project Sunpier.xcodeproj -scheme Sunpier -configuration Release \
             -destination "generic/platform=iOS" -archivePath Sunpier.xcarchive \
-            CODE_SIGNING_ALLOWED=NO SWIFT_ACTIVE_COMPILATION_CONDITIONS=STORE CURRENT_PROJECT_VERSION=$((1000 + GITHUB_RUN_NUMBER))
+            CODE_SIGNING_ALLOWED=NO TARGETED_DEVICE_FAMILY=1 SWIFT_ACTIVE_COMPILATION_CONDITIONS=STORE CURRENT_PROJECT_VERSION=$((1000 + GITHUB_RUN_NUMBER))
       # Apple keeps the certificate, so none is stored here.
-      - name: Sign and upload
+      - name: Sign
         env:
           TEAM: ${{ secrets.APPLE_TEAM_ID }}
           KEY_ID: ${{ secrets.ASC_KEY_ID }}
@@ -48,11 +53,46 @@ jobs:
           key="$RUNNER_TEMP/key.p8"
           trap 'rm -f "$key"' EXIT
           (umask 077; printf '%s\n' "$KEY" > "$key")
+          # Says whose app it is. Signing below keeps this, and an unsigned app has nothing to keep.
+          plutil -create xml1 owner.plist
+          plutil -insert application-identifier -string "$TEAM.com.sunpier.app" owner.plist
+          plutil -insert 'com\.apple\.developer\.team-identifier' -string "$TEAM" owner.plist
+          codesign --force --sign - --entitlements owner.plist Sunpier.xcarchive/Products/Applications/Sunpier.app
           plutil -create xml1 export.plist
           plutil -insert method -string app-store-connect export.plist
-          plutil -insert destination -string upload export.plist
+          plutil -insert destination -string export export.plist
           plutil -insert signingStyle -string automatic export.plist
           plutil -insert teamID -string "$TEAM" export.plist
           plutil -insert manageAppVersionAndBuildNumber -bool NO export.plist
           xcodebuild -exportArchive -archivePath Sunpier.xcarchive -exportOptionsPlist export.plist -exportPath export \
             -allowProvisioningUpdates -authenticationKeyPath "$key" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER"
+      # Apple's own answer to a bad signature explains nothing.
+      - name: Check the signature
+        run: |
+          unzip -q export/Sunpier.ipa -d signed
+          app=signed/Payload/Sunpier.app
+          codesign --display --verbose=4 "$app" 2> about.txt
+          # The certificate carries the owner's name, and everyone can read this log.
+          name=$(sed -n 's/^Authority=[^:]*: \(.*\) (.*/\1/p' about.txt | head -1)
+          [ -z "$name" ] || echo "::add-mask::$name"
+          grep -E '^(Identifier|Format|CodeDirectory|Signature|Sealed)' about.txt
+          sed -n 's/^\(Authority=[^:]*\).*/\1/p' about.txt
+          codesign --display --entitlements - --xml "$app" 2> /dev/null | plutil -convert xml1 -o - - | grep '<key>' || true
+          find "$app" \( -name '*.framework' -o -name '*.dylib' -o -name '*.appex' \)
+          failed=0
+          check() { if "${@:2}" > /dev/null 2>&1; then echo "ok: $1"; else echo "::error::$1"; failed=1; fi; }
+          check "signature is whole" codesign --verify --deep --strict "$app"
+          check "signed for the App Store" grep -qE '^Authority=(Apple|iPhone) Distribution' about.txt
+          check "has its profile" test -f "$app/embedded.mobileprovision"
+          check "iPhone only" test "$(plutil -extract UIDeviceFamily json -o - "$app/Info.plist")" = "[1]"
+          exit $failed
+      - name: Upload
+        env:
+          KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ISSUER: ${{ secrets.ASC_ISSUER_ID }}
+          KEY: ${{ secrets.ASC_KEY }}
+        run: |
+          keys="$HOME/.appstoreconnect/private_keys"
+          trap 'rm -rf "$keys"' EXIT
+          (umask 077; mkdir -p "$keys"; printf '%s\n' "$KEY" > "$keys/AuthKey_$KEY_ID.p8")
+          xcrun altool --upload-app --file export/Sunpier.ipa --type ios --apiKey "$KEY_ID" --apiIssuer "$ISSUER"
