@@ -1,0 +1,35 @@
+[fmt]
+useTabs = true
+printWidth = 100
+sortImports = true
+ignorePatterns = [
+	"src/routeTree.gen.ts",
+	"src/paraglide/**",
+	".cloudflare/**",
+	"dist/**",
+	"public/**",
+]
+
+[fmt.sortTailwindcss]
+stylesheet = "./src/styles.css"
+functions = ["cn", "cva"]
+
+[lint]
+ignorePatterns = ["src/routeTree.gen.ts", "src/paraglide/**", ".cloudflare/**", "dist/**"]
+
+[lint.categories]
+correctness = "error"
+suspicious = "warn"
+
+[lint.rules]
+"no-console" = "warn"
+# The new JSX transform needs no import.
+"react/react-in-jsx-scope" = "off"
+# "export {}" turns a file of types into a module, which adding to one of React needs.
+"unicorn/require-module-specifiers" = "off"
+# A comparison handle, a curve point and an animated drawing have no tag of their own.
+"jsx-a11y/prefer-tag-over-role" = "off"
+
+[test]
+# The tests in e2e belong to Playwright.
+root = "./src"

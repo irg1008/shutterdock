@@ -1,0 +1,222 @@
+@import "tailwindcss";
+@import "@fontsource-variable/funnel-display";
+@import "@fontsource-variable/funnel-sans";
+
+@theme {
+	--font-sans: "Funnel Sans Variable", ui-sans-serif, system-ui, sans-serif;
+	--font-display: "Funnel Display Variable", ui-sans-serif, system-ui, sans-serif;
+	--color-night: #14100c;
+	--color-ink: #1b0e04;
+	--color-cream: #fff3e0;
+	--color-sun: #ff7a1a;
+	--color-dim: #b9aa97;
+}
+
+:root {
+	--edge: clamp(1.25rem, 5vw, 4.5rem);
+}
+
+@layer base {
+	* {
+		@apply outline-offset-3 focus-visible:outline-3 focus-visible:outline-current;
+	}
+
+	html {
+		@apply bg-night;
+		scroll-behavior: smooth;
+	}
+
+	body {
+		@apply font-sans text-lg leading-normal text-cream antialiased;
+	}
+
+	h1,
+	h2,
+	h3 {
+		@apply font-display font-semibold text-balance;
+	}
+
+	p,
+	li {
+		@apply text-pretty;
+	}
+
+	summary {
+		cursor: pointer;
+	}
+}
+
+/* Everything that isn't a picture from side to side. */
+@utility shell {
+	width: min(100% - 2 * var(--edge), 81rem);
+	margin-inline: auto;
+}
+
+@utility text-huge {
+	font-size: clamp(3rem, 8vw, 7.25rem);
+	line-height: 0.94;
+	letter-spacing: -0.045em;
+}
+
+@utility text-title {
+	font-size: clamp(2.5rem, 5.6vw, 5.125rem);
+	line-height: 0.98;
+	letter-spacing: -0.035em;
+}
+
+@utility text-heading {
+	font-size: clamp(1.875rem, 3.4vw, 3rem);
+	line-height: 1.05;
+	letter-spacing: -0.03em;
+}
+
+@utility gap-y-section {
+	padding-block: clamp(4.5rem, 9vw, 8.5rem);
+}
+
+/*
+ * The first screen. The photo is as wide as the page, or wider on phones, and its peak ends up left of the dot
+ * on the name's i. All of it is plain CSS, so it's right before any script runs.
+ */
+.hero {
+	--height: max(45rem, min(100svh, 67.5rem), 30.5cqw + 19rem);
+	--name: calc(100cqw - 2 * var(--edge));
+	--photo: max(100cqw, var(--height) / 1.0936);
+	--peak: calc(var(--photo) * 1.0936 * 0.228);
+	--name-top: max(4rem, var(--peak) - var(--name) * 0.185);
+	height: var(--height);
+}
+
+.hero:not([data-moving]) {
+	transition:
+		--sun-x 0.7s cubic-bezier(0.2, 0.9, 0.25, 1),
+		--sun-y 0.7s cubic-bezier(0.2, 0.9, 0.25, 1),
+		--shine 0.7s;
+}
+
+@property --sun-x {
+	syntax: "<length>";
+	inherits: true;
+	initial-value: 0px;
+}
+
+@property --sun-y {
+	syntax: "<length>";
+	inherits: true;
+	initial-value: 0px;
+}
+
+@property --shine {
+	syntax: "<number>";
+	inherits: true;
+	initial-value: 1;
+}
+
+.hero-photo {
+	position: absolute;
+	top: 0;
+	left: min(
+		0px,
+		max(100cqw - var(--photo), var(--edge) + var(--name) * 0.625 - var(--photo) * 0.608)
+	);
+	width: var(--photo);
+	max-width: none;
+	height: auto;
+}
+
+.hero-name {
+	position: absolute;
+	top: var(--name-top);
+	left: var(--edge);
+	width: var(--name);
+	aspect-ratio: 3518 / 1030;
+}
+
+/* The place of the dot in the name, and where it was dragged to. */
+.hero-dot {
+	position: absolute;
+	top: calc(10.88% - var(--name) * 0.02843);
+	left: 67.13%;
+	width: calc(var(--name) * 0.05686);
+	aspect-ratio: 1;
+	transform: translate(var(--sun-x), var(--sun-y));
+}
+
+/* Reflections stand on the other side of the photo's middle, and move against the sun. */
+.flare {
+	--along: 0;
+	opacity: var(--shine);
+	transform: translate(
+		calc(
+			var(--sun-x) * (1 - var(--along)) + (50cqw - var(--edge) - var(--name) * 0.6997) *
+				var(--along)
+		),
+		calc(
+			var(--sun-y) * (1 - var(--along)) +
+				(var(--height) * 0.5 - var(--name-top) - var(--name) * 0.03185) * var(--along)
+		)
+	);
+}
+
+/* As large as a finger needs, with the ring that a light has in the app. */
+.sun-handle::after {
+	content: "";
+	position: absolute;
+	inset: min(-0.6rem, (100% - 3.5rem) / 2);
+	border: 3px solid #fff;
+	border-radius: 50%;
+	opacity: 0;
+	transition: opacity 0.2s;
+}
+
+.sun-handle:is(:hover, :focus-visible, :active)::after {
+	opacity: 0.9;
+}
+
+@keyframes sink {
+	to {
+		transform: translateY(22cqw);
+	}
+}
+
+@keyframes draw {
+	from {
+		stroke-dashoffset: 1;
+	}
+}
+
+@keyframes travel {
+	from {
+		transform: translate(-42cqw, 34%);
+	}
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	@supports (animation-timeline: view()) {
+		/* Scrolling down lets the name go behind the mountains again. */
+		.sink {
+			animation: sink linear both;
+			animation-timeline: scroll();
+			animation-range: 0 100svh;
+		}
+
+		.draw {
+			stroke-dasharray: 1;
+			animation: draw linear both;
+			animation-timeline: view();
+			animation-range: entry 40% cover 45%;
+		}
+
+		.travel {
+			animation: travel ease-out both;
+			animation-timeline: view();
+			animation-range: entry 20% cover 50%;
+		}
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	html {
+		scroll-behavior: auto;
+	}
+}
