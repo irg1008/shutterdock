@@ -73,7 +73,8 @@ function Hero() {
 					</div>
 				</div>
 				<Flare {...handle} />
-				<Menu className="absolute inset-x-(--edge) top-4.5 justify-between text-[#17110b]" />
+				{/* In the same place as on the other pages. */}
+				<Menu className="absolute top-5.5 right-(--edge) text-[#17110b]" />
 				<div className="morph-words absolute inset-x-(--edge) bottom-[clamp(1.75rem,4vw,3.5rem)] flex flex-wrap items-end justify-between gap-x-15 gap-y-6">
 					<p className="max-w-[11em] font-display text-[clamp(2.375rem,5vw,4.5rem)] leading-none font-semibold tracking-[-0.035em] text-balance">
 						{m.hero_title()}
