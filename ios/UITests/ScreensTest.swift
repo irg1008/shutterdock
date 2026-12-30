@@ -446,6 +446,73 @@ final class ScreensTest: XCTestCase {
         shot("31-one-camera")
     }
 
+    /// All of it without opening the Library, which once was the only one to notice.
+    func testEmptyingACamera() {
+        app.launch()
+        XCTAssert(app.buttons["Connect to Fujifilm"].waitForExistence(timeout: 20))
+        app.buttons["Connect to Fujifilm"].tap()
+        XCTAssert(photo("DSCF2350").waitForExistence(timeout: 30))
+        app.buttons["Select"].tap()
+        for name in ["DSCF2350", "DSCF2349", "DSCF2348"] { photo(name).tap() }
+        app.buttons["Download"].tap()
+        allowPhotos()
+        XCTAssert(app.staticTexts.matching(NSPredicate(format: "label CONTAINS '3 photos saved'")).firstMatch.waitForExistence(timeout: 60))
+        app.navigationBars.buttons.firstMatch.tap()
+
+        // Some of them: the page stays and shows the rest.
+        XCTAssert(photo("X30, 3 photos").waitForExistence(timeout: 20))
+        photo("X30, 3 photos").tap()
+        wait(for: [expectation(for: NSPredicate(format: "count == 3"), evaluatedWith: photos)], timeout: 20)
+        let sure = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Delete"]
+        func deleteChosen() {
+            app.buttons["Delete"].tap()
+            XCTAssert(sure.waitForExistence(timeout: 30))
+            sure.tap()
+            XCTAssert(sure.waitForNonExistence(timeout: 30))
+        }
+        app.buttons["Select"].tap()
+        photos.element(boundBy: 0).tap()
+        deleteChosen()
+        wait(for: [expectation(for: NSPredicate(format: "count == 2"), evaluatedWith: photos)], timeout: 20)
+        shot("120-camera-with-two-left")
+
+        // All of them: back to Cameras, where the camera is gone.
+        app.buttons["Select"].tap()
+        app.buttons["All"].tap()
+        XCTAssert(app.navigationBars["2 selected"].waitForExistence(timeout: 10))
+        deleteChosen()
+        XCTAssert(app.buttons["Connect to Fujifilm"].waitForExistence(timeout: 20) || app.buttons["Open Fujifilm gallery"].exists)
+        XCTAssert(photo("X30, ").waitForNonExistence(timeout: 20))
+        shot("121-camera-emptied")
+
+        // Removing the last one leads there too, and can be undone.
+        app.buttons["Open Fujifilm gallery"].tap()
+        XCTAssert(photo("DSCF2347").waitForExistence(timeout: 30))
+        app.buttons["Select"].tap()
+        photo("DSCF2347").tap()
+        app.buttons["Download"].tap()
+        XCTAssert(app.staticTexts.matching(NSPredicate(format: "label CONTAINS '1 photo saved'")).firstMatch.waitForExistence(timeout: 60))
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssert(photo("X30, 1 photo").waitForExistence(timeout: 20))
+        photo("X30, 1 photo").tap()
+        longPress(photos.firstMatch, until: app.buttons["Remove from Sunpier"])
+        app.buttons["Remove from Sunpier"].tap()
+        XCTAssert(app.buttons["Open Fujifilm gallery"].waitForExistence(timeout: 20))
+        XCTAssert(app.buttons["Undo"].waitForExistence(timeout: 5))
+        shot("122-undo-on-cameras", settles: false)
+        app.buttons["Undo"].tap()
+        XCTAssert(photo("X30, 1 photo").waitForExistence(timeout: 20))
+
+        // The last one deleted while it's open.
+        photo("X30, 1 photo").tap()
+        photos.firstMatch.tap()
+        XCTAssert(app.buttons["Delete"].waitForExistence(timeout: 20))
+        deleteChosen()
+        XCTAssert(app.buttons["Open Fujifilm gallery"].waitForExistence(timeout: 20))
+        XCTAssert(photo("X30, ").waitForNonExistence(timeout: 20))
+        shot("123-last-one-deleted")
+    }
+
     func testAddingBrands() {
         app.launchArguments = []
         app.launch()

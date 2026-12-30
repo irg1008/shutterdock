@@ -46,16 +46,17 @@ final class LibraryModel {
     func start() async {
         if access == .notDetermined { _ = await PhotoLibrary.requestAccess() }
         reload()
-        if observer == nil, access == .authorized {
-            observer = ChangeObserver { [weak self] in
-                Task { @MainActor in self?.reload() }
-            }
-        }
     }
 
     func reload() {
         access = PHPhotoLibrary.authorizationStatus(for: .readWrite)
         guard access == .authorized else { return }
+        // Here and not in start(), since photos can be deleted from the Cameras tab before the Library was ever open.
+        if observer == nil {
+            observer = ChangeObserver { [weak self] in
+                Task { @MainActor in self?.reload() }
+            }
+        }
         let all = PhotoLibrary.albums()
         downloads = all.first { $0.title == PhotoLibrary.downloadsTitle }
         albums = all.filter { $0.title != PhotoLibrary.downloadsTitle }

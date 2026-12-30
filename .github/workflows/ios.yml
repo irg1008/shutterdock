@@ -169,7 +169,7 @@ jobs:
           "testX30DownloadAndLibrary testUnreachableCamera testIPhonePhotos testEditingMany",
           "testGetAllNew testRawCameras testVideo testSpanish testAddingBrands testAppIcon",
           "testLensEffects testCurvesAndPasting testFreeCrop testLite",
-          "testPro testGalleryTouches testDroppingOnAlbums"]') }}
+          "testPro testGalleryTouches testDroppingOnAlbums testEmptyingACamera"]') }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7

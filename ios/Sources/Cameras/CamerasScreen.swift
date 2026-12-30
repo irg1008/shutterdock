@@ -101,6 +101,11 @@ struct CamerasScreen: View {
                 if let gallery { GalleryScreen(model: gallery) }
             }
             .navigationDestination(item: $opened) { CameraPhotos(camera: $0) }
+            // Without photos, a camera is no longer listed here, so its page closes too.
+            .onChange(of: library.cameras) { _, cameras in
+                if let opened, !cameras.contains(where: { $0.name == opened.name }) { self.opened = nil }
+            }
+            .animation(.snappy, value: library.notice?.id)
         }
         .onChange(of: path) {
             guard path.isEmpty else { return }
@@ -212,6 +217,9 @@ struct CamerasScreen: View {
                 title: "Importing \(progress.done) of \(progress.count)", stopTitle: "Stop importing",
                 done: progress.done, count: progress.count, stop: files.cancel
             )
+        } else if let notice = library.notice {
+            // Removing the last photo of a camera leads here, and can still be undone.
+            NoticeBar(notice: notice)
         }
     }
 
