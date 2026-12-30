@@ -979,7 +979,8 @@ final class ScreensTest: XCTestCase {
             haze.adjust(toNormalizedSliderPosition: 0.9)
             Thread.sleep(forTimeInterval: 1)
         }
-        XCTAssertGreaterThan(haze.normalizedSliderPosition, without + 0.1)
+        let hasHaze = NSPredicate { _, _ in haze.normalizedSliderPosition > without + 0.1 }
+        wait(for: [expectation(for: hasHaze, evaluatedWith: nil)], timeout: 10)
         shot("105-only-this-photo")
         first.tap()
         wait(for: [expectation(for: NSPredicate(format: "isSelected == true"), evaluatedWith: first)], timeout: 30)
