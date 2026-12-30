@@ -651,7 +651,15 @@ final class ScreensTest: XCTestCase {
         shot("112-pro-other-look")
         app.buttons["Restore purchases"].tap()
         let nothing = app.staticTexts["This Apple Account hasn't bought Pro."]
-        XCTAssert(nothing.waitForExistence(timeout: 30))
+        // From iOS 27 on, the pretend App Store may ask for a real Apple Account here. Closing that is no error.
+        let cancelSignIn = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Cancel"].firstMatch
+        let answered = expectation(for: NSPredicate { _, _ in nothing.exists || cancelSignIn.exists }, evaluatedWith: nil)
+        wait(for: [answered], timeout: 60)
+        if cancelSignIn.exists {
+            cancelSignIn.tap()
+            XCTAssert(cancelSignIn.waitForNonExistence(timeout: 10))
+            XCTAssert(app.buttons["Restore purchases"].wait(for: \.isEnabled, toEqual: true, timeout: 30))
+        }
         shot("112-pro-nothing-to-restore")
         closeSheet.tap()
         XCTAssert(buy.waitForNonExistence(timeout: 10))
