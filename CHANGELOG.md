@@ -26,6 +26,8 @@ Versions follow [semantic versioning](https://semver.org): the last number is fo
 - An open photo in the Library has a menu to add it to an album, add a post or write a note.
 - Chosen photos have the same tick as in Apple's photo picker, in the Library and in a camera's gallery.
 - Search finds a lens effect by its name or its group.
+- Swirl can be moved and made larger or smaller.
+- In Lens, tap the chosen effect to let go of it. Your fingers then move and zoom the photo.
 - You can feel it when you pick a look, turn or crop, move a favorite, select photos, or save.
 
 - Curves cover less of the photo, and a button makes them larger.

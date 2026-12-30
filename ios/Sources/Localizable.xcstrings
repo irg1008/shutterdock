@@ -5391,6 +5391,16 @@
         }
       }
     },
+    "Your fingers move the photo now. Tap an effect to change it." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ahora los dedos mueven la foto. Toca un efecto para cambiarlo."
+          }
+        }
+      }
+    },
     "Your photos stay on your iPhone" : {
       "localizations" : {
         "es" : {

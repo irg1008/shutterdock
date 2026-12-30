@@ -46,6 +46,34 @@ struct ProBadge: View {
             .padding(5)
             .background(.black.opacity(0.75), in: .circle)
     }
+
+    /// Menus only show pictures.
+    @MainActor static let picture: Image = {
+        let renderer = ImageRenderer(content: Hook().stroke(.orange, style: StrokeStyle(lineWidth: 2.2, lineCap: .round, lineJoin: .round)).frame(width: 20, height: 20).padding(1))
+        renderer.scale = 3
+        return Image(uiImage: (renderer.uiImage ?? UIImage()).withRenderingMode(.alwaysOriginal))
+    }()
+}
+
+/// A button that also shows the hook when it needs Pro.
+struct ProButton: View {
+    let name: LocalizedStringKey
+    let symbol: String
+    let needsPro: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Label {
+                Text(name)
+            } icon: {
+                Image(systemName: symbol).overlay(alignment: .topTrailing) {
+                    if needsPro { ProBadge().scaleEffect(0.7).offset(x: 12, y: -11) }
+                }
+            }
+        }
+        .accessibilityValue(needsPro ? Text("Needs Pro") : Text(verbatim: ""))
+    }
 }
 
 /// A fishing hook, the symbol of Pro.

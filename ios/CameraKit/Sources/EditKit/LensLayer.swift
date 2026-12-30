@@ -59,7 +59,7 @@ public struct LensLayer: Codable, Equatable, Identifiable, Sendable {
         public var isLight: Bool { group != .edges }
 
         /// Comes from a place that can be moved.
-        public var hasPlace: Bool { group == .sun || group == .flare || self == .lines || self == .fog }
+        public var hasPlace: Bool { group == .sun || group == .flare || [.lines, .fog, .swirl].contains(self) }
 
         /// Covers the whole photo, so moving it brings in more from the other side.
         public var drifts: Bool { [.bokeh, .snow, .rain, .dust].contains(self) }
@@ -73,7 +73,8 @@ public struct LensLayer: Codable, Equatable, Identifiable, Sendable {
         }
 
         public var controls: [Control] {
-            guard isLight else { return [.strength] }
+            // The size of a swirl is that of the part it leaves alone.
+            guard isLight else { return self == .swirl ? [.strength, .size] : [.strength] }
             let turns: Set<Kind> = [.beams, .shafts, .sunstar, .cinema, .prism, .streaks, .lines, .cross, .rain]
             return Control.allCases.filter { $0 != .turn || turns.contains(self) }
         }
@@ -99,6 +100,8 @@ public struct LensLayer: Codable, Equatable, Identifiable, Sendable {
     /// From 0 to 1 across the part of the photo that is kept, and beyond that outside of it. Right and up are positive.
     public var x = 0.7
     public var y = 0.85
+    /// Only of a swirl. Until it's moved it has no place of its own and turns around the middle of the part that is kept.
+    var isMoved: Bool?
     /// Decides where the parts lie.
     public var seed = 1
 
@@ -111,6 +114,8 @@ public struct LensLayer: Codable, Equatable, Identifiable, Sendable {
         if kind == .fog { (x, y) = (0.5, 0.3) }
         if kind.drifts { (x, y) = (0.5, 0.5) }
     }
+
+    var isInTheMiddle: Bool { kind == .swirl && isMoved != true }
 
     /// By shares of the photo, to the right and up.
     public mutating func move(_ right: Double, _ up: Double) {
@@ -140,7 +145,7 @@ public struct LensLayer: Codable, Equatable, Identifiable, Sendable {
     public func copy() -> LensLayer {
         var copy = LensLayer(kind)
         (copy.strength, copy.size, copy.turn, copy.softness, copy.tint) = (strength, size, turn, softness, tint)
-        (copy.x, copy.y, copy.seed) = (x, y, seed + 1)
+        (copy.x, copy.y, copy.isMoved, copy.seed) = (x, y, isMoved, seed + 1)
         return copy
     }
 

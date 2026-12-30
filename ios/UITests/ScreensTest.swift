@@ -602,7 +602,10 @@ final class ScreensTest: XCTestCase {
         // Several photos need Pro, one doesn't.
         app.buttons["Select"].tap()
         photos.element(boundBy: 0).tap()
+        XCTAssertNotEqual(app.buttons["Edit"].value as? String, "Needs Pro")
         photos.element(boundBy: 1).tap()
+        XCTAssertEqual(app.buttons["Edit"].value as? String, "Needs Pro")
+        shot("110-pro-hook-on-edit")
         app.buttons["Edit"].tap()
         let buy = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Get Pro'")).firstMatch
         let price = app.descendants(matching: .any)["Pro price"].firstMatch
@@ -1093,6 +1096,25 @@ final class ScreensTest: XCTestCase {
         XCTAssertGreaterThan(app.sliders.firstMatch.normalizedSliderPosition, 0.55)
         Thread.sleep(forTimeInterval: 5)
         shot("77-window-light-larger")
+        chooseLayerOption("Delete layer")
+        // Swirl has a place too, first in the middle.
+        addLens("Swirl")
+        XCTAssert(light.waitForExistence(timeout: 10))
+        let middle = light.frame
+        drag(picture, from: CGVector(dx: 0.4, dy: 0.8), to: CGVector(dx: 0.2, dy: 0.8))
+        XCTAssertEqual(light.frame.midX - middle.midX, picture.frame.width * -0.2, accuracy: 25)
+        Thread.sleep(forTimeInterval: 5)
+        shot("77-swirl-moved")
+        // A tap on the chosen effect lets go of it, and the next one takes it back.
+        let swirl = app.buttons["Swirl layer"]
+        swirl.tap()
+        XCTAssert(light.waitForNonExistence(timeout: 10))
+        XCTAssertFalse(swirl.isSelected)
+        shot("77-no-effect-chosen")
+        Thread.sleep(forTimeInterval: 1)
+        swirl.tap()
+        XCTAssert(light.waitForExistence(timeout: 10))
+        XCTAssert(swirl.isSelected)
         chooseLayerOption("Delete layer")
         addLens("Bokeh")
         XCTAssertFalse(light.exists)

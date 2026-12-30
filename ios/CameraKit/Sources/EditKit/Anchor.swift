@@ -43,16 +43,22 @@ extension Crop {
         return layer
     }
 
-    /// Moves a light by shares of the part that is kept, so that it stays under the finger.
+    /// Where a layer is on the part that is kept.
+    public func place(of layer: LensLayer, in whole: CGSize) -> CGPoint {
+        layer.isInTheMiddle ? CGPoint(x: 0.5, y: 0.5) : shown(CGPoint(x: layer.x, y: layer.y), in: whole)
+    }
+
+    /// Moves a layer by shares of the part that is kept, so that it stays under the finger.
     public func move(_ layer: inout LensLayer, _ right: Double, _ up: Double, in whole: CGSize) {
-        let start = layer.kind.drifts ? CGPoint(x: 0.5, y: 0.5) : shown(CGPoint(x: layer.x, y: layer.y), in: whole)
+        let start = layer.kind.drifts ? CGPoint(x: 0.5, y: 0.5) : place(of: layer, in: whole)
         let (old, new) = (onPhoto(start, in: whole), onPhoto(CGPoint(x: start.x + right, y: start.y + up), in: whole))
+        if layer.isInTheMiddle { (layer.x, layer.y, layer.isMoved) = (Double(old.x), Double(old.y), true) }
         layer.move(new.x - old.x, new.y - old.y)
     }
 
     /// Takes a light along when the photo is turned or flipped from another crop to this one.
     func follow(_ layer: inout LensLayer, from old: Crop) {
-        guard layer.kind.isLight else { return }
+        guard layer.kind.hasPlace || layer.kind.isLight else { return }
         let place = oriented(old.unoriented(SIMD2(layer.x - 0.5, layer.y - 0.5)))
         (layer.x, layer.y) = (place.x + 0.5, place.y + 0.5)
         // Rain still falls down.

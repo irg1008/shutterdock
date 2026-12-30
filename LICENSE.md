@@ -1,4 +1,4 @@
-Required Notice: Copyright 2026 irg1008 (https://github.com/irg1008/shutterdock)
+Required Notice: Copyright 2026 irg1008 (https://github.com/irg1008/sunpier)
 
 # PolyForm Noncommercial License 1.0.0
 
