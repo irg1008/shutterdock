@@ -1,0 +1,3 @@
+# The logos, fonts and tokens.json can be used from other sites and apps.
+/brand/*
+  Access-Control-Allow-Origin: *

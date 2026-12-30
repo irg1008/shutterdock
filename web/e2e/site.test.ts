@@ -1,6 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 
-const PAGES = ["/", "/cameras", "/example", "/support", "/privacy", "/terms"];
+const PAGES = ["/", "/cameras", "/example", "/support", "/brand", "/privacy", "/terms"];
 
 async function open(page: Page, path: string) {
 	const problems: string[] = [];
@@ -30,11 +30,9 @@ for (const path of PAGES) {
 				`https://sunpier.app${address}`,
 			);
 			await expect(page.locator('link[rel="alternate"]')).toHaveCount(3);
-			const { inner, all } = await page.evaluate(() => ({
-				inner: window.innerWidth,
-				all: document.documentElement.scrollWidth,
-			}));
-			expect(all).toBeLessThanOrEqual(inner);
+			// Not window.innerWidth: a phone zooms out to show a page that is too wide.
+			const all = await page.evaluate(() => document.documentElement.scrollWidth);
+			expect(all).toBeLessThanOrEqual(page.viewportSize()?.width ?? 0);
 			expect(problems).toEqual([]);
 		}
 	});
@@ -61,6 +59,16 @@ test("addresses that the app knows lead on", async ({ request }) => {
 	const sitemap = await (await request.get("/sitemap.xml")).text();
 	for (const path of PAGES) expect(sitemap).toContain(`<loc>https://sunpier.app${path}</loc>`);
 	expect((await request.get("/social.jpg")).ok()).toBe(true);
+	const guide = await request.get("/brand/tokens.json");
+	expect(guide.headers()["access-control-allow-origin"]).toBe("*");
+	const { colors, logos } = await guide.json();
+	expect(colors.sun).toBe("#ff7a1a");
+	for (const url of [
+		...Object.values<string>(logos),
+		"https://sunpier.app/brand/sunpier-logos.zip",
+	]) {
+		expect((await request.get(new URL(url).pathname)).ok()).toBe(true);
+	}
 	const missing = await request.get("/nothing-here");
 	expect(missing.status()).toBe(404);
 });
@@ -247,4 +255,12 @@ test("the name moves to the example and back, and the first screen opens at the 
 	await expect(page).toHaveURL(/\/$/);
 	await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
 	expect(problems).toEqual([]);
+});
+
+test("a color of the brand page can be copied", async ({ page, context }) => {
+	await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+	await open(page, "/brand");
+	await page.getByRole("button", { name: "Copy #ff7a1a" }).click();
+	await expect(page.getByText("Copied")).toBeVisible();
+	expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("#ff7a1a");
 });

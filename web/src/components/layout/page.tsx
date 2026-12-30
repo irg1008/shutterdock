@@ -53,6 +53,9 @@ export function Footer({ children }: { children?: ReactNode }) {
 				<Link className={link} to="/terms">
 					{m.footer_terms()}
 				</Link>
+				<Link className={link} to="/brand">
+					{m.footer_brand()}
+				</Link>
 				<a className={link} href="/new">
 					{m.footer_new()}
 				</a>
