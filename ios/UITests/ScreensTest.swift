@@ -828,7 +828,12 @@ final class ScreensTest: XCTestCase {
         XCTAssertEqual(blue.value as? String, "2 points")
         app.buttons["Redo"].tap()
         XCTAssertEqual(blue.value as? String, "3 points")
+        // The point added at the large size is the last step to bring back.
+        app.buttons["Redo"].tap()
+        XCTAssertEqual(blue.value as? String, "4 points")
         XCTAssertFalse(app.buttons["Redo"].isEnabled)
+        app.buttons["Undo"].tap()
+        XCTAssertEqual(blue.value as? String, "3 points")
         app.buttons["Exposure"].tap()
         XCTAssert(blue.waitForNonExistence(timeout: 10))
         app.buttons["More"].tap()
