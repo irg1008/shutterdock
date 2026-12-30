@@ -9,6 +9,7 @@ struct SettingsScreen: View {
     @Environment(LookStore.self) private var looks
     @Environment(ProStore.self) private var pro
     @State private var wanted: ProRequest?
+    @State private var isRefunding = false
     /// Of the version. Enough of them open a secret look.
     @State private var taps = 0
 
@@ -35,6 +36,11 @@ struct SettingsScreen: View {
                                 }
                             } icon: {
                                 Image(systemName: "checkmark.seal.fill")
+                            }
+                            // Locks Pro again, to try buying it once more.
+                            if pro.isTest, let purchase = pro.purchase {
+                                Button { isRefunding = true } label: { Text(verbatim: "Refund this test purchase") }
+                                    .refundRequestSheet(for: purchase, isPresented: $isRefunding)
                             }
                         } else {
                             Button { wanted = ProRequest {} } label: {

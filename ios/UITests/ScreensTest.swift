@@ -683,7 +683,22 @@ final class ScreensTest: XCTestCase {
         XCTAssert(app.buttons["Settings"].waitForExistence(timeout: 30))
         app.buttons["Settings"].tap()
         XCTAssert(app.staticTexts["Paid once, yours forever"].waitForExistence(timeout: 30))
+        let refund = app.buttons["Refund this test purchase"]
+        XCTAssert(refund.waitForExistence(timeout: 30))
         shot("114-pro-in-settings")
+        refund.tap()
+        Thread.sleep(forTimeInterval: 5)
+        shot("115-pro-refund")
+
+        // A refund locks Pro again.
+        app.terminate()
+        app.launch()
+        XCTAssert(app.buttons["Settings"].waitForExistence(timeout: 30))
+        app.buttons["Settings"].tap()
+        XCTAssert(refund.waitForExistence(timeout: 30))
+        for bought in store.allTransactions() { try store.refundTransaction(identifier: bought.identifier) }
+        XCTAssert(app.buttons["Get Pro"].waitForExistence(timeout: 30))
+        shot("116-pro-refunded")
     }
 
     func testLooks() {
