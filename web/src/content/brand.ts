@@ -210,7 +210,7 @@ export const brand: Record<"en" | "es", Brand> = {
 				transfer: "Pasar fotos",
 				import: "Importar",
 				light: "Luz",
-				looks: "Estilos",
+				looks: "Filtros",
 				edit: "Editar",
 				copy: "Copiar",
 				frame: "Marco",
@@ -223,7 +223,7 @@ export const brand: Record<"en" | "es", Brand> = {
 			title: "Fotos",
 			text: "Fotos reales de personas reales. El antes y el después son siempre la misma foto, y la edición se puede hacer con la app.",
 			before: "Tal como se hizo",
-			after: "Editada con el estilo Matinee, parte de Pro",
+			after: "Editada con el filtro Matiné, parte de Pro",
 		},
 		words: {
 			title: "Palabras",
