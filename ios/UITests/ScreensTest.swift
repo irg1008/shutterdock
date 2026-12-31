@@ -1990,9 +1990,9 @@ final class ScreensTest: XCTestCase {
         // An open photo makes way for the one that the widget opens.
         photos.element(boundBy: 2).tap()
         XCTAssert(app.buttons["Delete"].waitForExistence(timeout: 20))
-        let before = app.navigationBars.firstMatch.identifier
         // The small copies for the widget.
         Thread.sleep(forTimeInterval: 10)
+        let before = colorOfOpenPhoto()
 
         XCUIDevice.shared.press(.home)
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
@@ -2044,7 +2044,9 @@ final class ScreensTest: XCTestCase {
         XCTAssert(app.wait(for: .runningForeground, timeout: 60), "widget step 4")
         XCTAssert(app.buttons["Delete"].waitForExistence(timeout: 60), "widget step 5")
         shot("103-photo-from-widget")
-        XCTAssertNotEqual(app.navigationBars.firstMatch.identifier, before, "the widget opened the same photo")
+        // The three photos share a date and have other colors.
+        let change = zip(colorOfOpenPhoto(), before).map { abs(Int($0) - Int($1)) }.max() ?? 0
+        XCTAssertGreaterThan(change, 20, "the widget opened the same photo")
 
         XCUIDevice.shared.press(.home)
         let connect = springboard.descendants(matching: .any).matching(NSPredicate(format: "label == 'Connect'")).firstMatch
@@ -2053,6 +2055,18 @@ final class ScreensTest: XCTestCase {
         XCTAssert(app.wait(for: .runningForeground, timeout: 60), "widget step 7")
         XCTAssert(photo("DSCF2350").waitForExistence(timeout: 30), "widget step 8")
         shot("104-camera-from-widget")
+    }
+
+    /// The mean color in the middle of the screen: red, green and blue.
+    private func colorOfOpenPhoto() -> [UInt8] {
+        guard let screen = XCUIScreen.main.screenshot().image.cgImage else { return [] }
+        let (width, height) = (CGFloat(screen.width), CGFloat(screen.height))
+        guard let middle = screen.cropping(to: CGRect(x: width * 0.1, y: height * 0.52, width: width * 0.8, height: height * 0.1)) else { return [] }
+        var pixel = [UInt8](repeating: 0, count: 4)
+        let context = CGContext(data: &pixel, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        context?.interpolationQuality = .medium
+        context?.draw(middle, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+        return Array(pixel.prefix(3))
     }
 
     func testDroppingOnAlbums() {
