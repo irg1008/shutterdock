@@ -49,7 +49,9 @@ run() {
     xcodebuild test-without-building -quiet -testProductsPath ScreensTest.xctestproducts \
       -destination "id=$device" -resultBundlePath "$name.xcresult" \
       -test-timeouts-enabled YES -maximum-test-execution-time-allowance 900 -default-test-execution-time-allowance 900 \
-      "${@/#/-only-testing:SunpierUITests/ScreensTest/}" 2>&1 | tee "/tmp/$name.log"
+      "${@/#/-only-testing:SunpierUITests/ScreensTest/}" > "/tmp/$name.log" 2>&1
+    # Not through a pipe: what a stopped Xcode leaves behind would keep that open, and this waiting.
+    cat "/tmp/$name.log"
     kill "$limit" 2> /dev/null
   }
   walk "$@"
