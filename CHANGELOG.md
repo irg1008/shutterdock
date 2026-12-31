@@ -15,6 +15,7 @@ Versions follow [semantic versioning](https://semver.org): the last number is fo
 ### Fixed
 
 - Holding a lens effect no longer cuts off part of its circle.
+- The details of an edited photo name only the photo, and no longer the files that Photos keeps for the edit.
 
 ## 1.0.2
 

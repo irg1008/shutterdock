@@ -92,7 +92,7 @@ struct PagedPhotos<Page: View, Details: View>: View {
                     DetailsPanel { if seesDetails { details() } }
                         .padding(.bottom, screen.safeAreaInsets.bottom)
                         .frame(minHeight: open, alignment: .top)
-                        .background(Color(.systemGroupedBackground), in: .rect(topLeadingRadius: 28, topTrailingRadius: 28))
+                        .background(Color(.systemGroupedBackground))
                         // VoiceOver opens them with the button.
                         .accessibilityHidden(!seesDetails)
                 }
