@@ -51,17 +51,31 @@ struct CameraChoice: AppEntity {
     }
 }
 
+/// For the screen tests: what iOS asked for.
+private func note(_ text: String) {
+    #if DEBUG
+    guard let file = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "group.com.sunpier.app")?.appending(path: "asked.txt") else { return }
+    let before = (try? String(contentsOf: file, encoding: .utf8)) ?? ""
+    try? (before + "\(Date.now.formatted(date: .omitted, time: .standard)) \(text)\n").write(to: file, atomically: true, encoding: .utf8)
+    #endif
+}
+
 struct CameraQuery: EntityQuery {
     /// A camera that was removed is missing here, so its widget goes back to the last one.
     func entities(for ids: [String]) async throws -> [CameraChoice] {
-        try await suggestedEntities().filter { ids.contains($0.id) }
+        let found = try await suggestedEntities().filter { ids.contains($0.id) }
+        note("look up \(ids), found \(found.map(\.id))")
+        return found
     }
 
     func suggestedEntities() async throws -> [CameraChoice] {
         [.last] + WidgetContent.load().cameras.map { CameraChoice(id: $0.id, name: $0.name) }
     }
 
-    func defaultResult() async -> CameraChoice? { .last }
+    func defaultResult() async -> CameraChoice? {
+        note("default")
+        return .last
+    }
 }
 
 /// The app says when something changed, so there is nothing to plan ahead.
@@ -70,13 +84,7 @@ struct ContentProvider: AppIntentTimelineProvider {
 
     func snapshot(for settings: PickCamera, in context: Context) async -> ContentEntry {
         let content = WidgetContent.load()
-        #if DEBUG
-        // For the screen tests: what iOS asked for.
-        if let file = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "group.com.sunpier.app")?.appending(path: "asked.txt") {
-            let before = (try? String(contentsOf: file, encoding: .utf8)) ?? ""
-            try? (before + "\(Date.now.formatted(date: .omitted, time: .standard)) \(settings.camera?.id ?? "nothing") of \(content.cameras.map(\.id))\n").write(to: file, atomically: true, encoding: .utf8)
-        }
-        #endif
+        note("draw \(settings.camera?.id ?? "nothing") of \(content.cameras.map(\.id)), preview \(context.isPreview)")
         return ContentEntry(date: .now, content: content, picked: content.cameras.first { $0.id == settings.camera?.id })
     }
 

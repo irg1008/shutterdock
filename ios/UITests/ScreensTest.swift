@@ -2071,7 +2071,8 @@ final class ScreensTest: XCTestCase {
         if !nikon.waitForExistence(timeout: 30) { print(springboard.debugDescription) }
         screen("106-widget-cameras")
         nikon.tap()
-        Thread.sleep(forTimeInterval: 2)
+        Thread.sleep(forTimeInterval: 5)
+        screen("106b-widget-picked")
         // A tap next to the settings closes them.
         springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9)).tap()
         XCTAssert(springboard.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Nikon'")).firstMatch.waitForExistence(timeout: 60), "widget step 10")
