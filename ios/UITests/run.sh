@@ -4,19 +4,27 @@
 # Needs the app built for testing in ScreensTest.xctestproducts. Run it from the ios folder: UITests/run.sh testVideo ...
 python3 -m venv /tmp/venv && /tmp/venv/bin/pip install -q pillow
 xcrun simctl list runtimes
-# Newer ones can ignore the pretend App Store, so buying is tested on iOS 26.2, or on 27.0 where that is the oldest.
-older=$(xcrun simctl list runtimes | grep -oE 'com.apple.CoreSimulator.SimRuntime.iOS-(26-2|27-0)$' | sort | head -1)
-
 # macOS has no timeout command. Stops what takes longer than these seconds.
 limited() { perl -e 'alarm shift; exec @ARGV' "$@"; }
+
+# iOS 27 doesn't use the pretend App Store well: 27.0 hangs, and 27.2 asks for a real Apple Account. So buying is tested on iOS 26.2.
+buying=com.apple.CoreSimulator.SimRuntime.iOS-26-2
+if [[ " $* " = *" testPro "* ]] && ! xcrun simctl list runtimes | grep -q "$buying"; then
+  echo "::group::Fetch iOS 26.2 from Apple"
+  limited 1500 xcodebuild -downloadPlatform iOS -buildVersion 26.2 | tail -3
+  xcrun simctl list runtimes
+  df -h / | tail -1
+  echo "iOS 26.2 took $SECONDS s"
+  echo "::endgroup::"
+fi
 
 # Runs the named tests on a new simulator, in one go. Those that didn't pass end up in $failed.
 run() {
   local name=$1 start=$SECONDS device photos="" fakes watcher limit
   [ $# -gt 1 ] && name=together
   echo "::group::$*"
-  if [ -n "$older" ] && [ "$name" = testPro ]; then
-    device=$(xcrun simctl create "$name" "iPhone 13 mini" "$older")
+  if [ "$name" = testPro ]; then
+    device=$(xcrun simctl create "$name" "iPhone 13 mini" "$buying")
   elif [[ "$name" = testReadme* ]]; then
     # Pictures for the App Store, which wants the largest iPhone and makes the others from it.
     device=$(xcrun simctl create "$name" "${STORE_PHONE:-iPhone 17 Pro Max}")
