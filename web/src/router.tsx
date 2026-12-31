@@ -1,6 +1,7 @@
 import { createRouter } from "@tanstack/react-router";
 
 import { NotFound } from "#/components/layout/not-found";
+import { scriptNonce } from "#/lib/nonce";
 import { deLocalizeUrl, localizeUrl } from "#/paraglide/runtime";
 
 import { routeTree } from "./routeTree.gen";
@@ -19,7 +20,9 @@ function morph({ fromLocation, toLocation }: { fromLocation?: Place; toLocation:
 type Place = { pathname: string };
 
 export function getRouter() {
+	const nonce = scriptNonce();
 	return createRouter({
+		...(nonce && { ssr: { nonce } }),
 		routeTree,
 		// Pages are written once: /es/privacy opens the route /privacy, and links get their /es back.
 		rewrite: {

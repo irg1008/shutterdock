@@ -50,6 +50,17 @@ test.describe("with a Spanish browser", () => {
 	});
 });
 
+test("a script that isn't ours can't run", async ({ page }) => {
+	await open(page, "/");
+	const ran = await page.evaluate(() => {
+		const script = document.createElement("script");
+		script.textContent = "window.stranger = true";
+		document.body.appendChild(script);
+		return "stranger" in window;
+	});
+	expect(ran).toBe(false);
+});
+
 test("addresses that the app knows lead on", async ({ request }) => {
 	for (const path of ["/new", "/camera-report", "/problem", "/source", "/es/problem"]) {
 		const answer = await request.get(path, { maxRedirects: 0 });
