@@ -59,58 +59,20 @@ struct PostTests {
         #expect(records.isEmpty)
     }
 
-    @Test func aNetworkCanHaveItsOwnDescription() {
-        var text = Description("Harbor at dusk")
-        #expect(text[.x] == "Harbor at dusk" && text.networks.isEmpty)
-        text[.x] = "Harbor"
-        text[nil] = "Harbor at dusk, in December"
-        #expect(text[.x] == "Harbor" && text[.instagram] == "Harbor at dusk, in December" && text.networks == [.x])
-        // The same text again is no version of its own.
-        text[.x] = "Harbor at dusk, in December"
-        #expect(text.networks.isEmpty)
-        text[.threads] = "Short"
-        text.useText(on: .threads)
-        #expect(text.networks.isEmpty)
-    }
-
-    @Test func photosThatGoOutTogetherShareADescription() {
-        var records = PhotoRecords()
-        records.setDescription(Description(" Mine\n"), for: ["c"])
-        records.setDescription(Description("Ours"), for: ["a", "b"])
-        #expect(records.descriptions["a"]?.text == "Ours" && records.descriptions["c"]?.text == "Mine")
-        // One that was written for a photo alone isn't lost.
-        records.setDescription(Description("New"), for: ["a", "b", "c"])
-        #expect(records.descriptions["b"]?.text == "New" && records.descriptions["c"]?.text == "Mine")
-        #expect(records.description(for: ["d", "c"])?.text == "Mine")
-        records.setDescription(Description("  "), for: ["a", "b"])
-        records.setDescription(Description(), for: ["c"])
-        #expect(records.isEmpty)
-    }
-
-    @Test func filesFromBeforeDescriptionsStillOpen() throws {
-        let records = try JSONDecoder().decode(PhotoRecords.self, from: Data(#"{"posts":{},"notes":{"a":"Kept"}}"#.utf8))
-        #expect(records.notes == ["a": "Kept"] && records.descriptions.isEmpty)
-    }
-
     @Test func backupsAddAndNeverReplace() throws {
         var old = PhotoRecords()
         let post = Post(app: "Flickr", date: Date(timeIntervalSince1970: 1000))
         old.save(post, for: ["a"])
         old.setNote("Old", for: "a")
         old.setNote("Kept", for: "b")
-        var text = Description("Old")
-        text[.x] = "Short"
-        old.setDescription(text, for: ["a", "b"])
         let backup = try JSONDecoder().decode(PhotoRecords.self, from: JSONEncoder().encode(old))
         #expect(backup == old)
         var now = PhotoRecords()
         now.setNote("New", for: "a")
-        now.setDescription(Description("New"), for: ["a"])
         now.add(backup)
         now.add(backup)
         #expect(now.notes == ["a": "New", "b": "Kept"])
         #expect(now.posts["a"] == [post])
-        #expect(now.descriptions == ["a": Description("New"), "b": text])
     }
 
     @Test func sharesOfEarlierVersionsBecomePosts() throws {

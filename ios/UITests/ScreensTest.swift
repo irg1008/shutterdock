@@ -1838,31 +1838,6 @@ final class ScreensTest: XCTestCase {
         small.tap()
         XCTAssert(app.buttons["Size, Small"].waitForExistence(timeout: 10))
         shot("41-share")
-        // One text for everywhere, and a shorter one for X.
-        app.buttons["Description"].tap()
-        let words = app.textViews["Description"]
-        XCTAssert(words.waitForExistence(timeout: 10))
-        words.tap()
-        words.typeText("The harbor, a minute before the rain.")
-        shot("113-description")
-        // The row of networks is wider than the screen. iOS fails when asked whether a button outside it can be tapped.
-        let height = app.buttons["Everywhere"].frame.midY / app.frame.height
-        func slideNetworks(from start: Double, to end: Double) {
-            app.coordinate(withNormalizedOffset: CGVector(dx: start, dy: height))
-                .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: end, dy: height)))
-        }
-        for _ in 0..<4 where app.buttons["X"].frame.maxX > app.frame.width { slideNetworks(from: 0.8, to: 0.2) }
-        app.buttons["X"].tap()
-        words.tap()
-        words.typeText(" Really.")
-        XCTAssert(app.buttons["Use the one for everywhere"].waitForExistence(timeout: 10))
-        shot("114-description-for-x")
-        for _ in 0..<4 where app.buttons["Everywhere"].frame.minX < 0 { slideNetworks(from: 0.2, to: 0.8) }
-        app.buttons["Everywhere"].tap()
-        XCTAssertEqual(words.value as? String, "The harbor, a minute before the rain.")
-        app.buttons["Done"].firstMatch.tap()
-        XCTAssert(words.waitForNonExistence(timeout: 10))
-        shot("115-share-with-description")
         app.buttons["Share now"].tap()
         XCTAssert(app.otherElements["ActivityListView"].waitForExistence(timeout: 60))
         shot("42-share-sheet")
@@ -1894,7 +1869,6 @@ final class ScreensTest: XCTestCase {
         app.buttons["Photo details"].tap()
         XCTAssert(details.waitForExistence(timeout: 10))
         for _ in 0..<4 where !app.buttons["Write a note"].isHittable { app.swipeUp() }
-        XCTAssert(app.buttons["Edit description"].exists && app.staticTexts["The harbor, a minute before the rain."].exists)
         app.buttons["Add post"].tap()
         XCTAssert(app.buttons["Instagram"].waitForExistence(timeout: 10))
         shot("53-add-post")

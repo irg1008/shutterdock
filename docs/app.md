@@ -28,8 +28,7 @@ What isn't obvious from the code. For the cameras and their protocols, see [came
 - **Paging:** only a swipe picks another photo, since closing the editor can also move the pages. `PagedPhotos` checks which page is really on screen. SwiftUI can ignore a scroll position set at the start without a sign, which once made edited copies look unedited.
 - **Sheets:** a sheet doesn't notice a change to state that only the sheet reads. Read it in the view's `body`.
 - **Sharing:** shared photos have upright pixels (`PhotoFile.writeUpright`), since some apps ignore the orientation tag. Unchanged full-size JPEGs are copied without decoding (`PhotoLibrary.writeJPEG`).
-- **Descriptions:** each photo can have one, with another version per network. No app takes a text along with a photo reliably, so `DescribedFile` in `ShareScreen.swift` copies the right version once an app is chosen in the share sheet.
-- **Posts, descriptions and notes:** they live in the app (`PhotoLog.swift`, `photos.json`), so deleting the app deletes them. The Library's filter menu can save and restore a backup.
+- **Posts and notes:** they live in the app (`PhotoLog.swift`, `photos.json`), so deleting the app deletes them. The Library's filter menu can save and restore a backup.
 
 ## Widgets
 
