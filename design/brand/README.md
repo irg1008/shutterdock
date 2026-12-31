@@ -29,7 +29,6 @@ There are two parts: the **boat** and the **name**. Files are in `assets/Logos`.
 - Smallest size: name 80 px wide, boat 20 px wide.
 - In text, write **Sunpier**: capital S, lowercase p. Never SunPier, SUNPIER or sunpier, except in the address sunpier.app.
 - The name is a drawing. Use the file, never type it in a font.
-- Only the logo in the README moves: the boat (the big sail and the hull) floats, and the sun behind the sail stays still. Nothing moves with Reduce Motion on.
 - Don't tilt, stretch, outline, shade or recolor it, and don't place it on a busy part of a photo.
 - The name and the logo stand for this app. A copy or a changed version of Sunpier needs its own.
 
