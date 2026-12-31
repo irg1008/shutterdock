@@ -1812,11 +1812,19 @@ final class ScreensTest: XCTestCase {
         words.tap()
         words.typeText("The harbor, a minute before the rain.")
         shot("113-description")
+        // The row of networks is wider than the screen.
+        let height = app.buttons["Everywhere"].frame.midY / app.frame.height
+        func slideNetworks(from start: Double, to end: Double) {
+            app.coordinate(withNormalizedOffset: CGVector(dx: start, dy: height))
+                .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: end, dy: height)))
+        }
+        for _ in 0..<4 where !app.buttons["X"].isHittable { slideNetworks(from: 0.8, to: 0.2) }
         app.buttons["X"].tap()
         words.tap()
         words.typeText(" Really.")
         XCTAssert(app.buttons["Use the one for everywhere"].waitForExistence(timeout: 10))
         shot("114-description-for-x")
+        for _ in 0..<4 where !app.buttons["Everywhere"].isHittable { slideNetworks(from: 0.2, to: 0.8) }
         app.buttons["Everywhere"].tap()
         XCTAssertEqual(words.value as? String, "The harbor, a minute before the rain.")
         app.buttons["Done"].firstMatch.tap()
