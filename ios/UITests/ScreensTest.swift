@@ -2043,7 +2043,10 @@ final class ScreensTest: XCTestCase {
             add(picture)
         }
         // An empty place, just above the dock.
-        springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.72)).press(forDuration: 2)
+        let empty = springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.72))
+        empty.press(forDuration: 2)
+        // A busy simulator can lose the press.
+        if !springboard.buttons["Edit"].firstMatch.waitForExistence(timeout: 15) { empty.press(forDuration: 2) }
         // iOS can take minutes to notice the widget of an app that was just installed.
         let nothing = springboard.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'No Results'")).firstMatch
         for attempt in 0..<6 {
@@ -2088,6 +2091,32 @@ final class ScreensTest: XCTestCase {
         XCTAssert(app.wait(for: .runningForeground, timeout: 60), "widget step 7")
         XCTAssert(photo("DSCF2350").waitForExistence(timeout: 30), "widget step 8")
         shot("104-camera-from-widget")
+
+        // Set to another camera, it no longer follows the last one.
+        XCUIDevice.shared.press(.home)
+        XCTAssert(connect.waitForExistence(timeout: 60), "widget step 9")
+        connect.press(forDuration: 1.5)
+        tap("Edit Widget")
+        // A busy simulator can lose the tap.
+        if !springboard.buttons["Edit Widget"].firstMatch.waitForNonExistence(timeout: 10) { tap("Edit Widget") }
+        let choice = springboard.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Last used' OR value CONTAINS 'Last used'")).firstMatch
+        if !choice.waitForExistence(timeout: 30) { print(springboard.debugDescription) }
+        screen("105-edit-widget")
+        choice.tap()
+        let nikon = springboard.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Nikon'")).firstMatch
+        if !nikon.waitForExistence(timeout: 30) { print(springboard.debugDescription) }
+        screen("106-widget-cameras")
+        nikon.tap()
+        Thread.sleep(forTimeInterval: 5)
+        screen("106b-widget-picked")
+        // A tap next to the settings closes them.
+        springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9)).tap()
+        XCTAssert(springboard.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Nikon'")).firstMatch.waitForExistence(timeout: 60), "widget step 10")
+        screen("107-widget-nikon")
+        connect.tap()
+        XCTAssert(app.wait(for: .runningForeground, timeout: 60), "widget step 11")
+        XCTAssert(photo("DSC_0776").waitForExistence(timeout: 30), "widget step 12")
+        shot("108-nikon-from-widget")
     }
 
     /// The mean color in the middle of the screen: red, green and blue.

@@ -98,7 +98,8 @@ struct CamerasScreen: View {
                 Text(files.message ?? "")
             }
             .navigationDestination(for: Brand.self) { _ in
-                if let gallery { GalleryScreen(model: gallery) }
+                // A widget can go from one camera straight to another, whose screen has to start anew to connect.
+                if let gallery { GalleryScreen(model: gallery).id(ObjectIdentifier(gallery)) }
             }
             .navigationDestination(item: $opened) { CameraPhotos(camera: $0) }
             // Without photos, a camera is no longer listed here, so its page closes too.
