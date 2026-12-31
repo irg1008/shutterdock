@@ -44,6 +44,8 @@ struct NetworkLogo: View {
 struct PostScreen: View {
     let photos: [String]
     var post: Post?
+    /// Picked from the start for a new post.
+    var start: Network?
     @Environment(PhotoLog.self) private var log
     @Environment(\.dismiss) private var dismiss
     @State private var network: Network?
@@ -92,6 +94,8 @@ struct PostScreen: View {
                 text = post.link?.absoluteString ?? ""
                 date = post.date
                 if isOther, post.app != "Another app", post.app != post.link.map(PostLink.place) { name = post.app }
+            } else {
+                network = start
             }
             hasCopiedLink = await Self.hasCopiedLink()
         }
@@ -238,6 +242,8 @@ struct PostScreen: View {
 /// What goes under the photos when they're posted.
 struct DescriptionScreen: View {
     let photos: [String]
+    /// Whose version shows first.
+    var start: Network?
     @Environment(PhotoLog.self) private var log
     @Environment(\.dismiss) private var dismiss
     @State private var description = PostKit.Description()
@@ -290,6 +296,7 @@ struct DescriptionScreen: View {
         .task {
             saved = log.description(for: photos) ?? PostKit.Description()
             description = saved
+            network = start
             isWriting = true
         }
     }
@@ -411,34 +418,38 @@ struct NoteScreen: View {
     }
 }
 
-/// The posts, the description and the note of one photo, at the top of its details.
+/// The posts with their texts, and the note of one photo, at the top of its details.
 struct RecordSections: View {
     let photo: String
     @Environment(PhotoLog.self) private var log
-    @State private var adding = false
+    @State private var adding: Place?
     @State private var editing: Post?
+    @State private var describing: Place?
     @State private var isWriting = false
-    @State private var isDescribing = false
+
+    /// What a sheet opens for. Nil for no network in particular.
+    private struct Place: Identifiable {
+        let id = UUID()
+        var network: Network?
+    }
 
     var body: some View {
-        Section("Description") {
-            let description = log.description(for: [photo])
-            if let description {
-                if !description.text.isEmpty { Text(description.text).lineSpacing(4).padding(.vertical, 4) }
-                if !description.networks.isEmpty {
-                    Text("With its own version for \(description.networks.map(\.rawValue).formatted(.list(type: .and)))")
-                        .font(.footnote).foregroundStyle(.secondary)
-                }
-            }
-            Button(description == nil ? "Write a description" : "Edit description", systemImage: "text.bubble") { isDescribing = true }
-                .sheet(isPresented: $isDescribing) { DescriptionScreen(photos: [photo]) }
-        }
         Section {
-            ForEach(log.posts(of: photo)) { post in row(post) }
+            let posts = log.posts(of: photo)
+            let description = log.description(for: [photo])
+            if let description, !description.text.isEmpty {
+                words(description.text, for: nil).padding(.vertical, 4)
+            } else {
+                Button("Write a description", systemImage: "text.bubble") { describing = Place() }
+            }
+            ForEach(posts) { row($0, description) }
+            // Written, but not posted there yet.
+            ForEach(description?.networks.filter { network in !posts.contains { $0.network == network } } ?? [], id: \.self) { draft($0, description) }
             // The sheets hang on this row, since one on a section belongs to each of its rows.
-            Button("Add post", systemImage: "plus") { adding = true }
-                .sheet(isPresented: $adding) { PostScreen(photos: [photo]) }
+            Button("Add post", systemImage: "plus") { adding = Place() }
+                .sheet(item: $adding) { PostScreen(photos: [photo], start: $0.network) }
                 .sheet(item: $editing) { PostScreen(photos: [photo], post: $0) }
+                .sheet(item: $describing) { DescriptionScreen(photos: [photo], start: $0.network) }
         } header: {
             Text("Posts")
         }
@@ -450,15 +461,9 @@ struct RecordSections: View {
         }
     }
 
-    private func row(_ post: Post) -> some View {
-        HStack(spacing: 12) {
-            NetworkLogo(network: post.network)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(post.app.translated)
-                Text(post.date.formatted(date: .abbreviated, time: .omitted) + (post.link == nil ? String(localized: ", no link") : ""))
-                    .font(.footnote).foregroundStyle(.secondary)
-            }
-            Spacer()
+    private func row(_ post: Post, _ description: PostKit.Description?) -> some View {
+        let date = post.date.formatted(date: .abbreviated, time: .omitted) + (post.link == nil ? String(localized: ", no link") : "")
+        return place(post.network, name: post.app.translated, below: date, description) {
             if let link = post.link {
                 Link(destination: link) { Image(systemName: "arrow.up.right").font(.headline).frame(width: 44, height: 44) }
                     .accessibilityLabel("Open on \(post.app.translated)")
@@ -466,13 +471,48 @@ struct RecordSections: View {
                 Button("Add link") { editing = post }.font(.subheadline.weight(.semibold))
             }
             Menu("Options for \(post.app.translated)", systemImage: "ellipsis") {
-                Button("Edit", systemImage: "pencil") { editing = post }
+                Button("Edit post", systemImage: "pencil") { editing = post }
+                if let network = post.network { Button("Edit description", systemImage: "text.bubble") { describing = Place(network: network) } }
                 Button("Remove", systemImage: "trash", role: .destructive) { log.remove(post, from: photo) }
             }
             .labelStyle(.iconOnly)
             .frame(width: 32, height: 44)
         }
+    }
+
+    private func draft(_ network: Network, _ description: PostKit.Description?) -> some View {
+        place(network, name: network.rawValue, below: String(localized: "Not posted yet"), description) {
+            Button("Add link") { adding = Place(network: network) }.font(.subheadline.weight(.semibold))
+        }
+    }
+
+    /// One network, and below it the text that only goes there.
+    private func place(_ network: Network?, name: String, below: String, _ description: PostKit.Description?, @ViewBuilder buttons: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 12) {
+                NetworkLogo(network: network)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(verbatim: name)
+                    Text(verbatim: below).font(.footnote).foregroundStyle(.secondary)
+                }
+                Spacer()
+                buttons()
+            }
+            if let network, let description, description.networks.contains(network) {
+                words(description[network], for: network).font(.subheadline).padding(.bottom, 4)
+            }
+        }
         .buttonStyle(.borderless)
+    }
+
+    /// A tap on a text changes it.
+    private func words(_ text: String, for network: Network?) -> some View {
+        Button { describing = Place(network: network) } label: {
+            Text(verbatim: text).lineSpacing(4).multilineTextAlignment(.leading).foregroundStyle(.primary)
+                .frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint("Edit description")
     }
 }
 

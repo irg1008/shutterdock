@@ -1894,7 +1894,12 @@ final class ScreensTest: XCTestCase {
         app.buttons["Photo details"].tap()
         XCTAssert(details.waitForExistence(timeout: 10))
         for _ in 0..<4 where !app.buttons["Write a note"].isHittable { app.swipeUp() }
-        XCTAssert(app.buttons["Edit description"].exists && app.staticTexts["The harbor, a minute before the rain."].exists)
+        // The texts are among the posts. X has its own, and no post yet.
+        XCTAssert(app.buttons["The harbor, a minute before the rain."].exists && app.staticTexts["Not posted yet"].exists)
+        app.buttons["The harbor, a minute before the rain. Really."].tap()
+        XCTAssert(words.waitForExistence(timeout: 10) && app.buttons["X"].isSelected)
+        app.buttons["Close"].firstMatch.tap()
+        XCTAssert(words.waitForNonExistence(timeout: 10))
         app.buttons["Add post"].tap()
         XCTAssert(app.buttons["Instagram"].waitForExistence(timeout: 10))
         shot("53-add-post")

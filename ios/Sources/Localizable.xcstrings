@@ -3161,6 +3161,16 @@
         }
       }
     },
+    "Not posted yet" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aún sin publicar"
+          }
+        }
+      }
+    },
     "Not tried yet" : {
       "localizations" : {
         "es" : {
@@ -5387,16 +5397,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ventana"
-          }
-        }
-      }
-    },
-    "With its own version for %@" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Con versión propia para %@"
           }
         }
       }
