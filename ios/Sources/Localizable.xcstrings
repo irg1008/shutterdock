@@ -2471,6 +2471,16 @@
         }
       }
     },
+    "Last used" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La última usada"
+          }
+        }
+      }
+    },
     "Launch offer" : {
       "localizations" : {
         "es" : {

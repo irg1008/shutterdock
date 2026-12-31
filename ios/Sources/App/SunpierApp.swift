@@ -53,7 +53,7 @@ struct SunpierApp: App {
     /// Debug builds can use the simulated cameras instead of real ones.
     static func session(for brand: Brand) -> any CameraSession {
         #if DEBUG
-        if let kind = ProcessInfo.processInfo.environment["SIMULATED_CAMERAS"] {
+        if let kind = TestRun.cameras {
             return brand.makeSession(.simulated(brand, isV3: kind == "v3", isFlaky: kind == "flaky"))
         }
         #endif

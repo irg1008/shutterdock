@@ -13,8 +13,8 @@ struct SunpierWidgets: WidgetBundle {
 /// The last three photos, and a button that connects to the camera.
 struct PhotosWidget: Widget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "photos", provider: ContentProvider()) { entry in
-            PhotosView(content: entry.content).containerBackground(.background, for: .widget)
+        AppIntentConfiguration(kind: "photos", intent: PickCamera.self, provider: ContentProvider()) { entry in
+            PhotosView(content: entry.content, picked: entry.picked).containerBackground(.background, for: .widget)
         }
         .configurationDisplayName("Photos and camera")
         .description("Your last photos, and one tap to connect to your camera.")
@@ -26,23 +26,49 @@ struct PhotosWidget: Widget {
 struct ContentEntry: TimelineEntry {
     let date: Date
     var content = WidgetContent()
+    /// Nil follows the camera that was used last.
+    var picked: WidgetContent.Camera?
+}
+
+/// What Edit Widget asks.
+struct PickCamera: WidgetConfigurationIntent {
+    static let title: LocalizedStringResource = "Photos and camera"
+
+    /// A name and not an entity: iOS 26 showed a picked entity in the settings, but gave the widget the default one.
+    @Parameter(title: "Camera", optionsProvider: CameraNames()) var camera: String?
+
+    /// Nil for the one that was used last, also when the picked one was removed.
+    /// The brand is enough, since the model can come later: "Nikon" turns into "Nikon D5300".
+    func picked(from cameras: [WidgetContent.Camera]) -> WidgetContent.Camera? {
+        cameras.first { camera?.hasPrefix($0.brand) == true }
+    }
+}
+
+struct CameraNames: DynamicOptionsProvider {
+    private static var last: String { String(localized: "Last used") }
+
+    func results() async throws -> [String] { [Self.last] + WidgetContent.load().cameras.map(\.name) }
+
+    func defaultResult() async -> String? { Self.last }
 }
 
 /// The app says when something changed, so there is nothing to plan ahead.
-struct ContentProvider: TimelineProvider {
+struct ContentProvider: AppIntentTimelineProvider {
     func placeholder(in context: Context) -> ContentEntry { ContentEntry(date: .now) }
 
-    func getSnapshot(in context: Context, completion: @escaping (ContentEntry) -> Void) {
-        completion(ContentEntry(date: .now, content: .load()))
+    func snapshot(for settings: PickCamera, in context: Context) async -> ContentEntry {
+        let content = WidgetContent.load()
+        return ContentEntry(date: .now, content: content, picked: settings.picked(from: content.cameras))
     }
 
-    func getTimeline(in context: Context, completion: @escaping (Timeline<ContentEntry>) -> Void) {
-        completion(Timeline(entries: [ContentEntry(date: .now, content: .load())], policy: .never))
+    func timeline(for settings: PickCamera, in context: Context) async -> Timeline<ContentEntry> {
+        Timeline(entries: [await snapshot(for: settings, in: context)], policy: .never)
     }
 }
 
 private struct PhotosView: View {
     let content: WidgetContent
+    let picked: WidgetContent.Camera?
     private let gap = 2.0
 
     var body: some View {
@@ -60,7 +86,7 @@ private struct PhotosView: View {
                         }
                         .frame(height: (space.size.height - gap) / 2)
                     }
-                    CameraPart(camera: content.camera)
+                    CameraPart(camera: picked ?? content.camera, picked: picked?.id)
                 }
             }
         }
@@ -101,6 +127,8 @@ private struct PhotoLink: View {
 
 private struct CameraPart: View {
     let camera: WidgetContent.Camera?
+    /// Nil opens the camera that was used last, even if that changed a moment ago.
+    let picked: String?
     @Environment(\.widgetRenderingMode) private var mode
 
     var body: some View {
@@ -110,7 +138,7 @@ private struct CameraPart: View {
                 if let camera { Text(verbatim: camera.name) } else { Text("Your camera") }
             }
             .font(.subheadline.weight(.semibold))
-            Link(destination: WidgetLink.camera.url) {
+            Link(destination: WidgetLink.camera(picked).url) {
                 Label("Connect", systemImage: "camera")
                     .font(.subheadline.weight(.semibold))
                     .frame(maxWidth: .infinity)
