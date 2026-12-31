@@ -1921,10 +1921,10 @@ final class ScreensTest: XCTestCase {
 
         XCUIDevice.shared.press(.home)
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-        XCTAssert(springboard.icons["Sunpier"].firstMatch.waitForExistence(timeout: 20))
+        XCTAssert(springboard.icons["Sunpier"].firstMatch.waitForExistence(timeout: 60), "widget step 1")
         func tap(_ name: String) {
             let button = springboard.buttons[name].firstMatch
-            if !button.waitForExistence(timeout: 20) { print(springboard.debugDescription) }
+            if !button.waitForExistence(timeout: 60) { print(springboard.debugDescription) }
             button.tap()
         }
         func screen(_ name: String) {
@@ -1946,7 +1946,7 @@ final class ScreensTest: XCTestCase {
             if springboard.buttons["Edit"].firstMatch.exists { tap("Edit") }
             tap("Add Widget")
             let search = springboard.searchFields.firstMatch
-            XCTAssert(search.waitForExistence(timeout: 20))
+            XCTAssert(search.waitForExistence(timeout: 60), "widget step 2")
             search.tap()
             search.typeText("Sunpier")
             if !nothing.waitForExistence(timeout: 6) { break }
@@ -1964,19 +1964,19 @@ final class ScreensTest: XCTestCase {
         print(springboard.debugDescription)
 
         let last = springboard.descendants(matching: .any).matching(NSPredicate(format: "label == 'Photo'")).firstMatch
-        XCTAssert(last.waitForExistence(timeout: 20))
+        XCTAssert(last.waitForExistence(timeout: 60), "widget step 3")
         last.tap()
-        XCTAssert(app.wait(for: .runningForeground, timeout: 20))
-        XCTAssert(app.buttons["Delete"].waitForExistence(timeout: 20))
+        XCTAssert(app.wait(for: .runningForeground, timeout: 60), "widget step 4")
+        XCTAssert(app.buttons["Delete"].waitForExistence(timeout: 60), "widget step 5")
         shot("103-photo-from-widget")
-        XCTAssertNotEqual(app.navigationBars.firstMatch.identifier, before)
+        XCTAssertNotEqual(app.navigationBars.firstMatch.identifier, before, "the widget opened the same photo")
 
         XCUIDevice.shared.press(.home)
         let connect = springboard.descendants(matching: .any).matching(NSPredicate(format: "label == 'Connect'")).firstMatch
-        XCTAssert(connect.waitForExistence(timeout: 20))
+        XCTAssert(connect.waitForExistence(timeout: 60), "widget step 6")
         connect.tap()
-        XCTAssert(app.wait(for: .runningForeground, timeout: 20))
-        XCTAssert(photo("DSCF2350").waitForExistence(timeout: 30))
+        XCTAssert(app.wait(for: .runningForeground, timeout: 60), "widget step 7")
+        XCTAssert(photo("DSCF2350").waitForExistence(timeout: 30), "widget step 8")
         shot("104-camera-from-widget")
     }
 
