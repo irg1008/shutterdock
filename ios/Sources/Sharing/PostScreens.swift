@@ -235,6 +235,118 @@ struct PostScreen: View {
     }
 }
 
+/// What goes under the photos when they're posted.
+struct DescriptionScreen: View {
+    let photos: [String]
+    @Environment(PhotoLog.self) private var log
+    @Environment(\.dismiss) private var dismiss
+    @State private var description = PostKit.Description()
+    @State private var saved = PostKit.Description()
+    /// Nil for the text that goes everywhere.
+    @State private var network: Network?
+    @State private var asksDiscard = false
+    @FocusState private var isWriting: Bool
+
+    private var hasOwn: Bool { network.map(description.networks.contains) ?? false }
+
+    var body: some View {
+        NavigationStack {
+            VStack(alignment: .leading, spacing: 12) {
+                places
+                TextEditor(text: Binding { description[network] } set: { description[network] = $0 })
+                    .font(.title3)
+                    .lineSpacing(5)
+                    .scrollContentBackground(.hidden)
+                    .focused($isWriting)
+                    .overlay(alignment: .topLeading) {
+                        if description[network].isEmpty {
+                            Text("What do you want to say?")
+                                .font(.title3).foregroundStyle(.tertiary).padding(.top, 8).padding(.leading, 5).allowsHitTesting(false)
+                        }
+                    }
+                    .accessibilityLabel("Description")
+                    .padding(.horizontal)
+                status.padding(.horizontal).padding(.bottom, 8)
+            }
+            .navigationTitle("Description")
+            .navigationSubtitle(countText(photos.count, videos: 0))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Close", systemImage: "xmark", role: .close) { if description != saved { asksDiscard = true } else { dismiss() } }
+                        .confirmationDialog("Discard your changes?", isPresented: $asksDiscard, titleVisibility: .visible) {
+                            Button("Discard changes", role: .destructive) { dismiss() }
+                        }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") {
+                        log.setDescription(description, for: photos)
+                        dismiss()
+                    }
+                }
+            }
+        }
+        .interactiveDismissDisabled(description != saved)
+        .task {
+            saved = log.description(for: photos) ?? PostKit.Description()
+            description = saved
+            isWriting = true
+        }
+    }
+
+    private var places: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 8) {
+                place(nil)
+                ForEach(Network.allCases, id: \.self) { place($0) }
+            }
+            .padding(.horizontal)
+        }
+        .scrollIndicators(.hidden)
+    }
+
+    private func place(_ item: Network?) -> some View {
+        let isOn = network == item
+        return Button { network = item } label: {
+            HStack(spacing: 7) {
+                if let item { NetworkLogo(network: item, size: 24) } else { Image(systemName: "globe").frame(height: 24) }
+                if let item { Text(verbatim: item.rawValue) } else { Text("Everywhere") }
+                // A dot for a version of its own.
+                if let item, description.networks.contains(item) { Circle().fill(.tint).frame(width: 6, height: 6) }
+            }
+            .font(.subheadline.weight(.medium))
+            .padding(.horizontal, 12)
+            .frame(height: 44)
+            .background(.background.secondary, in: .capsule)
+            .overlay { if isOn { Capsule().strokeBorder(.tint, lineWidth: 2.5) } }
+            .contentShape(.capsule)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isOn ? .isSelected : [])
+    }
+
+    private var status: some View {
+        HStack(spacing: 12) {
+            if let network {
+                if hasOwn {
+                    Button("Use the one for everywhere") { description.useText(on: network) }
+                } else {
+                    Text("Change it here for \(network.rawValue) only").foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 0)
+                if let limit = network.limit {
+                    let count = description[network].count
+                    Text(verbatim: "\(count) / \(limit)").monospacedDigit().foregroundStyle(count > limit ? .red : .secondary)
+                }
+            } else {
+                Text("Pick a network to write another version for it").foregroundStyle(.secondary)
+            }
+        }
+        .font(.footnote)
+        .frame(minHeight: 32)
+    }
+}
+
 /// A text for one photo, such as a poem.
 struct NoteScreen: View {
     let photo: String
@@ -299,15 +411,28 @@ struct NoteScreen: View {
     }
 }
 
-/// The posts and the note of one photo, at the top of its details.
+/// The posts, the description and the note of one photo, at the top of its details.
 struct RecordSections: View {
     let photo: String
     @Environment(PhotoLog.self) private var log
     @State private var adding = false
     @State private var editing: Post?
     @State private var isWriting = false
+    @State private var isDescribing = false
 
     var body: some View {
+        Section("Description") {
+            let description = log.description(for: [photo])
+            if let description {
+                if !description.text.isEmpty { Text(description.text).lineSpacing(4).padding(.vertical, 4) }
+                if !description.networks.isEmpty {
+                    Text("With its own version for \(description.networks.map(\.rawValue).formatted(.list(type: .and)))")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
+            }
+            Button(description == nil ? "Write a description" : "Edit description", systemImage: "text.bubble") { isDescribing = true }
+                .sheet(isPresented: $isDescribing) { DescriptionScreen(photos: [photo]) }
+        }
         Section {
             ForEach(log.posts(of: photo)) { post in row(post) }
             // The sheets hang on this row, since one on a section belongs to each of its rows.

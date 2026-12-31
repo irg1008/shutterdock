@@ -3,7 +3,7 @@ import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
 
-/// Where photos were posted, and the notes written for them. Kept on this iPhone.
+/// Where photos were posted, and the notes and descriptions written for them. Kept on this iPhone.
 @MainActor @Observable
 final class PhotoLog {
     private(set) var records: PhotoRecords
@@ -38,6 +38,8 @@ final class PhotoLog {
 
     func save(_ post: Post, for photos: [String]) { change { $0.save(post, for: photos) } }
     func remove(_ post: Post, from photo: String) { change { $0.remove(post, from: photo) } }
+    func description(for photos: [String]) -> PostKit.Description? { records.description(for: photos) }
+    func setDescription(_ description: PostKit.Description, for photos: [String]) { change { $0.setDescription(description, for: photos) } }
     func setNote(_ text: String, for photo: String) { change { $0.setNote(text, for: photo) } }
 
     private func change(_ work: (inout PhotoRecords) -> Void) {
