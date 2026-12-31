@@ -1019,10 +1019,13 @@ private struct AssetViewer: View {
     }
 
     var body: some View {
-        // Read here, since a sheet doesn't notice a change that only it reads.
-        let found = details?.photo == current ? details?.found : nil
-        PagedPhotos(ids: assets.map(\.localIdentifier), current: $current, isRaised: showsInfo) { id in
-            if let asset = assets.first(where: { $0.localIdentifier == id }) { AssetPage(asset: asset) { showsInfo = true } }
+        PagedPhotos(ids: assets.map(\.localIdentifier), current: $current, showsDetails: $showsInfo) { id in
+            if let asset = assets.first(where: { $0.localIdentifier == id }) { AssetPage(asset: asset) }
+        } details: {
+            if let asset {
+                let found = details?.photo == current ? details?.found : nil
+                PhotoDetails(photo: asset.localIdentifier, file: rows(of: PhotoLibrary.latest([asset])[0]), details: found)
+            }
         }
         .navigationTitle(asset?.creationDate?.formatted(.dateTime.day().month()) ?? "")
         .navigationSubtitle(asset?.creationDate?.formatted(.dateTime.hour().minute()) ?? "")
@@ -1034,7 +1037,7 @@ private struct AssetViewer: View {
             }
             ToolbarSpacer(.flexible, placement: .bottomBar)
             ToolbarItemGroup(placement: .bottomBar) {
-                Button("Photo details", systemImage: "info.circle") { showsInfo = true }
+                Button("Photo details", systemImage: "info.circle") { showsInfo.toggle() }
                 if let asset, asset.mediaType == .image {
                     Button("Edit", systemImage: "slider.horizontal.3") { editing = EditedPhoto(asset: asset) }
                 }
@@ -1080,9 +1083,6 @@ private struct AssetViewer: View {
             }
         }
         .toolbarVisibility(.hidden, for: .tabBar)
-        .sheet(isPresented: $showsInfo) {
-            if let asset { DetailsSheet(photo: asset.localIdentifier, file: rows(of: PhotoLibrary.latest([asset])[0]), details: found) }
-        }
         .task(id: current) {
             guard let current else { return }
             // Kept even when another photo came up meanwhile, since each has its name on it.
@@ -1190,12 +1190,11 @@ private struct PhotoOptions: ViewModifier {
 private struct AssetPage: View {
     @Environment(LibraryModel.self) private var library
     let asset: PHAsset
-    let showInfo: () -> Void
     @State private var image: UIImage?
     @State private var isPlaying = false
 
     var body: some View {
-        ZoomableImage(image: image, swipedUp: showInfo)
+        ZoomableImage(image: image)
             .accessibilityLabel(asset.mediaType == .video ? "Video" : "Photo")
             .overlay {
                 if image == nil {
@@ -1209,7 +1208,7 @@ private struct AssetPage: View {
                     .accessibilityLabel("Play video")
                 }
             }
-            .modifier(RaisedPhoto(photo: image?.size))
+            .modifier(PushedPhoto(photo: image?.size))
             .fullScreenCover(isPresented: $isPlaying) { PlayerScreen(asset: asset) }
             .task(id: library.version) {
                 let asset = PhotoLibrary.latest([asset])[0]

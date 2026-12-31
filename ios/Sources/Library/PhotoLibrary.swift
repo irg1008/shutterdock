@@ -398,8 +398,9 @@ nonisolated enum PhotoLibrary {
         return (try? handle.read(upToCount: 65536)).flatMap { ShotDetails($0) }?.camera
     }
 
+    /// Without the files that Photos adds for an edit.
     static func names(of asset: PHAsset) -> [String] {
-        PHAssetResource.assetResources(for: asset).map(\.originalFilename)
+        PHAssetResource.assetResources(for: asset).filter { [.photo, .alternatePhoto, .video].contains($0.type) }.map(\.originalFilename)
     }
 
     /// How a photo was taken, or nil for videos.

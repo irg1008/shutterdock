@@ -177,7 +177,7 @@ jobs:
           "testEditAndShare testLostConnection testLooks testCamerasOfABrand testSharedFromPhotos",
           "testX30DownloadAndLibrary testUnreachableCamera testIPhonePhotos testEditingMany",
           "testGetAllNew testRawCameras testVideo testSpanish testAddingBrands testAppIcon testAlbumName",
-          "testLensEffects testCurvesAndPasting testFreeCrop testWidgets testLite testSwipingDuringADownload",
+          "testLensEffects testCurvesAndPasting testFreeCrop testWidgets testLite testSwipingDuringADownload testPullingUpDetails",
           "testPro testGalleryTouches testDroppingOnAlbums testEmptyingACamera"]') }}
     timeout-minutes: 60
     steps:

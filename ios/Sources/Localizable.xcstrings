@@ -1471,16 +1471,6 @@
         }
       }
     },
-    "Details" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Detalles"
-          }
-        }
-      }
-    },
     "Did not fire" : {
       "localizations" : {
         "es" : {
