@@ -1,4 +1,5 @@
 import AppIntents
+import OSLog
 import SwiftUI
 import WidgetKit
 
@@ -70,6 +71,7 @@ struct ContentProvider: AppIntentTimelineProvider {
 
     func snapshot(for settings: PickCamera, in context: Context) async -> ContentEntry {
         let content = WidgetContent.load()
+        Logger(subsystem: "com.sunpier.app", category: "widget").notice("PickCamera asks for \(settings.camera?.id ?? "nothing", privacy: .public), there are \(content.cameras.map(\.id), privacy: .public)")
         return ContentEntry(date: .now, content: content, picked: content.cameras.first { $0.id == settings.camera?.id })
     }
 
