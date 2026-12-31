@@ -88,7 +88,7 @@ struct CamerasScreen: View {
             .iPhonePhotosPicker(isPresented: $isPicking)
             .fileImporter(isPresented: $isPickingFiles, allowedContentTypes: FileImport.types, allowsMultipleSelection: true) {
                 switch $0 {
-                case .success(let picked): files.start(picked, library: library, added: showImported)
+                case .success(let picked): files.start(picked, library: library) { showImported($0) }
                 case .failure(let error): files.message = error.localizedDescription
                 }
             }
@@ -116,28 +116,32 @@ struct CamerasScreen: View {
         .task { library.reload() }
     }
 
-    /// What was picked in the menu of the app's icon.
+    /// What was picked outside of the app.
     private func run() {
         switch actions.wanted {
         case .camera(let brand):
             opened = nil
             // Already open, or still connecting.
             if path != [brand] { connect(brand) }
+        case .cameras: (path, opened) = ([], nil)
         case .add(.files):
             (path, opened) = ([], nil)
             isPickingFiles = true
         case .open(let shared):
             (path, opened) = ([], nil)
-            files.start(shared, areShared: true, library: library, added: showImported)
+            files.start(shared, areShared: true, library: library) { photos in
+                // Someone who shares one photo to an editor wants to edit it.
+                showImported(photos, edits: photos.count == 1)
+            }
         default: return
         }
         actions.wanted = nil
     }
 
     /// A long import can end while something else is open, which stays.
-    private func showImported(_ photos: [String]) {
+    private func showImported(_ photos: [String], edits: Bool = false) {
         guard library.tab == .cameras, path.isEmpty, opened == nil, !showsSettings, !isAdding, !isPicking, !isPickingFiles else { return }
-        library.show(photos)
+        library.show(photos, edits: edits)
     }
 
     private func open(_ source: ImportSource) {

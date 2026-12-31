@@ -157,9 +157,7 @@ final class ScreensTest: XCTestCase {
         shot("28-camera-details")
         app.swipeUp()
         shot("29-more-details")
-        // The first swipe goes back to the top, and the next ones close the sheet.
-        for _ in 0..<4 where app.navigationBars["Details"].exists { app.swipeDown(velocity: .fast) }
-        XCTAssert(app.navigationBars["Details"].waitForNonExistence(timeout: 10))
+        closeDetails()
         app.navigationBars.buttons.firstMatch.tap()
 
         app.buttons["Select"].tap()
@@ -602,15 +600,15 @@ final class ScreensTest: XCTestCase {
         XCTAssert(app.buttons["Edit"].waitForExistence(timeout: 30))
         shot("83-iphone-photo")
         app.buttons["Photo details"].tap()
-        // The camera comes after the exposure, further down than the sheet shows at first.
+        // The camera comes after the exposure, further down than what shows at first.
         XCTAssert(app.staticTexts["Exposure"].waitForExistence(timeout: 15))
         shot("84-iphone-details-half")
         // A row can read as one text, with its name and value together.
         let camera = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'iPhone X' OR value CONTAINS 'iPhone X'")).firstMatch
-        for _ in 0..<4 where !camera.exists { app.swipeUp() }
+        for _ in 0..<4 where !camera.exists || !camera.isHittable { app.swipeUp() }
         let found = camera.waitForExistence(timeout: 5)
         shot("84-iphone-details")
-        for _ in 0..<4 where app.navigationBars["Details"].exists { app.swipeDown(velocity: .fast) }
+        closeDetails()
         XCTAssert(app.buttons["Edit"].waitForExistence(timeout: 10))
         app.buttons["Edit"].tap()
         // Not Golden, which testEditingMany can have saved on this photo before. Then nothing would change.
@@ -683,6 +681,79 @@ final class ScreensTest: XCTestCase {
         XCTAssert(own.waitForExistence(timeout: 30))
         XCTAssertEqual(photos.count, 1)
         shot("126-own-album-with-that-name")
+    }
+
+    /// The details come up with the finger and push the photo up, which keeps its size.
+    func testPullingUpDetails() {
+        app.launch()
+        app.tabBars.buttons["Library"].tap()
+        allowPhotos()
+        XCTAssert(app.buttons["Add iPhone photos"].waitForExistence(timeout: 20))
+        addFromIPhone([0])
+        XCTAssert(app.buttons["Edit"].waitForExistence(timeout: 30))
+        func pull(from start: Double, to end: Double) {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: start))
+                .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: end)), withVelocity: .slow, thenHoldForDuration: 0.4)
+            Thread.sleep(forTimeInterval: 1.5)
+        }
+        // Too little falls back, and more stays open.
+        pull(from: 0.75, to: 0.65)
+        XCTAssertFalse(details.exists)
+        pull(from: 0.8, to: 0.4)
+        XCTAssert(details.exists)
+        XCTAssertEqual(details.frame.minY / app.frame.height, 0.46, accuracy: 0.03)
+        shot("108-details-wide")
+        pull(from: 0.55, to: 0.65)
+        XCTAssertEqual(details.frame.minY / app.frame.height, 0.46, accuracy: 0.03)
+        app.swipeUp()
+        shot("109-details-further")
+        closeDetails()
+        shot("110-details-closed")
+        // The button does the same, also after a finger closed them.
+        let button = app.buttons["Photo details"]
+        for _ in 0..<2 {
+            button.tap()
+            XCTAssert(details.waitForExistence(timeout: 10))
+            Thread.sleep(forTimeInterval: 1)
+            XCTAssertEqual(details.frame.minY / app.frame.height, 0.46, accuracy: 0.03)
+            button.tap()
+            XCTAssert(details.waitForNonExistence(timeout: 10))
+        }
+        // While zoomed in, a finger only moves the photo.
+        app.scrollViews["Photo"].firstMatch.doubleTap()
+        Thread.sleep(forTimeInterval: 1)
+        app.swipeUp()
+        app.swipeUp()
+        XCTAssertFalse(details.exists)
+        app.scrollViews["Photo"].firstMatch.doubleTap()
+
+        // A tall photo goes under the title.
+        app.buttons["Edit"].tap()
+        waitUntilEnabled(app.buttons["Look Golden"])
+        app.buttons["Crop"].tap()
+        XCTAssert(app.images["Part to keep"].waitForExistence(timeout: 90))
+        app.buttons["9:16"].tap()
+        save("Save to this photo")
+        XCTAssert(app.buttons["Edit"].waitForExistence(timeout: 30))
+        shot("111-tall")
+        pull(from: 0.8, to: 0.4)
+        XCTAssert(details.exists)
+        shot("112-details-tall")
+        closeDetails()
+        // Swiping down still closes the photo.
+        app.scrollViews["Photo"].firstMatch.swipeDown()
+        XCTAssert(button.waitForNonExistence(timeout: 10))
+    }
+
+    private var details: XCUIElement { app.descendants(matching: .any)["Details"].firstMatch }
+
+    /// The first swipe can go back to where they start, and the next one closes them.
+    private func closeDetails() {
+        for _ in 0..<5 where details.exists {
+            app.swipeDown(velocity: .fast)
+            _ = details.waitForNonExistence(timeout: 3)
+        }
+        XCTAssertFalse(details.exists)
     }
 
     func testFreeCrop() {
@@ -1258,8 +1329,12 @@ final class ScreensTest: XCTestCase {
         XCTAssert(ours.exists, "Photos doesn't list Sunpier")
         ours.tap()
         XCTAssert(app.wait(for: .runningForeground, timeout: 60))
-        XCTAssert(app.buttons["Edit"].waitForExistence(timeout: 60))
+        // One photo opens in the editor, and closing that leaves it open in the Library.
+        XCTAssert(app.buttons["Look Cool"].waitForExistence(timeout: 90))
+        waitUntilEnabled(app.buttons["Look Cool"])
         shot("112-shared-photo")
+        app.buttons["Cancel"].firstMatch.tap()
+        XCTAssert(app.buttons["Edit"].waitForExistence(timeout: 30))
         // Only photos that were on the iPhone before can be removed without deleting them.
         app.buttons["Remove or delete"].tap()
         XCTAssert(app.buttons["Remove from Sunpier"].waitForExistence(timeout: 10))
@@ -1322,7 +1397,7 @@ final class ScreensTest: XCTestCase {
         app.buttons["Photo details"].tap()
         XCTAssert(app.staticTexts.matching(NSPredicate(format: "label IN {'Exposure', 'Camera and lens'}")).firstMatch.waitForExistence(timeout: 20))
         shot("67-library-details")
-        for _ in 0..<4 where app.navigationBars["Details"].exists { app.swipeDown(velocity: .fast) }
+        closeDetails()
         app.buttons["Edit"].tap()
         waitUntilEnabled(app.buttons["Look Mono"])
         let picture = app.descendants(matching: .any)["Edited photo"].firstMatch
@@ -1759,7 +1834,7 @@ final class ScreensTest: XCTestCase {
 
         // A post with its link, and a note.
         app.buttons["Photo details"].tap()
-        XCTAssert(app.navigationBars["Details"].waitForExistence(timeout: 10))
+        XCTAssert(details.waitForExistence(timeout: 10))
         for _ in 0..<4 where !app.buttons["Write a note"].isHittable { app.swipeUp() }
         app.buttons["Add post"].tap()
         XCTAssert(app.buttons["Instagram"].waitForExistence(timeout: 10))
@@ -1897,6 +1972,101 @@ final class ScreensTest: XCTestCase {
         shot("95-icon-menu")
         library.tap()
         XCTAssert(app.buttons["New album"].waitForExistence(timeout: 20))
+    }
+
+    /// The real widget on the Home Screen, with photos and without.
+    func testWidgets() {
+        app.launch()
+        app.buttons["Connect to Fujifilm"].tap()
+        XCTAssert(photo("DSCF2350").waitForExistence(timeout: 30))
+        app.buttons["Select"].tap()
+        for name in ["DSCF2350", "DSCF2349", "DSCF2348"] { photo(name).tap() }
+        app.buttons["Download"].tap()
+        allowPhotos()
+        XCTAssert(app.staticTexts.matching(NSPredicate(format: "label CONTAINS '3 photos saved'")).firstMatch.waitForExistence(timeout: 60))
+        app.navigationBars.buttons.firstMatch.tap()
+        app.tabBars.buttons["Library"].tap()
+        XCTAssert(photos.firstMatch.waitForExistence(timeout: 20))
+        // An open photo makes way for the one that the widget opens.
+        photos.element(boundBy: 2).tap()
+        XCTAssert(app.buttons["Delete"].waitForExistence(timeout: 20))
+        // The small copies for the widget.
+        Thread.sleep(forTimeInterval: 10)
+        let before = colorOfOpenPhoto()
+
+        XCUIDevice.shared.press(.home)
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        XCTAssert(springboard.icons["Sunpier"].firstMatch.waitForExistence(timeout: 60), "widget step 1")
+        func tap(_ name: String) {
+            let button = springboard.buttons[name].firstMatch
+            if !button.waitForExistence(timeout: 60) { print(springboard.debugDescription) }
+            button.tap()
+        }
+        func screen(_ name: String) {
+            Thread.sleep(forTimeInterval: 3)
+            let picture = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+            picture.name = name
+            picture.lifetime = .keepAlways
+            add(picture)
+        }
+        // An empty place, just above the dock.
+        springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.72)).press(forDuration: 2)
+        // iOS can take minutes to notice the widget of an app that was just installed.
+        let nothing = springboard.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'No Results'")).firstMatch
+        for attempt in 0..<6 {
+            if attempt > 0 {
+                springboard.buttons["Close"].firstMatch.tap()
+                Thread.sleep(forTimeInterval: 25)
+            }
+            if springboard.buttons["Edit"].firstMatch.exists { tap("Edit") }
+            tap("Add Widget")
+            let search = springboard.searchFields.firstMatch
+            XCTAssert(search.waitForExistence(timeout: 60), "widget step 2")
+            search.tap()
+            search.typeText("Sunpier")
+            if !nothing.waitForExistence(timeout: 6) { break }
+        }
+        screen("100-widget-search")
+        print(springboard.debugDescription)
+        XCTAssertFalse(nothing.exists, "iOS doesn't list the widget")
+        let found = springboard.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Sunpier' AND elementType != %d", XCUIElement.ElementType.icon.rawValue))
+        found.allElementsBoundByIndex.last { $0.isHittable }?.tap()
+        screen("101-widget-gallery")
+        print(springboard.debugDescription)
+        springboard.buttons.matching(NSPredicate(format: "label CONTAINS 'Add Widget'")).firstMatch.tap()
+        XCUIDevice.shared.press(.home)
+        screen("102-widget")
+        print(springboard.debugDescription)
+
+        let last = springboard.descendants(matching: .any).matching(NSPredicate(format: "label == 'Photo'")).firstMatch
+        XCTAssert(last.waitForExistence(timeout: 60), "widget step 3")
+        last.tap()
+        XCTAssert(app.wait(for: .runningForeground, timeout: 60), "widget step 4")
+        XCTAssert(app.buttons["Delete"].waitForExistence(timeout: 60), "widget step 5")
+        shot("103-photo-from-widget")
+        // The three photos share a date and have other colors.
+        let change = zip(colorOfOpenPhoto(), before).map { abs(Int($0) - Int($1)) }.max() ?? 0
+        XCTAssertGreaterThan(change, 20, "the widget opened the same photo")
+
+        XCUIDevice.shared.press(.home)
+        let connect = springboard.descendants(matching: .any).matching(NSPredicate(format: "label == 'Connect'")).firstMatch
+        XCTAssert(connect.waitForExistence(timeout: 60), "widget step 6")
+        connect.tap()
+        XCTAssert(app.wait(for: .runningForeground, timeout: 60), "widget step 7")
+        XCTAssert(photo("DSCF2350").waitForExistence(timeout: 30), "widget step 8")
+        shot("104-camera-from-widget")
+    }
+
+    /// The mean color in the middle of the screen: red, green and blue.
+    private func colorOfOpenPhoto() -> [UInt8] {
+        guard let screen = XCUIScreen.main.screenshot().image.cgImage else { return [] }
+        let (width, height) = (CGFloat(screen.width), CGFloat(screen.height))
+        guard let middle = screen.cropping(to: CGRect(x: width * 0.1, y: height * 0.52, width: width * 0.8, height: height * 0.1)) else { return [] }
+        var pixel = [UInt8](repeating: 0, count: 4)
+        let context = CGContext(data: &pixel, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        context?.interpolationQuality = .medium
+        context?.draw(middle, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+        return Array(pixel.prefix(3))
     }
 
     func testDroppingOnAlbums() {

@@ -4,17 +4,25 @@ Versions follow [semantic versioning](https://semver.org): the last number is fo
 
 ## 1.1.0
 
+### Added
+
+- A widget for the Home Screen with your last three photos and a button that connects to your camera. Tap a photo to open it.
+- A button for Control Center, the Lock Screen and the Action button that opens Sunpier and connects to the camera you used last.
+- Both come with the version from Apple. The install file on GitHub doesn't have them.
+
 ### Changed
 
+- Share one photo from Apple Photos or Files to Sunpier, and it opens straight in the editor. Several photos go to the Library.
 - In Apple Photos, the album with everything from the app is now called Sunpier, instead of "All downloads". The one you have gets the new name by itself and keeps its photos. You can also rename it in Photos, and Sunpier still finds it.
 - When you name an album, Cancel and Create have different colors.
 - Messages such as "1 photo removed" are swiped away downwards only, no longer to a side.
-- A photo moves up when you open its details, so that you see all of it above them.
+- The details of a photo come up with your finger, and the photo moves up with them. You can turn back halfway, and swipe to the next photo with the details open.
 - Soft edges and Color edges can be moved, like Swirl: drag on the photo to choose what stays sharp.
 
 ### Fixed
 
 - Holding a lens effect no longer cuts off part of its circle.
+- The details of an edited photo name only the photo, and no longer the files that Photos keeps for the edit.
 
 ## 1.0.2
 

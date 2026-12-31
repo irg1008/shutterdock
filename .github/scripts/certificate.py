@@ -1,7 +1,7 @@
 """Signs an upload with a certificate that only exists while it runs.
 
-    certificate.py create   a key that never leaves this Mac, a certificate and a profile for it, and how to export with them
-    certificate.py remove   takes the certificate and the profile back. Apps that Apple already has stay valid.
+    certificate.py create   a key that never leaves this Mac, a certificate, a profile for the app and one for its widgets, and how to export with them
+    certificate.py remove   takes the certificate and the profiles back. Apps that Apple already has stay valid.
 
 Xcode can also sign with a certificate that Apple keeps, but App Store Connect refuses that when the
 owner's name has an accent: the signature and the certificate write the letter in different ways.
@@ -21,7 +21,7 @@ import unicodedata
 import urllib.error
 import urllib.request
 
-BUNDLE = "com.sunpier.app"
+BUNDLES = ["com.sunpier.app", "com.sunpier.app.widgets"]
 FOLDER = pathlib.Path(os.environ["RUNNER_TEMP"], "signing")
 MADE = FOLDER / "made.json"
 
@@ -73,32 +73,45 @@ def create():
     openssl = "/usr/bin/openssl"
     run(openssl, "req", "-new", "-newkey", "rsa:2048", "-nodes", "-keyout", key, "-out", request, "-subj", "/CN=Sunpier upload")
 
-    app = next(item for item in apple("GET", f"/bundleIds?filter[identifier]={BUNDLE}") if item["attributes"]["identifier"] == BUNDLE)
+    # Apple also answers with names that only start the same.
+    known = {item["attributes"]["identifier"]: item["id"] for item in apple("GET", f"/bundleIds?filter[identifier]={','.join(BUNDLES)}&limit=200")}
+    for bundle in BUNDLES:
+        if bundle not in known:
+            sys.exit(f"::error::Create the identifier {bundle} at developer.apple.com, with the App Group group.com.sunpier.app")
     made = apple("POST", "/certificates", {
         "type": "certificates",
         "attributes": {"certificateType": "DISTRIBUTION", "csrContent": pathlib.Path(request).read_text()},
     })
     # Written down at once, so that it is taken back even if the next line fails.
-    MADE.write_text(json.dumps([f"/certificates/{made['id']}"]))
+    paths = [f"/certificates/{made['id']}"]
+    MADE.write_text(json.dumps(paths))
     # The certificate carries the owner's name, and everyone can read the log of this run.
     for form in ("NFC", "NFD"):
         sys.stdout.write(f"::add-mask::{unicodedata.normalize(form, made['attributes']['displayName'])}\n")
     sys.stdout.flush()
     der = base64.b64decode(made["attributes"]["certificateContent"])
-    profile = apple("POST", "/profiles", {
-        "type": "profiles",
-        "attributes": {"name": f"Upload {os.environ['GITHUB_RUN_ID']}", "profileType": "IOS_APP_STORE"},
-        "relationships": {
-            "bundleId": {"data": {"type": "bundleIds", "id": app["id"]}},
-            "certificates": {"data": [{"type": "certificates", "id": made["id"]}]},
-        },
-    })
-    MADE.write_text(json.dumps([f"/profiles/{profile['id']}", f"/certificates/{made['id']}"]))
-    name = profile["attributes"]["uuid"]
-    for place in ("Library/MobileDevice", "Library/Developer/Xcode/UserData"):
-        folder = pathlib.Path.home() / place / "Provisioning Profiles"
-        folder.mkdir(parents=True, exist_ok=True)
-        (folder / f"{name}.mobileprovision").write_bytes(base64.b64decode(profile["attributes"]["profileContent"]))
+    names = {}
+    for bundle in BUNDLES:
+        profile = apple("POST", "/profiles", {
+            "type": "profiles",
+            "attributes": {"name": f"Upload {os.environ['GITHUB_RUN_ID']} {bundle}", "profileType": "IOS_APP_STORE"},
+            "relationships": {
+                "bundleId": {"data": {"type": "bundleIds", "id": known[bundle]}},
+                "certificates": {"data": [{"type": "certificates", "id": made["id"]}]},
+            },
+        })
+        # The certificate goes last.
+        paths.insert(0, f"/profiles/{profile['id']}")
+        MADE.write_text(json.dumps(paths))
+        content = base64.b64decode(profile["attributes"]["profileContent"])
+        # Apple's own answer to an app without its group comes only after the upload.
+        if b"group.com.sunpier.app" not in content:
+            sys.exit(f"::error::Turn on App Groups for {bundle} at developer.apple.com, and choose group.com.sunpier.app")
+        names[bundle] = profile["attributes"]["uuid"]
+        for place in ("Library/MobileDevice", "Library/Developer/Xcode/UserData"):
+            folder = pathlib.Path.home() / place / "Provisioning Profiles"
+            folder.mkdir(parents=True, exist_ok=True)
+            (folder / f"{names[bundle]}.mobileprovision").write_bytes(content)
 
     password, keychain = secrets.token_hex(16), str(FOLDER / "upload.keychain-db")
     run(openssl, "x509", "-inform", "der", "-out", certificate, input=der)
@@ -115,7 +128,7 @@ def create():
     team = os.environ["TEAM"]
     (FOLDER / "export.plist").write_bytes(plistlib.dumps({
         "method": "app-store-connect", "destination": "export", "teamID": team, "manageAppVersionAndBuildNumber": False,
-        "signingStyle": "manual", "signingCertificate": fingerprint, "provisioningProfiles": {BUNDLE: name},
+        "signingStyle": "manual", "signingCertificate": fingerprint, "provisioningProfiles": names,
     }))
     # Whose app it is, by the number of the team: the usual way is by name, which an accent breaks.
     (FOLDER / "owner.txt").write_text(

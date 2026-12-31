@@ -398,8 +398,9 @@ nonisolated enum PhotoLibrary {
         return (try? handle.read(upToCount: 65536)).flatMap { ShotDetails($0) }?.camera
     }
 
+    /// Without the files that Photos adds for an edit.
     static func names(of asset: PHAsset) -> [String] {
-        PHAssetResource.assetResources(for: asset).map(\.originalFilename)
+        PHAssetResource.assetResources(for: asset).filter { [.photo, .alternatePhoto, .video].contains($0.type) }.map(\.originalFilename)
     }
 
     /// How a photo was taken, or nil for videos.
@@ -475,6 +476,19 @@ nonisolated enum PhotoLibrary {
             PHImageManager.default().requestImage(
                 for: asset, targetSize: CGSize(width: longestSide, height: longestSide), contentMode: .aspectFit, options: options
             ) { image, _ in continuation.resume(returning: image) }
+        }
+    }
+
+    /// The middle of a photo, as it looks now.
+    static func square(of asset: PHAsset, side: Double) async -> UIImage? {
+        let (width, height) = (Double(asset.pixelWidth), Double(asset.pixelHeight))
+        guard width > 0, height > 0, let image = await image(of: asset, longestSide: side * max(width, height) / min(width, height)) else { return nil }
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        return UIGraphicsImageRenderer(size: CGSize(width: side, height: side), format: format).image { _ in
+            let scale = side / min(image.size.width, image.size.height)
+            let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
+            image.draw(in: CGRect(x: (side - size.width) / 2, y: (side - size.height) / 2, width: size.width, height: size.height))
         }
     }
 

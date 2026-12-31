@@ -1141,6 +1141,16 @@
         }
       }
     },
+    "Connect to your camera" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conectar con tu cámara"
+          }
+        }
+      }
+    },
     "Connected to %@" : {
       "localizations" : {
         "es" : {
@@ -1457,16 +1467,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Deseleccionar %@"
-          }
-        }
-      }
-    },
-    "Details" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Detalles"
           }
         }
       }
@@ -3381,6 +3381,16 @@
         }
       }
     },
+    "Opens Sunpier and connects to the camera you used last." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre Sunpier y conecta con la última cámara que usaste."
+          }
+        }
+      }
+    },
     "Options for %@" : {
       "localizations" : {
         "es" : {
@@ -3597,6 +3607,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Las fotos ya guardadas con él no cambian."
+          }
+        }
+      }
+    },
+    "Photos and camera" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fotos y cámara"
           }
         }
       }
@@ -5431,12 +5451,42 @@
         }
       }
     },
+    "Your camera" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu cámara"
+          }
+        }
+      }
+    },
     "Your fingers move the photo now. Tap an effect to change it." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ahora los dedos mueven la foto. Toca un efecto para cambiarlo."
+          }
+        }
+      }
+    },
+    "Your last photos appear here" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aquí aparecen tus últimas fotos"
+          }
+        }
+      }
+    },
+    "Your last photos, and one tap to connect to your camera." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tus últimas fotos, y un toque para conectar con tu cámara."
           }
         }
       }
