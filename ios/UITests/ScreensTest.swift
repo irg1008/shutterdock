@@ -2010,7 +2010,10 @@ final class ScreensTest: XCTestCase {
             add(picture)
         }
         // An empty place, just above the dock.
-        springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.72)).press(forDuration: 2)
+        let empty = springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.72))
+        empty.press(forDuration: 2)
+        // A busy simulator can lose the press.
+        if !springboard.buttons["Edit"].firstMatch.waitForExistence(timeout: 15) { empty.press(forDuration: 2) }
         // iOS can take minutes to notice the widget of an app that was just installed.
         let nothing = springboard.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'No Results'")).firstMatch
         for attempt in 0..<6 {
