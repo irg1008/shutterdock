@@ -1,5 +1,4 @@
 import AppIntents
-import OSLog
 import SwiftUI
 import WidgetKit
 
@@ -71,7 +70,14 @@ struct ContentProvider: AppIntentTimelineProvider {
 
     func snapshot(for settings: PickCamera, in context: Context) async -> ContentEntry {
         let content = WidgetContent.load()
-        Logger(subsystem: "com.sunpier.app", category: "widget").notice("PickCamera asks for \(settings.camera?.id ?? "nothing", privacy: .public), there are \(content.cameras.map(\.id), privacy: .public)")
+        #if DEBUG
+        // For the screen tests: what iOS asked for.
+        if let file = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "group.com.sunpier.app")?.appending(path: "asked.txt") {
+            let before = (try? String(contentsOf: file, encoding: .utf8)) ?? ""
+            try? (before + "\(Date.now.formatted(date: .omitted, time: .standard)) \(settings.camera?.id ?? "nothing") of \(content.cameras.map(\.id))
+").write(to: file, atomically: true, encoding: .utf8)
+        }
+        #endif
         return ContentEntry(date: .now, content: content, picked: content.cameras.first { $0.id == settings.camera?.id })
     }
 

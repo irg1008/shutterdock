@@ -2061,6 +2061,8 @@ final class ScreensTest: XCTestCase {
         XCTAssert(connect.waitForExistence(timeout: 60), "widget step 9")
         connect.press(forDuration: 1.5)
         tap("Edit Widget")
+        // A busy simulator can lose the tap.
+        if !springboard.buttons["Edit Widget"].firstMatch.waitForNonExistence(timeout: 10) { tap("Edit Widget") }
         let choice = springboard.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Last used' OR value CONTAINS 'Last used'")).firstMatch
         if !choice.waitForExistence(timeout: 30) { print(springboard.debugDescription) }
         screen("105-edit-widget")
@@ -2070,7 +2072,8 @@ final class ScreensTest: XCTestCase {
         screen("106-widget-cameras")
         nikon.tap()
         Thread.sleep(forTimeInterval: 2)
-        XCUIDevice.shared.press(.home)
+        // A tap next to the settings closes them.
+        springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9)).tap()
         XCTAssert(springboard.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Nikon'")).firstMatch.waitForExistence(timeout: 60), "widget step 10")
         screen("107-widget-nikon")
         connect.tap()
