@@ -2,12 +2,12 @@
 
 ## The most useful thing: test your camera
 
-Each new camera needs someone who owns it. The [camera report](https://github.com/irg1008/sunpier/issues/new?template=camera.yml) takes about 10 minutes, and you don't need to write code.
+Each new camera needs someone who owns it. The [camera report](https://github.com/sunpier-app/sunpier/issues/new?template=camera.yml) takes about 10 minutes, and you don't need to write code.
 
 ## Bugs, questions and ideas
 
-- [Report a bug](https://github.com/irg1008/sunpier/issues/new?template=bug.yml) when something doesn't work.
-- [Ask a question](https://github.com/irg1008/sunpier/discussions/categories/q-a) or [suggest an idea](https://github.com/irg1008/sunpier/discussions/categories/ideas) in the discussions.
+- [Report a bug](https://github.com/sunpier-app/sunpier/issues/new?template=bug.yml) when something doesn't work.
+- [Ask a question](https://github.com/sunpier-app/sunpier/discussions/categories/q-a) or [suggest an idea](https://github.com/sunpier-app/sunpier/discussions/categories/ideas) in the discussions.
 
 ## Code
 

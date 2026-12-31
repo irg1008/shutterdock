@@ -75,3 +75,10 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: bun x cf deploy --tag "v$(node -p 'require("./package.json").version')" --message "$GITHUB_SHA"
+      # The site is already out, so this only tells. It says nothing when Mozilla doesn't answer.
+      - name: Mozilla's security test
+        if: inputs.to != 'staging'
+        run: |
+          result=$(curl -sf --max-time 60 -X POST "https://observatory-api.mdn.mozilla.net/api/v2/scan?host=sunpier.app") || exit 0
+          echo "Mozilla Observatory: $(jq -r '"\(.grade), \(.score) of 100"' <<< "$result")" | tee -a "$GITHUB_STEP_SUMMARY"
+          jq -e '.score == null or .score >= 90' <<< "$result" > /dev/null || echo "::warning::Below 90. What to fix: https://developer.mozilla.org/en-US/observatory/analyze?host=sunpier.app"

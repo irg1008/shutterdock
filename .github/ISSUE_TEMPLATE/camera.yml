@@ -6,7 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks! Your camera goes on the [compatibility list](https://github.com/irg1008/sunpier/blob/main/CAMERAS.md) with your GitHub name.
+        Thanks! Your camera goes on the [compatibility list](https://github.com/sunpier-app/sunpier/blob/main/CAMERAS.md) with your GitHub name.
 
         ### The test
         **Prepare:** charge the battery. In the camera's wifi settings, turn off any option that makes photos smaller. Turn off any VPN on the iPhone.

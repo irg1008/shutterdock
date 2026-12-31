@@ -37,6 +37,12 @@ describe("languageRedirect", () => {
 });
 
 describe("redirectFor", () => {
+	test("the short addresses for posts and bios", () => {
+		expect(redirectFor("/instagram")).toStartWith("https://www.instagram.com/");
+		expect(redirectFor("/tiktok/")).toStartWith("https://www.tiktok.com/@");
+		expect(redirectFor("/beta")).toBe("/#beta");
+	});
+
 	test("knows every address in the app's settings", () => {
 		for (const path of ["/new", "/camera-report", "/problem", "/source"]) {
 			expect(redirectFor(path)).toStartWith("https://github.com/");
