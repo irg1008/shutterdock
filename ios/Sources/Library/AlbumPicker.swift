@@ -37,14 +37,10 @@ struct AlbumPicker: View {
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close", systemImage: "xmark", role: .close) { dismiss() } } }
         }
         .presentationDetents([.medium, .large])
-        .alert("New album", isPresented: $isNaming) {
-            TextField("Name", text: $name)
-            Button("Cancel", role: .cancel) { name = "" }.tint(.primary)
-            Button("Create") {
-                let title = name.trimmingCharacters(in: .whitespaces)
-                name = ""
-                if !title.isEmpty { pick(.new(title)) }
-            }
+        .nameAlert("New album", isPresented: $isNaming, name: $name, button: "Create", cancel: { name = "" }) {
+            let title = name.trimmingCharacters(in: .whitespaces)
+            name = ""
+            if !title.isEmpty { pick(.new(title)) }
         }
     }
 

@@ -673,6 +673,7 @@ final class ScreensTest: XCTestCase {
         app.buttons["New album"].firstMatch.tap()
         XCTAssert(app.textFields.firstMatch.waitForExistence(timeout: 10))
         app.textFields.firstMatch.typeText("Sunpier")
+        shot("130-name-album")
         app.buttons["Create"].tap()
         let own = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Sunpier'")).firstMatch
         XCTAssert(own.waitForExistence(timeout: 20))
