@@ -17,7 +17,7 @@ struct ViewerScreen: View {
     private var shot: Shot? { shots.first { $0.id == current } }
 
     var body: some View {
-        PagedPhotos(ids: shots.map(\.id), current: $current) { id in
+        PagedPhotos(ids: shots.map(\.id), current: $current, isRaised: showsInfo) { id in
             if let shot = shots.first(where: { $0.id == id }) {
                 ShotPage(model: model, shot: shot, isCurrent: id == current) { showsInfo = true }
             }
@@ -51,6 +51,8 @@ struct ViewerScreen: View {
 struct PagedPhotos<Page: View>: View {
     let ids: [String]
     @Binding var current: String?
+    /// Leaves the lower half of the screen to the details.
+    let isRaised: Bool
     @ViewBuilder let page: (String) -> Page
     @State private var position = ScrollPosition()
     @State private var place = Place(page: 0, width: 0)
@@ -58,6 +60,8 @@ struct PagedPhotos<Page: View>: View {
     @State private var isPlaced = false
     @State private var hasStarted = false
     @State private var isScrolling = false
+    /// Where the title bar ends.
+    @State private var top = 0.0
 
     private struct Place: Equatable {
         let page: Int
@@ -102,7 +106,9 @@ struct PagedPhotos<Page: View>: View {
         .onChange(of: current) { if current != shown { isPlaced = false } }
         .onChange(of: ids) { if current != shown { isPlaced = false } }
         .task(id: Wanted(ids: ids, isPlaced: isPlaced)) { await goToCurrent() }
+        .environment(\.raisedTop, isRaised ? top : nil)
         .ignoresSafeArea()
+        .background { Color.clear.onGeometryChange(for: Double.self) { $0.safeAreaInsets.top } action: { top = $0 } }
         .background(.background)
     }
 
@@ -125,6 +131,34 @@ struct PagedPhotos<Page: View>: View {
         }
         isPlaced = true
         hasStarted = true
+    }
+}
+
+extension EnvironmentValues {
+    /// Set while the details cover the lower half: how far down the title bar reaches.
+    @Entry var raisedTop: Double?
+}
+
+/// Moves a photo up until all of it shows above its details, as in Apple Photos. A tall one gets smaller too.
+struct RaisedPhoto: ViewModifier {
+    let photo: CGSize?
+    @Environment(\.raisedTop) private var top
+
+    func body(content: Content) -> some View {
+        content
+            .visualEffect { [top, photo] content, view in
+                let (scale, up) = Self.place(of: photo, in: view.size, below: top)
+                return content.scaleEffect(scale).offset(y: -up)
+            }
+            .animation(.smooth(duration: 0.4), value: top == nil)
+    }
+
+    private nonisolated static func place(of photo: CGSize?, in screen: CGSize, below top: Double?) -> (scale: Double, up: Double) {
+        guard let top, let photo, photo.width > 0, photo.height > 0 else { return (1, 0) }
+        let room = screen.height / 2 - top - 16
+        guard room > 0 else { return (1, 0) }
+        let height = min(screen.height, screen.width * photo.height / photo.width)
+        return (min(1, room / height), screen.height / 2 - top - 8 - room / 2)
     }
 }
 
@@ -165,6 +199,7 @@ private struct ShotPage: View {
                         .controlSize(.extraLarge)
                 }
             }
+            .modifier(RaisedPhoto(photo: (preview ?? model.cachedThumbnail(shot))?.size))
             .onChange(of: model.isBusy) { _, isBusy in
                 guard !isBusy, playsWhenSaved else { return }
                 playsWhenSaved = false
