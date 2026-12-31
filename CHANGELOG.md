@@ -9,6 +9,8 @@ Versions follow [semantic versioning](https://semver.org): the last number is fo
 - A double tap on a lens effect hides it or shows it again every time, also when the effect was selected or let go before.
 - Photos you delete from a camera's page disappear right away. When none are left, the page closes and the camera leaves the list.
 - Messages such as "1 photo removed" can be swiped away by any part of them, not only by their text.
+- A photo on the camera no longer stays black when you swipe back to it, or when its preview fails. The next ones load in advance again after a download.
+- The loader sits in the middle of the photo.
 - The empty Library offers your iPhone's photos in the same way as Cameras does, and naming an album highlights Create.
 - Drop photos on New album at the top of the Library to start an album with them. The albums at the bottom now only come up when the ones on top are out of reach.
 

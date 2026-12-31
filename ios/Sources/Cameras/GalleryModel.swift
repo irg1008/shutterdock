@@ -243,7 +243,10 @@ final class GalleryModel {
     func preview(_ shot: Shot) async -> UIImage? {
         do {
             guard let data = try await previewData(shot) else { return nil }
-            return await decode(data)
+            let image = await decode(data)
+            // Kept, a damaged one would come back every time.
+            if image == nil { previews.removeObject(forKey: shot.id as NSString) }
+            return image
         } catch {
             check(error)
             return nil
@@ -280,7 +283,11 @@ final class GalleryModel {
         do { details[shot.id] = ShotDetails(try await session.beginning(of: shot)) } catch { check(error) }
     }
 
-    private func decode(_ data: Data) async -> UIImage? { await UIImage(data: data)?.byPreparingForDisplay() }
+    /// iOS can refuse to prepare a picture, for example when memory is short, and still show it.
+    private func decode(_ data: Data) async -> UIImage? {
+        guard let image = UIImage(data: data) else { return nil }
+        return await image.byPreparingForDisplay() ?? image
+    }
 
     func toggle(_ shot: Shot) {
         if selection.remove(shot.id) == nil { selection.insert(shot.id) }

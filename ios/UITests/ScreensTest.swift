@@ -270,6 +270,28 @@ final class ScreensTest: XCTestCase {
         wait(for: [one], timeout: 20)
     }
 
+    /// A photo swiped away before it was there once stayed black, without a loader.
+    func testSwipingDuringADownload() {
+        app.launch()
+        XCTAssert(app.buttons["Connect to Fujifilm"].waitForExistence(timeout: 20))
+        app.buttons["Connect to Fujifilm"].tap()
+        XCTAssert(photo("DSCF2350").waitForExistence(timeout: 30))
+        photo("DSCF2350").tap()
+        XCTAssert(app.buttons["Download"].waitForExistence(timeout: 10))
+        app.buttons["Download"].tap()
+        allowPhotos()
+        for _ in 0..<3 { app.swipeLeft(velocity: .fast) }
+        for _ in 0..<2 { app.swipeRight(velocity: .fast) }
+        let loader = app.activityIndicators.firstMatch
+        for number in 1...4 {
+            XCTAssert(loader.waitForNonExistence(timeout: 30))
+            // This stands where a photo is missing.
+            XCTAssertFalse(app.buttons["Try again"].exists)
+            shot("125-after-swiping-\(number)")
+            if number.isMultiple(of: 2) { app.swipeRight(velocity: .fast) } else { app.swipeLeft(velocity: .fast) }
+        }
+    }
+
     func testVideo() {
         app.launch()
         XCTAssert(app.buttons["Connect to Fujifilm"].waitForExistence(timeout: 20))
