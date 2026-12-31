@@ -1,21 +1,12 @@
-<div align="center">
+<a href="https://sunpier.app"><img src="docs/images/mascot/made-it.jpg" width="100%" alt="He made it. A photo with eyes and red shoes cheers in front of an open orange door, while the others still stand in line for a meat grinder."></a>
 
-<h1>
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/images/logo-dark.png">
-    <img src="docs/images/logo-light.png" width="420" alt="Sunpier">
-  </picture>
-</h1>
+<h1 align="center">Sunpier</h1>
 
-### Tired of having 7 apps to transfer, edit and post your photos?
+<p align="center"><b>He was photo 3 of 412, stuck in a camera.<br>Now he's on an iPhone, edited and posted. It took one app.</b></p>
 
-**One place for transfer, editing and tracking your posts.**
+<p align="center"><a href="#get-it">Get it</a> · <a href="CAMERAS.md">Is your camera compatible?</a> · <a href="CHANGELOG.md">What's new</a> · <a href="https://sunpier.app">sunpier.app</a></p>
 
-[Install](#install) · [Is your camera compatible?](CAMERAS.md) · [What's new](CHANGELOG.md) · [Discussions](https://github.com/sunpier-app/sunpier/discussions)
-
-<img src="docs/images/screens.png" width="800" alt="Four screens: the cameras, a camera's photos, a lens effect with a light to drag, and a photo in a white frame">
-
-</div>
+<p align="center"><img src="docs/images/screens.png" width="800" alt="Four screens: the cameras, a camera's photos, a lens effect with a light to drag, and a photo in a white frame"></p>
 
 ## Why
 
@@ -24,6 +15,8 @@ I own four cameras from three brands. Each brand has its own app, and most of th
 Sunpier is the app I wanted instead. It talks to the camera directly over its wifi, and the photos go straight into Apple Photos.
 
 ## What it does
+
+<img align="right" src="docs/images/mascot/superhero.png" width="190" alt="The photo as a superhero, with a mask and a red cape">
 
 - <img src="docs/images/icons/transfer.svg" width="20" align="absmiddle" alt=""> **Transfer** full-size JPEG, RAW and video, or get all new photos with one tap.
 - <img src="docs/images/icons/edit.svg" width="20" align="absmiddle" alt=""> **Edit** light, color, curves and crop, step by step. The original stays safe.
@@ -40,6 +33,8 @@ It replaces Fujifilm Camera Remote, Nikon Wireless Mobile Utility and Panasonic 
 
 ## Is your camera compatible?
 
+<img align="right" src="docs/images/mascot/detective.png" width="130" alt="The photo as a detective, with a magnifying glass">
+
 | Brand | Works on the real camera |
 | --- | --- |
 | Fujifilm | X30 |
@@ -50,9 +45,14 @@ The [full list](CAMERAS.md) shows what was tested on each one. Yours isn't there
 
 Canon, Sony, OM System, Olympus, Leica, GoPro and DJI come later.
 
-## Install
+## Get it
 
-Sunpier is an early version and isn't on the App Store yet. It needs iOS 26 or later. From Windows, macOS or Linux:
+<img align="right" src="docs/images/mascot/astronaut.png" width="170" alt="The photo as an astronaut, floating in a big glass helmet">
+
+Sunpier is on its way to the App Store. Until then, [join the beta](https://sunpier.app/beta) or install it by hand. It needs iOS 26 or later.
+
+<details>
+<summary>Install it by hand, from Windows, macOS or Linux</summary>
 
 1. Download `Sunpier.ipa` from the [latest release](https://github.com/sunpier-app/sunpier/releases).
 2. Install [iloader](https://github.com/nab138/iloader/releases). On Windows, it also needs [iTunes](https://apple.co/ms).
@@ -61,11 +61,15 @@ Sunpier is an early version and isn't on the App Store yet. It needs iOS 26 or l
 
 With a free Apple ID, the app stops opening after 7 days. That is Apple's limit. Install it again the same way, and your photos stay.
 
+</details>
+
 ## Pick your icon
 
 <img src="docs/images/icons.png" width="440" alt="Four app icons: Orange, Light, Dark and Ocean, a painted sea">
 
 ## How it's built
+
+<img align="right" src="docs/images/mascot/wizard.png" width="130" alt="The photo as a wizard, with a tall hat, a white beard and a staff">
 
 - `ios/CameraKit` is a Swift package: `CameraKit` talks to the cameras, `EditKit` edits photos, and `PostKit` keeps track of posts.
 - `ios/Sources` holds the SwiftUI screens.
@@ -77,6 +81,8 @@ With a free Apple ID, the app stops opening after 7 days. That is Apple's limit.
 The bundle identifier is `com.sunpier.app`. Don't change it, or iOS will treat the update as a different app.
 
 ## Get involved
+
+<img align="right" src="docs/images/mascot/fainted.png" width="150" alt="The photo lies on the floor">
 
 - **Something broke?** [Report a bug](https://github.com/sunpier-app/sunpier/issues/new?template=bug.yml).
 - **A question or an idea?** [Start a discussion](https://github.com/sunpier-app/sunpier/discussions).
