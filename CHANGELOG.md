@@ -21,6 +21,7 @@ Versions follow [semantic versioning](https://semver.org): the last number is fo
 
 ### Fixed
 
+- iOS now blocks every web request without encryption, except those to the Panasonic GX8, which can't do better.
 - Holding a lens effect no longer cuts off part of its circle.
 - The details of an edited photo name only the photo, and no longer the files that Photos keeps for the edit.
 
