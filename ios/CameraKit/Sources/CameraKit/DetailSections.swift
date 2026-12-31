@@ -40,8 +40,8 @@ extension ShotDetails {
     static let saturations = [0: "Normal", 1: "Low", 2: "High"]
 
     static func flash(_ value: Int) -> String {
-        if value & 32 != 0 { return "None on this camera" }
-        var text = value & 1 != 0 ? "Fired" : "Did not fire"
+        guard value & 1 != 0 else { return "No" }
+        var text = "Yes"
         if value >> 3 & 3 == 3 { text += ", auto" }
         if value & 64 != 0 { text += ", red-eye reduction" }
         return text

@@ -320,7 +320,7 @@ struct PhotoDetails: View {
         groups(sections.dropFirst())
     }
 
-    /// Some values are several words from the file, such as "Fired, auto".
+    /// Some values are several words from the file, such as "Yes, auto".
     private static func translated(_ value: String) -> String {
         value.components(separatedBy: ", ").map(\.translated).joined(separator: ", ")
     }

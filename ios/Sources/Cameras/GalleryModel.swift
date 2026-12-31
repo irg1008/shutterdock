@@ -55,6 +55,8 @@ final class GalleryModel {
     struct Notice: Equatable {
         let text: String
         let isError: Bool
+        /// The ids in Photos of what was just downloaded.
+        var photos: [String] = []
     }
 
     let brand: Brand
@@ -405,6 +407,7 @@ final class GalleryModel {
         }
         var count = 0
         var videos = 0
+        var photos: [String] = []
         var reduced = false
         var problem: (any Error)?
         let sizes = wanted.map { sized($0.files(for: format)) }
@@ -427,6 +430,7 @@ final class GalleryModel {
                 lost = 0
                 count += 1
                 if shot.video != nil { videos += 1 }
+                if let id = saved[shot.id] { photos.append(id) }
                 selection.remove(shot.id)
                 downloaded.insert(shot.id)
                 UserDefaults.standard.set(Array(downloaded), forKey: downloadedKey)
@@ -450,6 +454,8 @@ final class GalleryModel {
         }
         regroup()
         finish(saved: count, videos: videos, of: wanted.count, reduced: reduced, problem: problem)
+        // The Library needs access to all photos.
+        if PhotoLibrary.hasFullAccess { notice?.photos = photos }
         return count == wanted.count
     }
 
