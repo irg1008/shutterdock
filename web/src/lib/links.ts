@@ -19,6 +19,9 @@ export const REDIRECTS: Record<string, string> = {
 	"/camera-report": `${REPOSITORY}/issues/new?template=camera.yml`,
 	"/problem": `${REPOSITORY}/issues/new?template=bug.yml`,
 	"/source": REPOSITORY,
+	// For posts and bios, so an account can get another name.
+	"/instagram": SOCIALS.Instagram,
+	"/tiktok": SOCIALS.TikTok,
 };
 
 export function redirectFor(path: string): string | undefined {
