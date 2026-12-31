@@ -4,6 +4,12 @@ Versions follow [semantic versioning](https://semver.org): the last number is fo
 
 ## 1.1.0
 
+### Added
+
+- A widget for the Home Screen with your last three photos and a button that connects to your camera. Tap a photo to open it.
+- A button for Control Center, the Lock Screen and the Action button that opens Sunpier and connects to the camera you used last.
+- Both come with the version from Apple. The install file on GitHub doesn't have them.
+
 ### Changed
 
 - In Apple Photos, the album with everything from the app is now called Sunpier, instead of "All downloads". The one you have gets the new name by itself and keeps its photos. You can also rename it in Photos, and Sunpier still finds it.

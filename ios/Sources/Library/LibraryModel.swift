@@ -69,6 +69,8 @@ final class LibraryModel {
             if let downloads { found = await PhotoLibrary.ownedCameras(in: downloads.id) }
             guard !Task.isCancelled else { return }
             cameras = found
+            await WidgetUpdates.setPhotos(from: downloads?.id)
+            guard !Task.isCancelled else { return }
             guard let downloads else { return lenses = [] }
             let known = await PhotoLibrary.lenses(of: PhotoLibrary.assets(in: downloads.id).map(\.localIdentifier))
             if !Task.isCancelled { lenses = Set(known.values).sorted { $0.localizedStandardCompare($1) == .orderedAscending } }
@@ -76,14 +78,16 @@ final class LibraryModel {
     }
 
     /// Opens the newest of the photos that were just added. Swiping leads to the others.
-    func show(_ added: [String]) {
+    /// A photo that is still open there closes first, if asked to.
+    func show(_ added: [String], closesPhoto: Bool = false) {
         guard let newest = PhotoLibrary.newest(of: added) else { return }
         let changesTab = tab != .library
         tab = .library
+        if closesPhoto { restart() }
         reload()
         Task {
             // On iOS 27, a photo that opens while the tabs change stays half open, as an empty page.
-            if changesTab { try? await Task.sleep(for: .milliseconds(700)) }
+            if changesTab || closesPhoto { try? await Task.sleep(for: .milliseconds(700)) }
             guard tab == .library else { return }
             opens = newest
             reload()

@@ -1899,6 +1899,77 @@ final class ScreensTest: XCTestCase {
         XCTAssert(app.buttons["New album"].waitForExistence(timeout: 20))
     }
 
+    /// The real widget on the Home Screen, with photos and without.
+    func testWidgets() {
+        app.launch()
+        app.buttons["Connect to Fujifilm"].tap()
+        XCTAssert(photo("DSCF2350").waitForExistence(timeout: 30))
+        app.buttons["Select"].tap()
+        for name in ["DSCF2350", "DSCF2349", "DSCF2348"] { photo(name).tap() }
+        app.buttons["Download"].tap()
+        allowPhotos()
+        XCTAssert(app.staticTexts.matching(NSPredicate(format: "label CONTAINS '3 photos saved'")).firstMatch.waitForExistence(timeout: 60))
+        app.navigationBars.buttons.firstMatch.tap()
+        app.tabBars.buttons["Library"].tap()
+        XCTAssert(photos.firstMatch.waitForExistence(timeout: 20))
+        // An open photo makes way for the one that the widget opens.
+        photos.element(boundBy: 2).tap()
+        XCTAssert(app.buttons["Delete"].waitForExistence(timeout: 20))
+        let before = app.navigationBars.firstMatch.identifier
+        // The small copies for the widget.
+        Thread.sleep(forTimeInterval: 10)
+
+        XCUIDevice.shared.press(.home)
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        XCTAssert(springboard.icons["Sunpier"].firstMatch.waitForExistence(timeout: 20))
+        func tap(_ name: String) {
+            let button = springboard.buttons[name].firstMatch
+            if !button.waitForExistence(timeout: 20) { print(springboard.debugDescription) }
+            button.tap()
+        }
+        func screen(_ name: String) {
+            Thread.sleep(forTimeInterval: 3)
+            let picture = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+            picture.name = name
+            picture.lifetime = .keepAlways
+            add(picture)
+        }
+        // An empty place, just above the dock.
+        springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.72)).press(forDuration: 2)
+        tap("Edit")
+        tap("Add Widget")
+        let search = springboard.searchFields.firstMatch
+        XCTAssert(search.waitForExistence(timeout: 20))
+        search.tap()
+        search.typeText("Sunpier")
+        screen("100-widget-search")
+        let found = springboard.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Sunpier' AND elementType != %d", XCUIElement.ElementType.icon.rawValue))
+        if !found.firstMatch.waitForExistence(timeout: 20) { print(springboard.debugDescription) }
+        found.allElementsBoundByIndex.last { $0.isHittable }?.tap()
+        screen("101-widget-gallery")
+        print(springboard.debugDescription)
+        springboard.buttons.matching(NSPredicate(format: "label CONTAINS 'Add Widget'")).firstMatch.tap()
+        XCUIDevice.shared.press(.home)
+        screen("102-widget")
+        print(springboard.debugDescription)
+
+        let last = springboard.descendants(matching: .any).matching(NSPredicate(format: "label == 'Photo'")).firstMatch
+        XCTAssert(last.waitForExistence(timeout: 20))
+        last.tap()
+        XCTAssert(app.wait(for: .runningForeground, timeout: 20))
+        XCTAssert(app.buttons["Delete"].waitForExistence(timeout: 20))
+        shot("103-photo-from-widget")
+        XCTAssertNotEqual(app.navigationBars.firstMatch.identifier, before)
+
+        XCUIDevice.shared.press(.home)
+        let connect = springboard.descendants(matching: .any).matching(NSPredicate(format: "label == 'Connect'")).firstMatch
+        XCTAssert(connect.waitForExistence(timeout: 20))
+        connect.tap()
+        XCTAssert(app.wait(for: .runningForeground, timeout: 20))
+        XCTAssert(photo("DSCF2350").waitForExistence(timeout: 30))
+        shot("104-camera-from-widget")
+    }
+
     func testDroppingOnAlbums() {
         app.launch()
         app.buttons["Connect to Fujifilm"].tap()

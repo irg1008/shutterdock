@@ -55,6 +55,8 @@ jobs:
         run: |
           mkdir Payload
           cp -R build/Build/Products/Release-iphoneos/Sunpier.app Payload/
+          # Widgets need a folder shared with the app, which only Apple's own signature can give them.
+          rm -r Payload/Sunpier.app/PlugIns
           plutil -p Payload/Sunpier.app/Info.plist
           zip -qry Sunpier.ipa Payload
       - uses: actions/upload-artifact@v7
@@ -168,7 +170,7 @@ jobs:
           "testEditAndShare testLostConnection testLooks testCamerasOfABrand testSharedFromPhotos",
           "testX30DownloadAndLibrary testUnreachableCamera testIPhonePhotos testEditingMany",
           "testGetAllNew testRawCameras testVideo testSpanish testAddingBrands testAppIcon testAlbumName",
-          "testLensEffects testCurvesAndPasting testFreeCrop testLite testSwipingDuringADownload",
+          "testLensEffects testCurvesAndPasting testFreeCrop testWidgets testLite testSwipingDuringADownload",
           "testPro testGalleryTouches testDroppingOnAlbums testEmptyingACamera"]') }}
     timeout-minutes: 60
     steps:

@@ -13,8 +13,9 @@ targets:
   Sunpier:
     type: application
     platform: iOS
-    sources: [Sources]
+    sources: [Sources, Shared]
     dependencies:
+      - target: SunpierWidgets
       - package: CameraKit
         product: CameraKit
       - package: CameraKit
@@ -32,6 +33,7 @@ targets:
         # Only here: XcodeGen adds the iPad to every target that does not say it itself.
         TARGETED_DEVICE_FAMILY: "1"
         ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES: AppIconDark AppIconLight AppIconOcean
+        CODE_SIGN_ENTITLEMENTS: Sunpier.entitlements
       configs:
         Debug:
           # Without it, the simulator of iOS 26.5 ignores the pretend App Store of the tests.
@@ -60,6 +62,35 @@ targets:
         # The GX8 only speaks plain HTTP. The app contacts nothing but the cameras.
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: true
+  # The widget and the button in Control Center.
+  SunpierWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Widgets
+        excludes: [Info.plist]
+      - Shared
+      # The same texts as in the app.
+      - Sources/Localizable.xcstrings
+    settings:
+      base:
+        # Its own name at Apple, with the same group as the app: group.com.sunpier.app
+        PRODUCT_BUNDLE_IDENTIFIER: com.sunpier.app.widgets
+        MARKETING_VERSION: "1.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        TARGETED_DEVICE_FAMILY: "1"
+        APPLICATION_EXTENSION_API_ONLY: YES
+        OTHER_SWIFT_FLAGS: -DWIDGET
+        CODE_SIGN_ENTITLEMENTS: Sunpier.entitlements
+    info:
+      path: Widgets/Info.plist
+      properties:
+        CFBundleDisplayName: Sunpier
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleLocalizations: [en, es]
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
   SunpierUITests:
     type: bundle.ui-testing
     platform: iOS

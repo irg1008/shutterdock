@@ -478,6 +478,19 @@ nonisolated enum PhotoLibrary {
         }
     }
 
+    /// The middle of a photo, as it looks now.
+    static func square(of asset: PHAsset, side: Double) async -> UIImage? {
+        let (width, height) = (Double(asset.pixelWidth), Double(asset.pixelHeight))
+        guard width > 0, height > 0, let image = await image(of: asset, longestSide: side * max(width, height) / min(width, height)) else { return nil }
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        return UIGraphicsImageRenderer(size: CGSize(width: side, height: side), format: format).image { _ in
+            let scale = side / min(image.size.width, image.size.height)
+            let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
+            image.draw(in: CGRect(x: (side - size.width) / 2, y: (side - size.height) / 2, width: size.width, height: size.height))
+        }
+    }
+
     /// A JPEG as the photo looks now, with how it was taken. Where it was taken is left out unless asked for.
     static func writeJPEG(_ asset: PHAsset, to file: URL, longestSide: Double?, keepsPlace: Bool) async throws {
         let options = PHImageRequestOptions()

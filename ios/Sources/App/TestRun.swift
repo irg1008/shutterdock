@@ -12,6 +12,7 @@ enum TestRun {
         guard let run = ProcessInfo.processInfo.environment["TEST_RUN"], settings.string(forKey: key) != run else { return }
         settings.removePersistentDomain(forName: Bundle.main.bundleIdentifier ?? "")
         try? FileManager.default.removeItem(at: .applicationSupportDirectory)
+        if let widgets = WidgetContent.folder { try? FileManager.default.removeItem(at: widgets) }
         settings.set(run, forKey: key)
     }
 

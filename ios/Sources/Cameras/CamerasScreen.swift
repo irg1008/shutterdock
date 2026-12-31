@@ -116,13 +116,14 @@ struct CamerasScreen: View {
         .task { library.reload() }
     }
 
-    /// What was picked in the menu of the app's icon.
+    /// What was picked outside of the app.
     private func run() {
         switch actions.wanted {
         case .camera(let brand):
             opened = nil
             // Already open, or still connecting.
             if path != [brand] { connect(brand) }
+        case .cameras: (path, opened) = ([], nil)
         case .add(.files):
             (path, opened) = ([], nil)
             isPickingFiles = true

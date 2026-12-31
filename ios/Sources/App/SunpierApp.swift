@@ -33,13 +33,20 @@ struct SunpierApp: App {
             .tint(.orange)
             .onChange(of: QuickActions.shared.wanted, initial: true) { _, wanted in
                 switch wanted {
-                case .camera, .add(.files), .open: library.tab = .cameras
+                case .camera, .cameras, .add(.files), .open: library.tab = .cameras
+                case .photo(let id):
+                    library.show([id], closesPhoto: true)
+                    QuickActions.shared.wanted = nil
                 case .library, .add(.iPhone): library.tab = .library
                 case nil: break
                 }
             }
-            .onOpenURL { if $0.isFileURL { QuickActions.shared.open($0) } }
-            .onChange(of: phase, initial: true) { if phase != .inactive { QuickActions.shared.update() } }
+            .onOpenURL { QuickActions.shared.open($0) }
+            .onChange(of: phase, initial: true) {
+                guard phase != .inactive else { return }
+                QuickActions.shared.update()
+                WidgetUpdates.setCamera(from: library.cameras)
+            }
         }
     }
 
