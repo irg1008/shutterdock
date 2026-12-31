@@ -81,6 +81,7 @@ jobs:
       - name: Start the simulated cameras
         run: |
           python3 -m venv /tmp/venv && /tmp/venv/bin/pip install -q pillow
+          sudo ifconfig lo0 alias 192.168.54.1
           nohup /tmp/venv/bin/python Tests/fake_cameras.py > /tmp/fakes.log 2>&1 &
           for _ in $(seq 60); do grep -q ready /tmp/fakes.log && exit 0; sleep 1; done
           cat /tmp/fakes.log; exit 1
@@ -174,7 +175,7 @@ jobs:
         # Five groups that take about as long, since GitHub runs five Macs at once.
         tests: >-
           ${{ fromJSON(inputs.tests && format('["{0}"]', inputs.tests) || '[
-          "testEditAndShare testLostConnection testLooks testCamerasOfABrand testSharedFromPhotos",
+          "testEditAndShare testLostConnection testLooks testCamerasOfABrand testShowDownloads testSharedFromPhotos",
           "testX30DownloadAndLibrary testUnreachableCamera testIPhonePhotos testEditingMany",
           "testGetAllNew testRawCameras testVideo testSpanish testAddingBrands testAppIcon testAlbumName",
           "testLensEffects testCurvesAndPasting testFreeCrop testWidgets testLite testSwipingDuringADownload testPullingUpDetails",

@@ -1471,16 +1471,6 @@
         }
       }
     },
-    "Did not fire" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No se disparó"
-          }
-        }
-      }
-    },
     "Digital zoom" : {
       "localizations" : {
         "es" : {
@@ -1867,16 +1857,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Buen tiempo"
-          }
-        }
-      }
-    },
-    "Fired" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Disparado"
           }
         }
       }
@@ -3077,16 +3057,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ninguno"
-          }
-        }
-      }
-    },
-    "None on this camera" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Esta cámara no tiene"
           }
         }
       }
@@ -5707,6 +5677,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "🌈 Has encontrado un filtro secreto: Arcoíris. Está en Ver todos."
+          }
+        }
+      }
+    },
+    "Yes" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sí"
+          }
+        }
+      }
+    },
+    "No" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No"
           }
         }
       }

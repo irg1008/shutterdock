@@ -283,6 +283,7 @@ struct DownloadBar: View {
     let shots: [Shot]
     var offersNew = false
     @AppStorage("format") private var format = DownloadFormat.jpeg
+    @Environment(LibraryModel.self) private var library
     @Environment(\.accessibilityReduceMotion) private var reducesMotion
     @State private var bounces = false
 
@@ -491,14 +492,29 @@ struct DownloadBar: View {
                     .onAppear { bounces.toggle() }
             }
             Spacer()
+            if !notice.photos.isEmpty {
+                Button("Show") { show(notice.photos) }.font(.subheadline.weight(.semibold)).buttonStyle(.glass)
+            }
             Button("Close", systemImage: "xmark") { model.notice = nil }
                 .labelStyle(.iconOnly)
                 .frame(width: 44, height: 44)
         }
         .task(id: notice) {
             guard !notice.isError else { return }
-            try? await Task.sleep(for: .seconds(4))
+            // A message with a button needs time to reach it.
+            try? await Task.sleep(for: .seconds(notice.photos.isEmpty ? 4 : 8))
             if !Task.isCancelled { model.notice = nil }
+        }
+    }
+
+    /// One photo opens by itself, several open the Library. The camera stays connected.
+    private func show(_ photos: [String]) {
+        model.notice = nil
+        if photos.count == 1 {
+            library.show(photos, closesPhoto: true)
+        } else {
+            library.tab = .library
+            library.restart()
         }
     }
 }
