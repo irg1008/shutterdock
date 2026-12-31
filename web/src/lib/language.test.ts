@@ -37,9 +37,10 @@ describe("languageRedirect", () => {
 });
 
 describe("redirectFor", () => {
-	test("the short addresses for the social accounts", () => {
+	test("the short addresses for posts and bios", () => {
 		expect(redirectFor("/instagram")).toStartWith("https://www.instagram.com/");
 		expect(redirectFor("/tiktok/")).toStartWith("https://www.tiktok.com/@");
+		expect(redirectFor("/beta")).toBe("/#beta");
 	});
 
 	test("knows every address in the app's settings", () => {

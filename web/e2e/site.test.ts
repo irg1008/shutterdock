@@ -218,6 +218,18 @@ test("the beta takes an email, also twice, and nothing else", async ({ page }) =
 	await expect(page.getByRole("dialog")).toBeHidden();
 });
 
+test("sunpier.app/beta opens the dialog, once", async ({ page }) => {
+	await open(page, "/beta");
+	const dialog = page.getByRole("dialog");
+	await expect(dialog.getByLabel("Email")).toBeVisible();
+	await page.getByRole("button", { name: "Close" }).click();
+	await expect(dialog).toBeHidden();
+	await expect(page).not.toHaveURL(/#/);
+	await page.reload();
+	await page.waitForSelector("html[data-hydrated]");
+	await expect(dialog).toBeHidden();
+});
+
 test("the beta dialog stays above the keyboard", async ({ page }) => {
 	await open(page, "/");
 	await page.getByRole("button", { name: "Join the beta" }).first().click();
@@ -244,6 +256,12 @@ test("the beta dialog stays above the keyboard", async ({ page }) => {
 
 test.describe("with a browser in Spanish", () => {
 	test.use({ locale: "es-ES" });
+
+	test("sunpier.app/beta opens the dialog in Spanish", async ({ page }) => {
+		await open(page, "/beta");
+		await expect(page).toHaveURL(/\/es\/?#beta$/);
+		await expect(page.getByRole("dialog").getByLabel("Correo")).toBeVisible();
+	});
 
 	test("the beta takes an email", async ({ page }) => {
 		await open(page, "/");
