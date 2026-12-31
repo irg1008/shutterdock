@@ -54,11 +54,9 @@ struct LibraryScreen: View {
         .onChange(of: library.restarts) { if library.tab == .library { path = [] } }
         .iPhonePhotosPicker(isPresented: $isPicking)
         .modifier(AlbumDialogs(options: $options))
-        .alert("New album", isPresented: $isNaming) {
-            TextField("Name", text: $newName)
-            Button("Cancel", role: .cancel) { (newName, unnamed) = ("", []) }
-            Button("Create", action: create)
-        }
+        .nameAlert(
+            "New album", isPresented: $isNaming, name: $newName, button: "Create", cancel: { (newName, unnamed) = ("", []) }, action: create
+        )
         .alert("That didn't work", isPresented: Binding { library.problem != nil } set: { _ in library.problem = nil }) {
             Button("OK") {}
         } message: {
@@ -142,6 +140,8 @@ struct LibraryScreen: View {
             .scrollClipDisabled()
             .padding(.vertical, -8)
             Text("All photos").font(.title3.bold()).padding([.horizontal, .top])
+                // What the album is called in Photos, for the tests.
+                .accessibilityIdentifier("In Photos: \(library.downloads?.title ?? "")")
         }
         .buttonStyle(.plain)
         .padding(.bottom, 8)
@@ -187,6 +187,7 @@ private struct AlbumCard: View {
 /// What is being done to an album, from its own screen or from a long press on it.
 private struct AlbumOptions {
     var name = ""
+    var isRenaming = false
     var renamed: AlbumInfo?
     var deleted: AlbumInfo?
 }
@@ -199,6 +200,7 @@ private struct AlbumButtons: View {
         Button("Rename album", systemImage: "pencil") {
             options.name = album.title
             options.renamed = album
+            options.isRenaming = true
         }
         Button("Delete album", systemImage: "trash", role: .destructive) { options.deleted = album }
     }
@@ -211,13 +213,9 @@ private struct AlbumDialogs: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .alert("Rename album", isPresented: Binding { options.renamed != nil } set: { if !$0 { options.renamed = nil } }, presenting: options.renamed) { album in
-                TextField("Name", text: $options.name)
-                Button("Cancel", role: .cancel) {}
-                Button("Save") {
-                    let name = options.name.trimmingCharacters(in: .whitespaces)
-                    if !name.isEmpty { library.change { [id = album.id] in try await PhotoLibrary.rename(id, to: name) } }
-                }
+            .nameAlert("Rename album", isPresented: $options.isRenaming, name: $options.name, button: "Save") {
+                let name = options.name.trimmingCharacters(in: .whitespaces)
+                if let id = options.renamed?.id, !name.isEmpty { library.change { try await PhotoLibrary.rename(id, to: name) } }
             }
             .onChange(of: options.deleted?.id) { _, id in
                 guard let id else { return }
@@ -568,11 +566,9 @@ private struct AlbumPhotos<Header: View>: View {
             .fileExporter(isPresented: $isBackingUp, document: log.backup, contentType: .json, defaultFilename: "Sunpier posts and notes") { _ in }
             .fileImporter(isPresented: $isRestoring, allowedContentTypes: [.json]) { if case .success(let file) = $0 { log.restore(from: file) } }
             .task(id: contents) { await load() }
-            .alert("New album", isPresented: $isNamingAlbum) {
-                TextField("Name", text: $albumName)
-                Button("Cancel", role: .cancel) { albumName = "" }
-                Button("Create", action: createAlbum)
-            }
+            .nameAlert(
+                "New album", isPresented: $isNamingAlbum, name: $albumName, button: "Create", cancel: { albumName = "" }, action: createAlbum
+            )
     }
 
     private func load() async {
@@ -1025,7 +1021,7 @@ private struct AssetViewer: View {
     var body: some View {
         // Read here, since a sheet doesn't notice a change that only it reads.
         let found = details?.photo == current ? details?.found : nil
-        PagedPhotos(ids: assets.map(\.localIdentifier), current: $current) { id in
+        PagedPhotos(ids: assets.map(\.localIdentifier), current: $current, isRaised: showsInfo) { id in
             if let asset = assets.first(where: { $0.localIdentifier == id }) { AssetPage(asset: asset) { showsInfo = true } }
         }
         .navigationTitle(asset?.creationDate?.formatted(.dateTime.day().month()) ?? "")
@@ -1213,6 +1209,7 @@ private struct AssetPage: View {
                     .accessibilityLabel("Play video")
                 }
             }
+            .modifier(RaisedPhoto(photo: image?.size))
             .fullScreenCover(isPresented: $isPlaying) { PlayerScreen(asset: asset) }
             .task(id: library.version) {
                 let asset = PhotoLibrary.latest([asset])[0]

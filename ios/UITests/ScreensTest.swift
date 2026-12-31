@@ -521,11 +521,13 @@ final class ScreensTest: XCTestCase {
         photo("X30, 2 photos").tap()
         longPress(photos.firstMatch, until: app.buttons["Remove from Sunpier"])
         app.buttons["Remove from Sunpier"].tap()
-        // The message can be swiped away, also by its empty part next to Undo.
+        // The message can be swiped away, down and not to a side, also by its empty part next to Undo.
         XCTAssert(app.buttons["Undo"].waitForExistence(timeout: 20))
         Thread.sleep(forTimeInterval: 1)
         let empty = app.buttons["Undo"].coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5)).withOffset(CGVector(dx: -40, dy: 0))
         empty.press(forDuration: 0.05, thenDragTo: empty.withOffset(CGVector(dx: -200, dy: 0)))
+        XCTAssertFalse(app.buttons["Undo"].waitForNonExistence(timeout: 1))
+        empty.press(forDuration: 0.05, thenDragTo: empty.withOffset(CGVector(dx: 0, dy: 80)))
         XCTAssert(app.buttons["Undo"].waitForNonExistence(timeout: 10))
         wait(for: [expectation(for: NSPredicate(format: "count == 1"), evaluatedWith: photos)], timeout: 20)
         longPress(photos.firstMatch, until: app.buttons["Remove from Sunpier"])
@@ -602,6 +604,7 @@ final class ScreensTest: XCTestCase {
         app.buttons["Photo details"].tap()
         // The camera comes after the exposure, further down than the sheet shows at first.
         XCTAssert(app.staticTexts["Exposure"].waitForExistence(timeout: 15))
+        shot("84-iphone-details-half")
         // A row can read as one text, with its name and value together.
         let camera = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'iPhone X' OR value CONTAINS 'iPhone X'")).firstMatch
         for _ in 0..<4 where !camera.exists { app.swipeUp() }
@@ -610,8 +613,9 @@ final class ScreensTest: XCTestCase {
         for _ in 0..<4 where app.navigationBars["Details"].exists { app.swipeDown(velocity: .fast) }
         XCTAssert(app.buttons["Edit"].waitForExistence(timeout: 10))
         app.buttons["Edit"].tap()
-        waitUntilEnabled(app.buttons["Look Golden"])
-        app.buttons["Look Golden"].tap()
+        // Not Golden, which testEditingMany can have saved on this photo before. Then nothing would change.
+        waitUntilEnabled(app.buttons["Look Cool"])
+        app.buttons["Look Cool"].tap()
         save("Save to this photo")
         app.navigationBars.buttons.firstMatch.tap()
         XCTAssert(photos.matching(NSPredicate(format: "label CONTAINS ', edited'")).firstMatch.waitForExistence(timeout: 30))
@@ -644,6 +648,41 @@ final class ScreensTest: XCTestCase {
         wait(for: [expectation(for: NSPredicate(format: "count == 3"), evaluatedWith: photos)], timeout: 20)
         XCTAssert(app.tabBars.buttons["Library"].isSelected)
         XCTAssert(found, "The details of an iPhone photo name its camera")
+    }
+
+    /// The album in Photos was called "All downloads" until 1.1.
+    func testAlbumName() {
+        app.launchArguments = []
+        app.launchEnvironment["OLD_ALBUM"] = "1"
+        app.launch()
+        app.tabBars.buttons["Library"].tap()
+        allowPhotos()
+        XCTAssert(app.buttons["Add iPhone photos"].waitForExistence(timeout: 20))
+        addFromIPhone([4])
+        XCTAssert(app.buttons["Edit"].waitForExistence(timeout: 30))
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssert(app.staticTexts["In Photos: All downloads"].waitForExistence(timeout: 20))
+
+        // The update: the same photos, under the new name.
+        app.launchEnvironment["OLD_ALBUM"] = nil
+        app.launch()
+        app.tabBars.buttons["Library"].tap()
+        XCTAssert(app.staticTexts["In Photos: Sunpier"].waitForExistence(timeout: 30))
+        XCTAssertEqual(photos.count, 1)
+
+        // An own album with the same name is a different one, also after starting again.
+        app.buttons["New album"].firstMatch.tap()
+        XCTAssert(app.textFields.firstMatch.waitForExistence(timeout: 10))
+        app.textFields.firstMatch.typeText("Sunpier")
+        shot("130-name-album")
+        app.buttons["Create"].tap()
+        let own = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Sunpier'")).firstMatch
+        XCTAssert(own.waitForExistence(timeout: 20))
+        app.launch()
+        app.tabBars.buttons["Library"].tap()
+        XCTAssert(own.waitForExistence(timeout: 30))
+        XCTAssertEqual(photos.count, 1)
+        shot("126-own-album-with-that-name")
     }
 
     func testFreeCrop() {
@@ -874,7 +913,8 @@ final class ScreensTest: XCTestCase {
         waitUntilEnabled(app.buttons["Look Golden"])
         longPress(app.buttons["Look Vivid"], until: app.buttons["Remove from favorites"])
         choose("Remove from favorites")
-        XCTAssert(app.buttons["Look Vivid"].waitForNonExistence(timeout: 10))
+        // A busy simulator can take the hold for a tap first. Then Vivid is in use, and rightly stays in the row.
+        if !app.buttons["Look Vivid"].waitForNonExistence(timeout: 10) { XCTAssert(app.buttons["Look Vivid"].isSelected) }
         // Hold and drag, as on the Home Screen.
         let (golden, soft) = (app.buttons["Look Golden"], app.buttons["Look Soft"])
         for _ in 0..<3 where golden.frame.minX < app.buttons["Look Cool"].frame.minX {
@@ -891,6 +931,7 @@ final class ScreensTest: XCTestCase {
 
         app.buttons["All looks"].tap()
         XCTAssert(app.buttons["Favorite Golden"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["Favorite Vivid"].exists)
         shot("53-looks")
 
         // A look that isn't a favorite still shows in the row while it's in use.
@@ -898,11 +939,12 @@ final class ScreensTest: XCTestCase {
         scroll(to: app.buttons["Vivid"])
         XCTAssert(app.buttons["Vivid"].waitForExistence(timeout: 10))
         // On iOS 27 the swipe makes the half open list grow, and a tap is lost until it has.
-        for _ in 0..<3 where !app.buttons["Look Vivid"].exists {
+        for _ in 0..<3 where app.buttons["Vivid"].exists {
             Thread.sleep(forTimeInterval: 1)
             app.buttons["Vivid"].tap()
-            _ = app.buttons["Look Vivid"].waitForExistence(timeout: 10)
+            _ = app.buttons["Vivid"].waitForNonExistence(timeout: 10)
         }
+        _ = app.buttons["Look Vivid"].waitForExistence(timeout: 10)
         XCTAssert(app.buttons["Look Vivid"].exists)
         XCTAssert(app.buttons["Look Vivid"].isSelected)
         shot("55-looks-row")
@@ -1260,8 +1302,13 @@ final class ScreensTest: XCTestCase {
         download.tap()
         allowPhotos()
         XCTAssert(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", name("1 photo saved", "Guardado: 1 foto"))).firstMatch.waitForExistence(timeout: 180))
-        app.navigationBars.buttons.firstMatch.tap()
-        XCTAssert(app.buttons[name("Select", "Seleccionar")].waitForExistence(timeout: 10))
+        // A busy simulator can lose the tap.
+        let select = app.buttons[name("Select", "Seleccionar")]
+        for _ in 0..<3 where !select.exists {
+            app.navigationBars.buttons.firstMatch.tap()
+            _ = select.waitForExistence(timeout: 20)
+        }
+        XCTAssert(select.exists)
         app.navigationBars.buttons.firstMatch.tap()
         app.tabBars.buttons[name("Library", "Biblioteca")].tap()
         XCTAssert(photos.firstMatch.waitForExistence(timeout: 20))
@@ -1372,6 +1419,15 @@ final class ScreensTest: XCTestCase {
         XCTAssertEqual(light.frame.midX - swirlStart.midX, picture.frame.width * -0.2, accuracy: 25)
         Thread.sleep(forTimeInterval: 5)
         shot("77-swirl-moved")
+        for _ in 0..<3 where !app.buttons["Duplicate"].exists {
+            app.buttons["Swirl layer"].press(forDuration: 1.5)
+            _ = app.buttons["Duplicate"].waitForExistence(timeout: 5)
+        }
+        shot("77-swirl-held")
+        app.buttons["Hide"].tap()
+        XCTAssert(app.buttons["Duplicate"].waitForNonExistence(timeout: 10))
+        chooseLayerOption("Show")
+        XCTAssert(light.waitForExistence(timeout: 10))
         // A tap on the chosen effect lets go of it, and the next one takes it back.
         let swirl = app.buttons["Swirl layer"]
         swirl.tap()
@@ -1394,6 +1450,12 @@ final class ScreensTest: XCTestCase {
         swirl.doubleTap()
         wait(for: [expectation(for: isHidden(false), evaluatedWith: swirl)], timeout: 10)
         XCTAssert(swirl.isSelected)
+        chooseLayerOption("Delete layer")
+        addLens("Soft edges")
+        XCTAssert(light.waitForExistence(timeout: 10))
+        drag(picture, from: CGVector(dx: 0.4, dy: 0.8), to: CGVector(dx: 0.2, dy: 0.8))
+        Thread.sleep(forTimeInterval: 5)
+        shot("77-soft-edges-moved")
         chooseLayerOption("Delete layer")
         addLens("Bokeh")
         XCTAssertFalse(light.exists)

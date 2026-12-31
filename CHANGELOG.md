@@ -2,6 +2,20 @@
 
 Versions follow [semantic versioning](https://semver.org): the last number is for fixes, the middle one for new features. 1.0.0 is the first App Store version. The number in brackets inside the app is the build.
 
+## 1.1.0
+
+### Changed
+
+- In Apple Photos, the album with everything from the app is now called Sunpier, instead of "All downloads". The one you have gets the new name by itself and keeps its photos. You can also rename it in Photos, and Sunpier still finds it.
+- When you name an album, Cancel and Create have different colors.
+- Messages such as "1 photo removed" are swiped away downwards only, no longer to a side.
+- A photo moves up when you open its details, so that you see all of it above them.
+- Soft edges and Color edges can be moved, like Swirl: drag on the photo to choose what stays sharp.
+
+### Fixed
+
+- Holding a lens effect no longer cuts off part of its circle.
+
 ## 1.0.2
 
 ### Fixed
