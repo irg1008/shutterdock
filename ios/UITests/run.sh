@@ -9,16 +9,12 @@ xcrun simctl list runtimes
 # macOS has no timeout command. Stops what takes longer than these seconds.
 limited() { perl -e 'alarm shift; exec @ARGV' "$@"; }
 
-# iOS 27 doesn't use the pretend App Store well: 27.0 hangs, and 27.2 asks for a real Apple Account. So buying is tested on iOS 26.2.
+# iOS 27 doesn't use the pretend App Store well, so buying is tested on iOS 26.2 (issue #49). Only the older Mac has it, see ios.yml.
 buying=com.apple.CoreSimulator.SimRuntime.iOS-26-2
-if [[ " $* " = *" testPro "* ]] && ! xcrun simctl list runtimes | grep -q "$buying"; then
-  echo "::group::Fetch iOS 26.2 from Apple"
-  limited 1500 xcodebuild -downloadPlatform iOS -buildVersion 26.2 | tail -1
-  echo "iOS 26.2 was there after $SECONDS s"
-  # A new iOS first prepares itself, and a simulator that starts meanwhile takes a quarter of an hour.
-  limited 1200 xcrun simctl runtime dyld_shared_cache update "$buying"
-  echo "iOS 26.2 was prepared after $SECONDS s"
-  echo "::endgroup::"
+if ! xcrun simctl list runtimes | grep -q "$buying"; then
+  all=("$@")
+  set --
+  for test in "${all[@]}"; do [ "$test" = testPro ] && echo "testPro runs on another Mac" || set -- "$@" "$test"; done
 fi
 
 # Runs the named tests on a new simulator, in one go. Those that didn't pass end up in $failed.
