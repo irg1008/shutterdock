@@ -261,7 +261,7 @@ class GX8(test_gx8_test.FakeCamera):
         start, count = (
             int(re.search(rf"<{name}>(\d+)<", body)[1]) for name in ("StartingIndex", "RequestedCount")
         )
-        base = f"http://127.0.0.1:{self.server.server_port}"
+        base = f"http://{self.headers['Host']}"
         items, size = "", f' size="{len(CLIP)}"'
         for number in range(self.COUNT)[start : start + min(count, 50)]:
             names = [f"DT{number:04}.JPG", f"DL{number:04}.JPG"]
@@ -286,12 +286,16 @@ class GX8(test_gx8_test.FakeCamera):
         )
 
 
+# The real one's. The computer needs it first: sudo ifconfig lo0 alias 192.168.54.1
+GX8_ADDRESS = "192.168.54.1"
+
+
 def main():
     X30()
     Nikon(15740, 776, D5300)
     Nikon(15741, 279, V3)
     FlakyNikon(15742, 776, D5300)
-    server = ThreadingHTTPServer(("127.0.0.1", 8054), GX8)
+    server = ThreadingHTTPServer((GX8_ADDRESS, 8054), GX8)
     server.commands, server.function = [], "remote"
     server.pending = PENDING
     server.has_raw = server.list_raw = server.raw_only = True

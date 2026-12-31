@@ -134,7 +134,7 @@ struct CameraTests {
                 #expect(known["Dynamic range"] == "DR200")
                 #expect(known["Mode"] == "Aperture priority")
                 #expect(known["Metering"] == "Multi")
-                #expect(known["Flash"] == "Did not fire")
+                #expect(known["Flash"] == "No")
             }
             #expect(try await camera.thumbnail(of: shots[0]).isJPEG)
         }

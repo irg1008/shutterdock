@@ -50,11 +50,22 @@ test.describe("with a Spanish browser", () => {
 	});
 });
 
+test("a script that isn't ours can't run", async ({ page }) => {
+	await open(page, "/");
+	const ran = await page.evaluate(() => {
+		const script = document.createElement("script");
+		script.textContent = "window.stranger = true";
+		document.body.appendChild(script);
+		return "stranger" in window;
+	});
+	expect(ran).toBe(false);
+});
+
 test("addresses that the app knows lead on", async ({ request }) => {
 	for (const path of ["/new", "/camera-report", "/problem", "/source", "/es/problem"]) {
 		const answer = await request.get(path, { maxRedirects: 0 });
 		expect(answer.status()).toBe(302);
-		expect(answer.headers().location).toMatch(/^https:\/\/github\.com\/irg1008\/sunpier/);
+		expect(answer.headers().location).toMatch(/^https:\/\/github\.com\/sunpier-app\/sunpier/);
 	}
 	const sitemap = await (await request.get("/sitemap.xml")).text();
 	for (const path of PAGES) expect(sitemap).toContain(`<loc>https://sunpier.app${path}</loc>`);
@@ -207,6 +218,18 @@ test("the beta takes an email, also twice, and nothing else", async ({ page }) =
 	await expect(page.getByRole("dialog")).toBeHidden();
 });
 
+test("sunpier.app/beta opens the dialog, once", async ({ page }) => {
+	await open(page, "/beta");
+	const dialog = page.getByRole("dialog");
+	await expect(dialog.getByLabel("Email")).toBeVisible();
+	await page.getByRole("button", { name: "Close" }).click();
+	await expect(dialog).toBeHidden();
+	await expect(page).not.toHaveURL(/#/);
+	await page.reload();
+	await page.waitForSelector("html[data-hydrated]");
+	await expect(dialog).toBeHidden();
+});
+
 test("the beta dialog stays above the keyboard", async ({ page }) => {
 	await open(page, "/");
 	await page.getByRole("button", { name: "Join the beta" }).first().click();
@@ -233,6 +256,12 @@ test("the beta dialog stays above the keyboard", async ({ page }) => {
 
 test.describe("with a browser in Spanish", () => {
 	test.use({ locale: "es-ES" });
+
+	test("sunpier.app/beta opens the dialog in Spanish", async ({ page }) => {
+		await open(page, "/beta");
+		await expect(page).toHaveURL(/\/es\/?#beta$/);
+		await expect(page.getByRole("dialog").getByLabel("Correo")).toBeVisible();
+	});
 
 	test("the beta takes an email", async ({ page }) => {
 		await open(page, "/");

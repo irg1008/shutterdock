@@ -1,10 +1,11 @@
 import { useForm } from "@tanstack/react-form";
 import { Link } from "@tanstack/react-router";
 import { Dialog } from "radix-ui";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 
 import { Button } from "#/components/ui/button";
 import { isEmail, joinBeta } from "#/lib/beta";
+import { BETA_HASH } from "#/lib/links";
 import { m } from "#/paraglide/messages";
 import { getLocale } from "#/paraglide/runtime";
 
@@ -106,11 +107,30 @@ function keepInSight(card: HTMLElement | null) {
 	};
 }
 
-/** Asks for an email. Later, a TestFlight link can take its place. */
-export function BetaButton() {
+const readHash = () => location.hash;
+function onHash(changed: () => void) {
+	addEventListener("hashchange", changed);
+	return () => removeEventListener("hashchange", changed);
+}
+
+/**
+ * Asks for an email. Later, a TestFlight link can take its place.
+ * With `opensByLink`, sunpier.app/beta opens it. Only one per page, or two would open.
+ */
+export function BetaButton({ opensByLink = false }: { opensByLink?: boolean }) {
 	const [hasJoined, setHasJoined] = useState(false);
+	const hash = useSyncExternalStore(onHash, readHash, () => "");
+	// The address decides until someone opens or closes it.
+	const [isOpen, setIsOpen] = useState<boolean>();
+	const change = (open: boolean) => {
+		setIsOpen(open);
+		// Closed is closed: loading the page again doesn't bring it back.
+		if (!open && location.hash === BETA_HASH) {
+			history.replaceState(history.state, "", location.pathname + location.search);
+		}
+	};
 	return (
-		<Dialog.Root>
+		<Dialog.Root open={isOpen ?? (opensByLink && hash === BETA_HASH)} onOpenChange={change}>
 			<Dialog.Trigger asChild>
 				<Button>{m.beta()}</Button>
 			</Dialog.Trigger>

@@ -82,7 +82,7 @@ function Hero() {
 					<div className="max-w-[27em]">
 						<p className="text-[clamp(1.0625rem,1.4vw,1.25rem)] leading-[1.45]">{m.hero_text()}</p>
 						<div className="mt-5.5 flex flex-wrap gap-3">
-							<BetaButton />
+							<BetaButton opensByLink />
 							<Button asChild variant="cream">
 								<Link to="/example">{m.example()}</Link>
 							</Button>

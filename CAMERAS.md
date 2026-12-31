@@ -2,7 +2,7 @@
 
 ✅ Works on the real camera · 🧪 Not confirmed yet · ➖ Not offered by the camera · 🔜 Coming
 
-**Not on the list?** It may still work. [Try it and tell us](https://github.com/irg1008/sunpier/issues/new?template=camera.yml), it takes about 10 minutes. Until then, any camera works from its SD card.
+**Not on the list?** It may still work. [Try it and tell us](https://github.com/sunpier-app/sunpier/issues/new?template=camera.yml), it takes about 10 minutes. Until then, any camera works from its SD card.
 
 ## Confirmed cameras
 
@@ -38,7 +38,7 @@ A ✅ here means that at least one model of the series is confirmed above.
 
 ## How a camera gets on the list
 
-1. Someone does the seven steps in the [camera report](https://github.com/irg1008/sunpier/issues/new?template=camera.yml) with the real camera. They are the same for every model.
+1. Someone does the seven steps in the [camera report](https://github.com/sunpier-app/sunpier/issues/new?template=camera.yml) with the real camera. They are the same for every model.
 2. We add it here, with their GitHub name and the date.
 3. If something doesn't work, the report stays open until it does.
 

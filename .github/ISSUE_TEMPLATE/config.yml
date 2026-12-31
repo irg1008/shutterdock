@@ -1,8 +1,8 @@
 blank_issues_enabled: false
 contact_links:
   - name: Ask a question
-    url: https://github.com/irg1008/sunpier/discussions/categories/q-a
+    url: https://github.com/sunpier-app/sunpier/discussions/categories/q-a
     about: Help with installing, connecting or using Sunpier.
   - name: Suggest an idea
-    url: https://github.com/irg1008/sunpier/discussions/categories/ideas
+    url: https://github.com/sunpier-app/sunpier/discussions/categories/ideas
     about: Tell us what is missing, and see what others want.
