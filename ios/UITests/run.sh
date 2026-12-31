@@ -7,6 +7,9 @@ xcrun simctl list runtimes
 # Newer ones can ignore the pretend App Store, so buying is tested on iOS 26.2, or on 27.0 where that is the oldest.
 older=$(xcrun simctl list runtimes | grep -oE 'com.apple.CoreSimulator.SimRuntime.iOS-(26-2|27-0)$' | sort | head -1)
 
+# macOS has no timeout command. Stops what takes longer than these seconds.
+limited() { perl -e 'alarm shift; exec @ARGV' "$@"; }
+
 # Runs the named tests on a new simulator, in one go. Those that didn't pass end up in $failed.
 run() {
   local name=$1 start=$SECONDS device photos="" fakes watcher limit
@@ -57,15 +60,17 @@ run() {
   walk "$@"
   # A busy simulator sometimes can't start any app at all. Only then a test gets a second chance here.
   grep -q "Simulator device failed to launch" "/tmp/$name.log" && [ $# -eq 1 ] && echo "$name couldn't start, once more" && walk "$@"
-  xcrun xcresulttool get test-results tests --path "$name.xcresult" > "/tmp/$name.json"
+  : > "/tmp/$name.json"
+  # Without it, a stopped Xcode left nothing to read. Trying anyway once took 27 minutes.
+  [ -f "$name.xcresult/Info.plist" ] && limited 300 xcrun xcresulttool get test-results tests --path "$name.xcresult" > "/tmp/$name.json"
   failed=()
   for test in "$@"; do
     python3 UITests/passed.py "/tmp/$name.json" "$test" || failed+=("$test")
-    xcrun xcresulttool export attachments --path "$name.xcresult" --output-path "screenshots/$test" --test-id "ScreensTest/$test()" > /dev/null
+    [ -f "$name.xcresult/Info.plist" ] && limited 300 xcrun xcresulttool export attachments --path "$name.xcresult" --output-path "screenshots/$test" --test-id "ScreensTest/$test()" > /dev/null
   done
   if [ $# -eq 1 ] && [ ${#failed[@]} -gt 0 ]; then
     # What the app said, and what Photos complained about inside it.
-    xcrun simctl spawn "$device" log show --last 6m --info --style compact --predicate \
+    limited 120 xcrun simctl spawn "$device" log show --last 6m --info --style compact --predicate \
       'subsystem == "com.sunpier.app" OR (process == "Sunpier" AND subsystem CONTAINS "photo" AND messageType == error)' | tail -80 | sed 's/^/LOG /'
   fi
   [ "$name" = testLaunchTime ] && xcrun xcresulttool get test-results metrics --path "$name.xcresult"
