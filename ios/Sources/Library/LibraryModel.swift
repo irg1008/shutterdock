@@ -27,6 +27,8 @@ final class LibraryModel {
     var problem: String?
     /// A photo that was just added, for the Library to open.
     var opens: String?
+    /// Whether that photo opens in the editor.
+    private(set) var opensEditor = false
     var dragged: DraggedPhotos?
     /// How many drags are over. After one, iOS can open the menu of the dragged photo for whatever is held next, so everything with a menu gets a new one.
     var drags = 0
@@ -79,7 +81,7 @@ final class LibraryModel {
 
     /// Opens the newest of the photos that were just added. Swiping leads to the others.
     /// A photo that is still open there closes first, if asked to.
-    func show(_ added: [String], closesPhoto: Bool = false) {
+    func show(_ added: [String], closesPhoto: Bool = false, edits: Bool = false) {
         guard let newest = PhotoLibrary.newest(of: added) else { return }
         let changesTab = tab != .library
         tab = .library
@@ -89,6 +91,7 @@ final class LibraryModel {
             // On iOS 27, a photo that opens while the tabs change stays half open, as an empty page.
             if changesTab || closesPhoto { try? await Task.sleep(for: .milliseconds(700)) }
             guard tab == .library else { return }
+            opensEditor = edits
             opens = newest
             reload()
         }
