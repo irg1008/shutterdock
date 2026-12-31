@@ -19,6 +19,7 @@ struct ShareScreen: View {
     @State private var problem: String?
     @State private var isPosting = false
     @State private var isWriting = false
+    @State private var isDescribing = false
 
     private struct Ready: Identifiable {
         let id = UUID()
@@ -47,7 +48,7 @@ struct ShareScreen: View {
         NavigationStack {
             VStack(spacing: 14) {
                 previews
-                if videos < assets.count { options }
+                options
                 Button(action: share) {
                     Group {
                         if let working {
@@ -88,13 +89,14 @@ struct ShareScreen: View {
                 }
             }
         }
-        .presentationDetents([.height(580), .large])
+        .presentationDetents([.height(videos < assets.count ? 640 : 580), .large])
         .presentationDragIndicator(.visible)
         .task { await measure() }
         .sheet(isPresented: $isPosting) { PostScreen(photos: ids) }
+        .sheet(isPresented: $isDescribing) { DescriptionScreen(photos: ids) }
         .sheet(isPresented: $isWriting) { NoteScreen(photo: ids[0]) }
         .sheet(item: $ready) { ready in
-            SystemShare(files: ready.files) { app in
+            SystemShare(files: ready.files, description: log.description(for: ids)) { app in
                 self.ready = nil
                 try? FileManager.default.removeItem(at: ready.folder)
                 guard let app else { return }
@@ -126,6 +128,42 @@ struct ShareScreen: View {
 
     private var options: some View {
         VStack(spacing: 0) {
+            describing
+            if videos < assets.count {
+                Divider()
+                photoOptions
+            }
+        }
+        .padding(.horizontal, 16)
+        .background(.background.secondary, in: .rect(cornerRadius: 24))
+        .padding(.horizontal)
+    }
+
+    private var describing: some View {
+        Button { isDescribing = true } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "text.bubble").foregroundStyle(.secondary).frame(width: 24)
+                if let description = log.description(for: ids) {
+                    VStack(alignment: .leading, spacing: 1) {
+                        // Only a version for one network can leave the main text empty.
+                        Text(verbatim: description.text.isEmpty ? description[description.networks.first] : description.text).lineLimit(1)
+                        Text("Copied when you share, ready to paste").font(.footnote).foregroundStyle(.secondary)
+                    }
+                } else {
+                    Text("Write a description")
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").font(.footnote).foregroundStyle(.secondary)
+            }
+            .frame(minHeight: 50)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("Description")
+    }
+
+    private var photoOptions: some View {
+        VStack(spacing: 0) {
             Menu {
                 ForEach(ShareStyle.Size.allCases, id: \.self) { item in
                     Toggle(isOn: Binding { size == item } set: { _ in size = item }) {
@@ -155,9 +193,6 @@ struct ShareScreen: View {
             }
             .frame(minHeight: 50)
         }
-        .padding(.horizontal, 16)
-        .background(.background.secondary, in: .rect(cornerRadius: 24))
-        .padding(.horizontal)
     }
 
     /// Such as "2048 × 1536, 1.1 MB".
@@ -230,10 +265,16 @@ private struct SharePreview: View {
 /// The share sheet of iOS, which says which app was chosen.
 private struct SystemShare: UIViewControllerRepresentable {
     let files: [URL]
+    let description: PostKit.Description?
     let finished: (String?) -> Void
 
+    private var items: [Any] {
+        guard let first = files.first, let description else { return files }
+        return [DescribedFile(first, description)] + Array(files.dropFirst())
+    }
+
     func makeUIViewController(context: Context) -> UIActivityViewController {
-        let sheet = UIActivityViewController(activityItems: files, applicationActivities: nil)
+        let sheet = UIActivityViewController(activityItems: items, applicationActivities: nil)
         sheet.completionWithItemsHandler = { activity, isDone, _, _ in
             // Closing one app's window goes back to the list of apps.
             guard isDone || activity == nil else { return }
@@ -243,4 +284,26 @@ private struct SystemShare: UIViewControllerRepresentable {
     }
 
     func updateUIViewController(_ sheet: UIActivityViewController, context: Context) {}
+}
+
+/// Instagram and others take no text along with a photo. So the text is copied as soon as an app is chosen, in its version.
+private final class DescribedFile: NSObject, UIActivityItemSource {
+    let file: URL
+    let words: PostKit.Description
+
+    init(_ file: URL, _ words: PostKit.Description) {
+        self.file = file
+        self.words = words
+    }
+
+    func activityViewControllerPlaceholderItem(_ sheet: UIActivityViewController) -> Any { file }
+
+    func activityViewController(_ sheet: UIActivityViewController, itemForActivityType activity: UIActivity.ActivityType?) -> Any? {
+        // Saving, printing or copying the photo itself needs no text.
+        if let activity, activity != .airDrop, let app = PhotoLog.appName(for: activity) {
+            let text = words[Network(rawValue: app)]
+            if !text.isEmpty { UIPasteboard.general.string = text }
+        }
+        return file
+    }
 }

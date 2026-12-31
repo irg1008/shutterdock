@@ -961,6 +961,16 @@
         }
       }
     },
+    "Change it here for %@ only" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cámbiala aquí solo para %@"
+          }
+        }
+      }
+    },
     "Change what %@ may use there: Photos, and the local network to reach your cameras." : {
       "localizations" : {
         "es" : {
@@ -1221,6 +1231,16 @@
         }
       }
     },
+    "Copied when you share, ready to paste" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se copia al compartir, lista para pegar"
+          }
+        }
+      }
+    },
     "Copy" : {
       "localizations" : {
         "es" : {
@@ -1451,6 +1471,16 @@
         }
       }
     },
+    "Description" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Descripción"
+          }
+        }
+      }
+    },
     "Deselect" : {
       "localizations" : {
         "es" : {
@@ -1651,6 +1681,16 @@
         }
       }
     },
+    "Edit description" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Editar descripción"
+          }
+        }
+      }
+    },
     "Edit first" : {
       "localizations" : {
         "es" : {
@@ -1757,6 +1797,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Todo lo de la tarjeta"
+          }
+        }
+      }
+    },
+    "Everywhere" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En todas"
           }
         }
       }
@@ -3641,6 +3691,16 @@
         }
       }
     },
+    "Pick a network to write another version for it" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige una red para escribirle otra versión"
+          }
+        }
+      }
+    },
     "Picture" : {
       "localizations" : {
         "es" : {
@@ -5101,6 +5161,16 @@
         }
       }
     },
+    "Use the one for everywhere" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usar la de todas"
+          }
+        }
+      }
+    },
     "Vertical" : {
       "localizations" : {
         "es" : {
@@ -5211,6 +5281,16 @@
         }
       }
     },
+    "What do you want to say?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Qué quieres contar?"
+          }
+        }
+      }
+    },
     "What's new" : {
       "localizations" : {
         "es" : {
@@ -5311,6 +5391,16 @@
         }
       }
     },
+    "With its own version for %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Con versión propia para %@"
+          }
+        }
+      }
+    },
     "With RAW" : {
       "localizations" : {
         "es" : {
@@ -5347,6 +5437,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Con esta"
+          }
+        }
+      }
+    },
+    "Write a description" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribe una descripción"
           }
         }
       }

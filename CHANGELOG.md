@@ -7,6 +7,7 @@ Versions follow [semantic versioning](https://semver.org): the last number is fo
 ### Added
 
 - A widget for the Home Screen with your last three photos and a button that connects to your camera. Tap a photo to open it.
+- Write the description of a post before you share. It stays with the photo, each network can have its own version, and the right one is copied when you pick the app, ready to paste.
 - A button for Control Center, the Lock Screen and the Action button that opens Sunpier and connects to the camera you used last.
 - Both come with the version from Apple. The install file on GitHub doesn't have them.
 - After a download, tap Show to see what you got: one photo opens by itself, several open the Library.
