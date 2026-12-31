@@ -55,6 +55,13 @@ jobs:
         run: |
           mkdir Payload
           cp -R build/Build/Products/Release-iphoneos/Sunpier.app Payload/
+          # As for TestFlight, so that a mistake there shows here.
+          cp -R Payload/Sunpier.app entitled.app
+          bash ../.github/scripts/entitle.sh entitled.app
+          for part in entitled.app entitled.app/PlugIns/SunpierWidgets.appex; do
+            codesign --verify --strict "$part"
+            codesign --display --entitlements - --xml "$part" 2> /dev/null | grep -q group.com.sunpier.app
+          done
           # Widgets need a folder shared with the app, which only Apple's own signature can give them.
           rm -r Payload/Sunpier.app/PlugIns
           plutil -p Payload/Sunpier.app/Info.plist
