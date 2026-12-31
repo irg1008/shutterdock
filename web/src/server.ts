@@ -8,6 +8,7 @@ const HEADERS = {
 	"content-security-policy": "frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
 	"permissions-policy": "camera=(), microphone=(), geolocation=()",
 	"referrer-policy": "strict-origin-when-cross-origin",
+	"strict-transport-security": "max-age=31536000",
 	"x-content-type-options": "nosniff",
 };
 
