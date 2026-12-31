@@ -34,48 +34,22 @@ struct ContentEntry: TimelineEntry {
 struct PickCamera: WidgetConfigurationIntent {
     static let title: LocalizedStringResource = "Photos and camera"
 
-    @Parameter(title: "Camera") var camera: CameraChoice?
-}
+    /// A name and not an entity: iOS 26 showed a picked entity in the settings, but gave the widget the default one.
+    @Parameter(title: "Camera", optionsProvider: CameraNames()) var camera: String?
 
-struct CameraChoice: AppEntity {
-    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Camera"
-    static let defaultQuery = CameraQuery()
-    static let last = CameraChoice(id: "last", name: nil)
-
-    let id: String
-    /// Nil for the one that was used last.
-    let name: String?
-
-    var displayRepresentation: DisplayRepresentation {
-        if let name { DisplayRepresentation(title: "\(name)") } else { DisplayRepresentation(title: "Last used") }
+    /// Nil for the one that was used last, also when the picked one was removed.
+    /// The brand is enough, since the model can come later: "Nikon" turns into "Nikon D5300".
+    func picked(from cameras: [WidgetContent.Camera]) -> WidgetContent.Camera? {
+        cameras.first { camera?.hasPrefix($0.brand) == true }
     }
 }
 
-/// For the screen tests: what iOS asked for.
-private func note(_ text: String) {
-    #if DEBUG
-    guard let file = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "group.com.sunpier.app")?.appending(path: "asked.txt") else { return }
-    let before = (try? String(contentsOf: file, encoding: .utf8)) ?? ""
-    try? (before + "\(Date.now.formatted(date: .omitted, time: .standard)) \(text)\n").write(to: file, atomically: true, encoding: .utf8)
-    #endif
-}
+struct CameraNames: DynamicOptionsProvider {
+    private static var last: String { String(localized: "Last used") }
 
-struct CameraQuery: EntityQuery {
-    /// A camera that was removed is missing here, so its widget goes back to the last one.
-    func entities(for ids: [String]) async throws -> [CameraChoice] {
-        let found = try await suggestedEntities().filter { ids.contains($0.id) }
-        note("look up \(ids), found \(found.map(\.id))")
-        return found
-    }
+    func results() async throws -> [String] { [Self.last] + WidgetContent.load().cameras.map(\.name) }
 
-    func suggestedEntities() async throws -> [CameraChoice] {
-        [.last] + WidgetContent.load().cameras.map { CameraChoice(id: $0.id, name: $0.name) }
-    }
-
-    func defaultResult() async -> CameraChoice? {
-        note("default")
-        return .last
-    }
+    func defaultResult() async -> String? { Self.last }
 }
 
 /// The app says when something changed, so there is nothing to plan ahead.
@@ -84,8 +58,7 @@ struct ContentProvider: AppIntentTimelineProvider {
 
     func snapshot(for settings: PickCamera, in context: Context) async -> ContentEntry {
         let content = WidgetContent.load()
-        note("draw \(settings.camera?.id ?? "nothing") of \(content.cameras.map(\.id)), preview \(context.isPreview)")
-        return ContentEntry(date: .now, content: content, picked: content.cameras.first { $0.id == settings.camera?.id })
+        return ContentEntry(date: .now, content: content, picked: settings.picked(from: content.cameras))
     }
 
     func timeline(for settings: PickCamera, in context: Context) async -> Timeline<ContentEntry> {

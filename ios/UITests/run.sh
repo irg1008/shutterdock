@@ -69,8 +69,6 @@ run() {
     # What the app said, and what Photos complained about inside it.
     xcrun simctl spawn "$device" log show --last 6m --info --style compact --predicate \
       'subsystem == "com.sunpier.app" OR (process == "Sunpier" AND subsystem CONTAINS "photo" AND messageType == error)' | tail -80 | sed 's/^/LOG /'
-    # What iOS asked the widget for.
-    [ "$name" = testWidgets ] && xcrun simctl get_app_container "$device" com.sunpier.app groups | cut -f2 | while read -r group; do sed 's/^/WIDGET /' "$group/asked.txt"; done
   fi
   [ "$name" = testLaunchTime ] && xcrun xcresulttool get test-results metrics --path "$name.xcresult"
   kill "$fakes" "$watcher"; wait "$fakes" "$watcher" 2> /dev/null
