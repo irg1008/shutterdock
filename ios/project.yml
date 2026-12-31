@@ -59,9 +59,11 @@ targets:
         NSLocalNetworkUsageDescription: Sunpier talks to your camera over the camera's own wifi.
         BGTaskSchedulerPermittedIdentifiers: [$(PRODUCT_BUNDLE_IDENTIFIER).download]
         NSPhotoLibraryUsageDescription: Sunpier saves your camera's photos to Photos and sorts them into albums.
-        # The GX8 only speaks plain HTTP. The app contacts nothing but the cameras.
+        # The GX8 only speaks plain HTTP, always from this address. iOS blocks it everywhere else.
         NSAppTransportSecurity:
-          NSAllowsArbitraryLoads: true
+          NSExceptionDomains:
+            192.168.54.1:
+              NSExceptionAllowsInsecureHTTPLoads: true
   # The widget and the button in Control Center.
   SunpierWidgets:
     type: app-extension

@@ -2,6 +2,8 @@
 # Runs screen tests on a small iPhone, where a layout breaks first. They share a simulator and one start of Xcode, which alone takes 2 minutes.
 # Each test starts the app as if it were new (see TestRun.swift). What fails runs once more, alone and on a simulator of its own.
 # Needs the app built for testing in ScreensTest.xctestproducts. Run it from the ios folder: UITests/run.sh testVideo ...
+# The address of the pretend GX8.
+sudo ifconfig lo0 alias 192.168.54.1
 python3 -m venv /tmp/venv && /tmp/venv/bin/pip install -q pillow
 xcrun simctl list runtimes
 # Newer ones can ignore the pretend App Store, so buying is tested on iOS 26.2.
