@@ -1258,8 +1258,12 @@ final class ScreensTest: XCTestCase {
         XCTAssert(ours.exists, "Photos doesn't list Sunpier")
         ours.tap()
         XCTAssert(app.wait(for: .runningForeground, timeout: 60))
-        XCTAssert(app.buttons["Edit"].waitForExistence(timeout: 60))
+        // One photo opens in the editor, and closing that leaves it open in the Library.
+        XCTAssert(app.buttons["Look Cool"].waitForExistence(timeout: 90))
+        waitUntilEnabled(app.buttons["Look Cool"])
         shot("112-shared-photo")
+        app.buttons["Cancel"].firstMatch.tap()
+        XCTAssert(app.buttons["Edit"].waitForExistence(timeout: 30))
         // Only photos that were on the iPhone before can be removed without deleting them.
         app.buttons["Remove or delete"].tap()
         XCTAssert(app.buttons["Remove from Sunpier"].waitForExistence(timeout: 10))

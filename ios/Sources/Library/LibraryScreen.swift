@@ -390,7 +390,7 @@ private struct AlbumPhotos<Header: View>: View {
     @State private var albumName = ""
     @Namespace private var zoom
 
-    private struct OpenedPhoto: Identifiable, Hashable { let id: String }
+    private struct OpenedPhoto: Identifiable, Hashable { let id: String; var edits = false }
     /// The first one is on screen, and the others get the same edit.
     private struct EditedPhotos: Identifiable {
         let id = UUID()
@@ -531,7 +531,7 @@ private struct AlbumPhotos<Header: View>: View {
                 Text(batch.message ?? "")
             }
             .navigationDestination(item: $opened) { photo in
-                AssetViewer(assets: assets, start: photo.id, album: album.id).navigationTransition(.zoom(sourceID: photo.id, in: zoom))
+                AssetViewer(assets: assets, start: photo.id, edits: photo.edits, album: album.id).navigationTransition(.zoom(sourceID: photo.id, in: zoom))
             }
     }
 
@@ -613,7 +613,7 @@ private struct AlbumPhotos<Header: View>: View {
         }
         if isLibrary, let new = library.opens {
             library.opens = nil
-            if all.contains(where: { $0.localIdentifier == new }) { opened = OpenedPhoto(id: new) }
+            if all.contains(where: { $0.localIdentifier == new }) { opened = OpenedPhoto(id: new, edits: library.opensEditor) }
         }
     }
 
@@ -985,6 +985,8 @@ private struct AssetViewer: View {
     @State private var isSharing = false
     @State private var editing: EditedPhoto?
     @State private var editsNext = false
+    /// True until the editor opened by itself.
+    @State private var startsEditing: Bool
     @State private var sent: LinkOffer.Sent?
     @State private var linking: LinkOffer.Sent?
     @Environment(LookStore.self) private var looks
@@ -994,8 +996,9 @@ private struct AssetViewer: View {
 
     private struct EditedPhoto: Identifiable { let asset: PHAsset; var id: String { asset.localIdentifier } }
 
-    init(assets: [PHAsset], start: String, album: String) {
+    init(assets: [PHAsset], start: String, edits: Bool, album: String) {
         listed = assets
+        _startsEditing = State(initialValue: edits)
         self.album = album
         _current = State(initialValue: start)
     }
@@ -1088,6 +1091,13 @@ private struct AssetViewer: View {
             // Kept even when another photo came up meanwhile, since each has its name on it.
             let found = await PhotoLibrary.details(of: current)
             details = (current, found)
+        }
+        .task {
+            guard startsEditing else { return }
+            startsEditing = false
+            // The photo is still growing from its tile, and iOS drops a screen that opens meanwhile.
+            try? await Task.sleep(for: .milliseconds(700))
+            if !Task.isCancelled, let asset, asset.mediaType == .image { editing = EditedPhoto(asset: asset) }
         }
     }
 

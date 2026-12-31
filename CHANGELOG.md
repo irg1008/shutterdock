@@ -6,6 +6,7 @@ Versions follow [semantic versioning](https://semver.org): the last number is fo
 
 ### Changed
 
+- Share one photo from Apple Photos or Files to Sunpier, and it opens straight in the editor. Several photos go to the Library.
 - In Apple Photos, the album with everything from the app is now called Sunpier, instead of "All downloads". The one you have gets the new name by itself and keeps its photos. You can also rename it in Photos, and Sunpier still finds it.
 - When you name an album, Cancel and Create have different colors.
 - Messages such as "1 photo removed" are swiped away downwards only, no longer to a side.
