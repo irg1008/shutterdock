@@ -270,7 +270,7 @@ private struct SystemShare: UIViewControllerRepresentable {
 
     private var items: [Any] {
         guard let first = files.first, let description else { return files }
-        return [DescribedFile(first, description)] + files.dropFirst()
+        return [DescribedFile(first, description)] + Array(files.dropFirst())
     }
 
     func makeUIViewController(context: Context) -> UIActivityViewController {
@@ -289,19 +289,19 @@ private struct SystemShare: UIViewControllerRepresentable {
 /// Instagram and others take no text along with a photo. So the text is copied as soon as an app is chosen, in its version.
 private final class DescribedFile: NSObject, UIActivityItemSource {
     let file: URL
-    let description: PostKit.Description
+    let words: PostKit.Description
 
-    init(_ file: URL, _ description: PostKit.Description) {
+    init(_ file: URL, _ words: PostKit.Description) {
         self.file = file
-        self.description = description
+        self.words = words
     }
 
     func activityViewControllerPlaceholderItem(_ sheet: UIActivityViewController) -> Any { file }
 
     func activityViewController(_ sheet: UIActivityViewController, itemForActivityType activity: UIActivity.ActivityType?) -> Any? {
         // Saving, printing or copying the photo itself needs no text.
-        if let app = activity.flatMap(PhotoLog.appName), activity != .airDrop {
-            let text = description[Network(rawValue: app)]
+        if let activity, activity != .airDrop, let app = PhotoLog.appName(for: activity) {
+            let text = words[Network(rawValue: app)]
             if !text.isEmpty { UIPasteboard.general.string = text }
         }
         return file
