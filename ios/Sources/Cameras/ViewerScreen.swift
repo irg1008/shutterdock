@@ -376,8 +376,8 @@ private struct DetailRow: LabeledContentStyle {
     func makeBody(configuration: Configuration) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 16) {
             configuration.label
-            Spacer(minLength: 0)
-            configuration.content.foregroundStyle(.secondary).multilineTextAlignment(.trailing)
+            // Not a spacer, which on iOS 27 takes width that the value needs.
+            configuration.content.foregroundStyle(.secondary).multilineTextAlignment(.trailing).frame(maxWidth: .infinity, alignment: .trailing)
         }
     }
 }

@@ -119,7 +119,14 @@ struct LibraryScreen: View {
                         }
                         .padding(8)
                     }
-                    .takesPhotos { (unnamed, isNaming) = ($0, true) }
+                    .takesPhotos { photos in
+                        unnamed = photos
+                        // While iOS ends the drag, the keyboard wouldn't come up.
+                        Task {
+                            try? await Task.sleep(for: .milliseconds(600))
+                            isNaming = true
+                        }
+                    }
                     ForEach(library.albums) { album in
                         NavigationLink(value: album) { AlbumCard(album: album).padding(8) }
                             .takesPhotos { photos in
@@ -1022,11 +1029,12 @@ private struct AssetViewer: View {
     }
 
     var body: some View {
+        // Read here and not in the closure, which on iOS 27 isn't drawn again when they arrive.
+        let found = details?.photo == current ? details?.found : nil
         PagedPhotos(ids: assets.map(\.localIdentifier), current: $current, showsDetails: $showsInfo) { id in
             if let asset = assets.first(where: { $0.localIdentifier == id }) { AssetPage(asset: asset) }
         } details: {
             if let asset {
-                let found = details?.photo == current ? details?.found : nil
                 PhotoDetails(photo: asset.localIdentifier, file: rows(of: PhotoLibrary.latest([asset])[0]), details: found)
             }
         }
