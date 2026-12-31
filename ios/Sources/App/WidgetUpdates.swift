@@ -3,16 +3,19 @@ import Photos
 import UIKit
 import WidgetKit
 
-/// Tells the widgets about new photos and about the camera that was used last.
+/// Tells the widgets about new photos and about the cameras.
 @MainActor
 enum WidgetUpdates {
     static func setCamera(from owned: [OwnedCamera]) {
         var content = WidgetContent.load()
-        content.camera = QuickActions.lastBrand.map { brand in
+        func camera(_ brand: Brand) -> WidgetContent.Camera {
             let start = "\(brand.name) "
             let model = owned.first { $0.name.hasPrefix(start) }.map { String($0.name.dropFirst(start.count)) }
-            return WidgetContent.Camera(brand: brand.name, model: model)
+            return WidgetContent.Camera(id: brand.rawValue, brand: brand.name, model: model)
         }
+        let last = QuickActions.lastBrand
+        content.camera = last.map(camera)
+        content.cameras = (QuickActions.addedBrands ?? last.map { [$0] } ?? []).map(camera)
         if !PhotoLibrary.hasFullAccess { content.photos = [] }
         save(content)
     }

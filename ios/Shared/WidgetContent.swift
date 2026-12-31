@@ -11,8 +11,9 @@ struct WidgetContent: Codable, Equatable, Sendable {
         let file: String
     }
 
-    /// The camera that was used last.
     struct Camera: Codable, Equatable, Sendable {
+        /// How the app calls its brand.
+        let id: String
         let brand: String
         /// Such as "X30". Nil until a photo tells.
         let model: String?
@@ -22,7 +23,10 @@ struct WidgetContent: Codable, Equatable, Sendable {
 
     /// Newest first, three at most.
     var photos: [Photo] = []
+    /// The camera that was used last.
     var camera: Camera?
+    /// Those a widget can be set to.
+    var cameras: [Camera] = []
 
     /// Nil when the app was signed without its group.
     static var folder: URL? {
@@ -49,13 +53,16 @@ struct WidgetContent: Codable, Equatable, Sendable {
 
 /// What a tap on a widget opens. iOS hands these to the app itself, so no other app can use them.
 enum WidgetLink {
-    case camera, photo(String)
+    /// Without an id, the camera that was used last.
+    case camera(String?), photo(String)
 
     var url: URL {
         var parts = URLComponents()
         parts.scheme = "sunpier"
         switch self {
-        case .camera: parts.host = "camera"
+        case .camera(let id):
+            parts.host = "camera"
+            if let id { parts.queryItems = [URLQueryItem(name: "id", value: id)] }
         case .photo(let id): (parts.host, parts.queryItems) = ("photo", [URLQueryItem(name: "id", value: id)])
         }
         return parts.url!
@@ -63,10 +70,11 @@ enum WidgetLink {
 
     init?(_ url: URL) {
         guard url.scheme == "sunpier", let parts = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return nil }
+        let id = parts.queryItems?.first { $0.name == "id" }?.value
         switch parts.host {
-        case "camera": self = .camera
+        case "camera": self = .camera(id)
         case "photo":
-            guard let id = parts.queryItems?.first(where: { $0.name == "id" })?.value else { return nil }
+            guard let id else { return nil }
             self = .photo(id)
         default: return nil
         }

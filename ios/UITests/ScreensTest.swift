@@ -2055,6 +2055,28 @@ final class ScreensTest: XCTestCase {
         XCTAssert(app.wait(for: .runningForeground, timeout: 60), "widget step 7")
         XCTAssert(photo("DSCF2350").waitForExistence(timeout: 30), "widget step 8")
         shot("104-camera-from-widget")
+
+        // Set to another camera, it no longer follows the last one.
+        XCUIDevice.shared.press(.home)
+        XCTAssert(connect.waitForExistence(timeout: 60), "widget step 9")
+        connect.press(forDuration: 1.5)
+        tap("Edit Widget")
+        let choice = springboard.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Last used' OR value CONTAINS 'Last used'")).firstMatch
+        if !choice.waitForExistence(timeout: 30) { print(springboard.debugDescription) }
+        screen("105-edit-widget")
+        choice.tap()
+        let nikon = springboard.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Nikon'")).firstMatch
+        if !nikon.waitForExistence(timeout: 30) { print(springboard.debugDescription) }
+        screen("106-widget-cameras")
+        nikon.tap()
+        Thread.sleep(forTimeInterval: 2)
+        XCUIDevice.shared.press(.home)
+        XCTAssert(springboard.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Nikon'")).firstMatch.waitForExistence(timeout: 60), "widget step 10")
+        screen("107-widget-nikon")
+        connect.tap()
+        XCTAssert(app.wait(for: .runningForeground, timeout: 60), "widget step 11")
+        XCTAssert(photo("DSC_0776").waitForExistence(timeout: 30), "widget step 12")
+        shot("108-nikon-from-widget")
     }
 
     /// The mean color in the middle of the screen: red, green and blue.

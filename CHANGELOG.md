@@ -6,7 +6,7 @@ Versions follow [semantic versioning](https://semver.org): the last number is fo
 
 ### Added
 
-- A widget for the Home Screen with your last three photos and a button that connects to your camera. Tap a photo to open it.
+- A widget for the Home Screen with your last three photos and a button that connects to your camera. Tap a photo to open it. With several cameras, hold the widget and tap Edit Widget to pick one.
 - A button for Control Center, the Lock Screen and the Action button that opens Sunpier and connects to the camera you used last.
 - Both come with the version from Apple. The install file on GitHub doesn't have them.
 

@@ -32,7 +32,7 @@ What isn't obvious from the code. For the cameras and their protocols, see [came
 
 ## Widgets
 
-`ios/Widgets` holds the widget and the button for Control Center, and `ios/Shared` what they have in common with the app. A widget gets about 30 MB of memory, so the app writes small copies of the last three photos to the folder of the App Group `group.com.sunpier.app` (`WidgetUpdates.swift`). A photo that is deleted while the app is closed stays in the widget until the app opens again.
+`ios/Widgets` holds the widget and the button for Control Center, and `ios/Shared` what they have in common with the app. A widget gets about 30 MB of memory, so the app writes small copies of the last three photos to the folder of the App Group `group.com.sunpier.app` (`WidgetUpdates.swift`). A photo that is deleted while the app is closed stays in the widget until the app opens again. Each widget can be set to one camera (`PickCamera`), and without one it follows the camera that was used last.
 
 The archive for Apple is built unsigned, so `.github/scripts/entitle.sh` writes the App Group into it before it's exported. The install file on GitHub has no widgets, since it's signed again with another Apple Account, which has no such group.
 

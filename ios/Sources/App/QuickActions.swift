@@ -22,11 +22,14 @@ final class QuickActions {
         @MainActor static var lastCamera: Action { QuickActions.lastBrand.map(Action.camera) ?? .cameras }
     }
 
+    /// Nil before one was added or removed.
+    static var addedBrands: [Brand]? {
+        UserDefaults.standard.string(forKey: "brands")?.split(separator: ",").compactMap { Brand(rawValue: String($0)) }
+    }
+
     /// Nil when none was used, or when it was removed.
     static var lastBrand: Brand? {
-        let settings = UserDefaults.standard
-        let added = settings.string(forKey: "brands")?.split(separator: ",").map(String.init)
-        guard let brand = settings.string(forKey: "lastCamera").flatMap(Brand.init(rawValue:)), added?.contains(brand.rawValue) != false else { return nil }
+        guard let brand = UserDefaults.standard.string(forKey: "lastCamera").flatMap(Brand.init(rawValue:)), addedBrands?.contains(brand) != false else { return nil }
         return brand
     }
 
@@ -48,7 +51,10 @@ final class QuickActions {
     func open(_ url: URL) {
         if url.isFileURL { return add(url) }
         switch WidgetLink(url) {
-        case .camera: pick(.lastCamera)
+        case .camera(let id):
+            // A widget can still ask for a camera that was removed.
+            let brand = id.flatMap(Brand.init(rawValue:)).flatMap { Self.addedBrands?.contains($0) != false ? $0 : nil }
+            pick(brand.map(Action.camera) ?? .lastCamera)
         case .photo(let id): pick(.photo(id))
         case nil: break
         }
