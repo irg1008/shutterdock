@@ -5,9 +5,11 @@ import StoreKit
 /// Whether this person has Pro. Apple keeps that with their Apple account, so the app needs no accounts of its own.
 @MainActor @Observable
 final class ProStore {
-    /// The install file on GitHub can't sell anything, so it comes without what is part of Pro.
-    #if FREE
+    /// Sunpier Lite comes without what is part of Pro and never mentions it: the install file on GitHub, which can't sell anything, and the App Store until Pro goes on sale.
+    #if LITE
     static let isIncluded = false
+    #elseif DEBUG
+    static let isIncluded = ProcessInfo.processInfo.environment["LITE"] == nil
     #else
     static let isIncluded = true
     #endif
@@ -45,6 +47,9 @@ final class ProStore {
     var offered: Product? { offerEnds.map { Date.now < $0 } ?? true ? forever ?? yearly : yearly ?? forever }
     var isLocked: Bool { isLocking && !isOwned }
 
+    /// Which Sunpier this is, for Settings and emails to support.
+    var edition: String { !Self.isIncluded ? "\(appName) Lite" : isOwned ? "\(appName) Pro" : appName }
+
     /// What the sheet says about money. Nil until the App Store answers.
     struct Price: Equatable {
         let text: String
@@ -72,7 +77,7 @@ final class ProStore {
         #elseif TRYOUT
         locks = UserDefaults.standard.bool(forKey: Self.lockKey)
         #endif
-        isLocking = locks
+        isLocking = locks && Self.isIncluded
         // Also what was bought on another device, approved by a parent, or refunded.
         Task { [weak self] in
             for await update in Transaction.updates {

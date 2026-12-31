@@ -52,7 +52,7 @@ jobs:
           path: web/playwright-report
           retention-days: 7
 
-  # Production waits for the owner's approval. Each environment holds CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID.
+  # Production waits for the owner's approval. Each environment holds CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID and OWNER_EMAIL, which hears about new testers.
   publish:
     needs: test
     if: inputs.to == 'staging' || github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.to == 'production')
@@ -71,6 +71,7 @@ jobs:
       - name: Publish
         env:
           STAGE: ${{ inputs.to }}
+          OWNER_EMAIL: ${{ secrets.OWNER_EMAIL }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: bun x cf deploy --tag "v$(node -p 'require("./package.json").version')" --message "$GITHUB_SHA"

@@ -9,6 +9,11 @@ struct LibraryScreen: View {
     @Environment(LibraryModel.self) private var library
     @State private var isNaming = false
     @State private var newName = ""
+    /// Photos dropped on "New album", which needs a name first.
+    @State private var unnamed: [String] = []
+    /// How wide the albums are, and how much of that fits.
+    @State private var rowWidth = 0.0
+    @State private var rowSpace = 0.0
     @State private var isSelecting = false
     @State private var options = AlbumOptions()
     @State private var isPicking = false
@@ -22,14 +27,14 @@ struct LibraryScreen: View {
             Group {
                 if library.access == .authorized {
                     if let downloads = library.downloads {
-                        AlbumPhotos(title: String(localized: "Library"), album: downloads, isDownloads: true, pick: { isPicking = true }, isSelecting: $isSelecting) { albumRow }
+                        AlbumPhotos(title: String(localized: "Library"), album: downloads, isDownloads: true, pick: { isPicking = true }, showsAllAlbums: rowWidth - rowSpace < 60, isSelecting: $isSelecting) { albumRow }
                     } else {
                         ContentUnavailableView {
                             Label("No photos yet", systemImage: "photo.on.rectangle.angled")
                         } description: {
                             Text("Photos you download from a camera appear here and in Apple Photos.")
                         } actions: {
-                            Button("Add iPhone photos", systemImage: "plus") { isPicking = true }.buttonStyle(.glassProminent)
+                            AddIPhonePhotos { isPicking = true }
                         }
                         .navigationTitle("Library")
                         .toolbarTitleDisplayMode(.inline)
@@ -49,11 +54,9 @@ struct LibraryScreen: View {
         .onChange(of: library.restarts) { if library.tab == .library { path = [] } }
         .iPhonePhotosPicker(isPresented: $isPicking)
         .modifier(AlbumDialogs(options: $options))
-        .alert("New album", isPresented: $isNaming) {
-            TextField("Name", text: $newName)
-            Button("Cancel", role: .cancel) { newName = "" }
-            Button("Create", action: create)
-        }
+        .nameAlert(
+            "New album", isPresented: $isNaming, name: $newName, button: "Create", cancel: { (newName, unnamed) = ("", []) }, action: create
+        )
         .alert("That didn't work", isPresented: Binding { library.problem != nil } set: { _ in library.problem = nil }) {
             Button("OK") {}
         } message: {
@@ -78,9 +81,14 @@ struct LibraryScreen: View {
 
     private func create() {
         let name = newName.trimmingCharacters(in: .whitespaces)
-        newName = ""
+        let photos = unnamed
+        (newName, unnamed) = ("", [])
         guard !name.isEmpty else { return }
-        library.change { try await PhotoLibrary.createAlbum(name) }
+        library.change {
+            let album = try await PhotoLibrary.createAlbum(name)
+            if !photos.isEmpty { try await PhotoLibrary.add(photos, to: album) }
+        }
+        if !photos.isEmpty { withAnimation { isSelecting = false } }
     }
 
     private var noAccess: some View {
@@ -111,6 +119,7 @@ struct LibraryScreen: View {
                         }
                         .padding(8)
                     }
+                    .takesPhotos { (unnamed, isNaming) = ($0, true) }
                     ForEach(library.albums) { album in
                         NavigationLink(value: album) { AlbumCard(album: album).padding(8) }
                             .takesPhotos { photos in
@@ -123,15 +132,31 @@ struct LibraryScreen: View {
                     }
                 }
                 .padding(.horizontal, 8)
+                .onGeometryChange(for: Double.self) { $0.size.width } action: { rowWidth = $0 }
             }
+            .onGeometryChange(for: Double.self) { $0.size.width } action: { rowSpace = $0 }
             .scrollIndicators(.hidden)
             // An album grows while photos are held over it.
             .scrollClipDisabled()
             .padding(.vertical, -8)
             Text("All photos").font(.title3.bold()).padding([.horizontal, .top])
+                // What the album is called in Photos, for the tests.
+                .accessibilityIdentifier("In Photos: \(library.downloads?.title ?? "")")
         }
         .buttonStyle(.plain)
         .padding(.bottom, 8)
+    }
+}
+
+/// For a Library without photos. Looks as on the Cameras screen.
+private struct AddIPhonePhotos: View {
+    let action: () -> Void
+
+    var body: some View {
+        ActionRow(title: String(localized: "Add iPhone photos"), symbol: ImportSource.iPhone.symbol, action: action)
+            .background(.background.secondary, in: .rect(cornerRadius: 26))
+            .foregroundStyle(.primary)
+            .font(.body)
     }
 }
 
@@ -162,6 +187,7 @@ private struct AlbumCard: View {
 /// What is being done to an album, from its own screen or from a long press on it.
 private struct AlbumOptions {
     var name = ""
+    var isRenaming = false
     var renamed: AlbumInfo?
     var deleted: AlbumInfo?
 }
@@ -174,6 +200,7 @@ private struct AlbumButtons: View {
         Button("Rename album", systemImage: "pencil") {
             options.name = album.title
             options.renamed = album
+            options.isRenaming = true
         }
         Button("Delete album", systemImage: "trash", role: .destructive) { options.deleted = album }
     }
@@ -186,13 +213,9 @@ private struct AlbumDialogs: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .alert("Rename album", isPresented: Binding { options.renamed != nil } set: { if !$0 { options.renamed = nil } }, presenting: options.renamed) { album in
-                TextField("Name", text: $options.name)
-                Button("Cancel", role: .cancel) {}
-                Button("Save") {
-                    let name = options.name.trimmingCharacters(in: .whitespaces)
-                    if !name.isEmpty { library.change { [id = album.id] in try await PhotoLibrary.rename(id, to: name) } }
-                }
+            .nameAlert("Rename album", isPresented: $options.isRenaming, name: $options.name, button: "Save") {
+                let name = options.name.trimmingCharacters(in: .whitespaces)
+                if let id = options.renamed?.id, !name.isEmpty { library.change { try await PhotoLibrary.rename(id, to: name) } }
             }
             .onChange(of: options.deleted?.id) { _, id in
                 guard let id else { return }
@@ -328,6 +351,8 @@ private struct AlbumPhotos<Header: View>: View {
     var camera: String?
     /// Adds photos from the iPhone. Nil hides its button.
     var pick: (() -> Void)?
+    /// The header has every album within reach, since its row can't scroll during a drag.
+    var showsAllAlbums = false
     var options: Binding<AlbumOptions>?
     @Binding var isSelecting: Bool
     @ViewBuilder let header: Header
@@ -358,13 +383,14 @@ private struct AlbumPhotos<Header: View>: View {
     @State private var batch = BatchEdit()
     @AppStorage(PhotosPerRow.key) private var perRow = PhotosPerRow.usual
     @State private var touch = GridTouch()
+    @State private var isScrolled = false
     /// Photos dropped on "New album", which needs a name first.
     @State private var unnamed: [String] = []
     @State private var isNamingAlbum = false
     @State private var albumName = ""
     @Namespace private var zoom
 
-    private struct OpenedPhoto: Identifiable, Hashable { let id: String }
+    private struct OpenedPhoto: Identifiable, Hashable { let id: String; var edits = false }
     /// The first one is on screen, and the others get the same edit.
     private struct EditedPhotos: Identifiable {
         let id = UUID()
@@ -431,12 +457,17 @@ private struct AlbumPhotos<Header: View>: View {
                     .id("\(asset.localIdentifier) \(isSelecting) \(isChosen(asset)) \(library.drags)")
                 }
                 if groups.isEmpty {
-                    ContentUnavailableView("No photos", systemImage: "photo", description: Text(
-                        filter.isOn ? "Nothing here fits all of these filters." : isDownloads ? "Download some from a camera." : "In Library, tap Select to add photos to this album."
-                    ))
+                    ContentUnavailableView {
+                        Label("No photos", systemImage: "photo")
+                    } description: {
+                        Text(filter.isOn ? "Nothing here fits all of these filters." : isDownloads ? "Download some from a camera." : "In Library, tap Select to add photos to this album.")
+                    } actions: {
+                        if let pick, !filter.isOn { AddIPhonePhotos(action: pick) }
+                    }
                 }
             }
             .leadingTitle(title, isOn: isLibrary && !isSelecting)
+            .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 40 } action: { _, new in isScrolled = new }
             .pinchesPhotos(touch)
             .noticesDraggedPhotos()
             .onChange(of: library.restarts) {
@@ -455,7 +486,8 @@ private struct AlbumPhotos<Header: View>: View {
     }
 
     @ViewBuilder private var bottomBar: some View {
-        if library.dragged?.isMoving == true {
+        // At the top, photos go straight onto the albums there.
+        if library.dragged?.isMoving == true, isScrolled || !showsAllAlbums {
             AlbumShelf(current: album.id, create: { (unnamed, isNamingAlbum) = ($0, true) }, added: finish)
         } else if let progress = batch.progress {
             WorkProgress(
@@ -499,7 +531,7 @@ private struct AlbumPhotos<Header: View>: View {
                 Text(batch.message ?? "")
             }
             .navigationDestination(item: $opened) { photo in
-                AssetViewer(assets: assets, start: photo.id, album: album.id).navigationTransition(.zoom(sourceID: photo.id, in: zoom))
+                AssetViewer(assets: assets, start: photo.id, edits: photo.edits, album: album.id).navigationTransition(.zoom(sourceID: photo.id, in: zoom))
             }
     }
 
@@ -534,11 +566,9 @@ private struct AlbumPhotos<Header: View>: View {
             .fileExporter(isPresented: $isBackingUp, document: log.backup, contentType: .json, defaultFilename: "Sunpier posts and notes") { _ in }
             .fileImporter(isPresented: $isRestoring, allowedContentTypes: [.json]) { if case .success(let file) = $0 { log.restore(from: file) } }
             .task(id: contents) { await load() }
-            .alert("New album", isPresented: $isNamingAlbum) {
-                TextField("Name", text: $albumName)
-                Button("Cancel", role: .cancel) { albumName = "" }
-                Button("Create", action: createAlbum)
-            }
+            .nameAlert(
+                "New album", isPresented: $isNamingAlbum, name: $albumName, button: "Create", cancel: { albumName = "" }, action: createAlbum
+            )
     }
 
     private func load() async {
@@ -583,7 +613,7 @@ private struct AlbumPhotos<Header: View>: View {
         }
         if isLibrary, let new = library.opens {
             library.opens = nil
-            if all.contains(where: { $0.localIdentifier == new }) { opened = OpenedPhoto(id: new) }
+            if all.contains(where: { $0.localIdentifier == new }) { opened = OpenedPhoto(id: new, edits: library.opensEditor) }
         }
     }
 
@@ -955,6 +985,8 @@ private struct AssetViewer: View {
     @State private var isSharing = false
     @State private var editing: EditedPhoto?
     @State private var editsNext = false
+    /// True until the editor opened by itself.
+    @State private var startsEditing: Bool
     @State private var sent: LinkOffer.Sent?
     @State private var linking: LinkOffer.Sent?
     @Environment(LookStore.self) private var looks
@@ -964,8 +996,9 @@ private struct AssetViewer: View {
 
     private struct EditedPhoto: Identifiable { let asset: PHAsset; var id: String { asset.localIdentifier } }
 
-    init(assets: [PHAsset], start: String, album: String) {
+    init(assets: [PHAsset], start: String, edits: Bool, album: String) {
         listed = assets
+        _startsEditing = State(initialValue: edits)
         self.album = album
         _current = State(initialValue: start)
     }
@@ -989,10 +1022,13 @@ private struct AssetViewer: View {
     }
 
     var body: some View {
-        // Read here, since a sheet doesn't notice a change that only it reads.
-        let found = details?.photo == current ? details?.found : nil
-        PagedPhotos(ids: assets.map(\.localIdentifier), current: $current) { id in
-            if let asset = assets.first(where: { $0.localIdentifier == id }) { AssetPage(asset: asset) { showsInfo = true } }
+        PagedPhotos(ids: assets.map(\.localIdentifier), current: $current, showsDetails: $showsInfo) { id in
+            if let asset = assets.first(where: { $0.localIdentifier == id }) { AssetPage(asset: asset) }
+        } details: {
+            if let asset {
+                let found = details?.photo == current ? details?.found : nil
+                PhotoDetails(photo: asset.localIdentifier, file: rows(of: PhotoLibrary.latest([asset])[0]), details: found)
+            }
         }
         .navigationTitle(asset?.creationDate?.formatted(.dateTime.day().month()) ?? "")
         .navigationSubtitle(asset?.creationDate?.formatted(.dateTime.hour().minute()) ?? "")
@@ -1004,7 +1040,7 @@ private struct AssetViewer: View {
             }
             ToolbarSpacer(.flexible, placement: .bottomBar)
             ToolbarItemGroup(placement: .bottomBar) {
-                Button("Photo details", systemImage: "info.circle") { showsInfo = true }
+                Button("Photo details", systemImage: "info.circle") { showsInfo.toggle() }
                 if let asset, asset.mediaType == .image {
                     Button("Edit", systemImage: "slider.horizontal.3") { editing = EditedPhoto(asset: asset) }
                 }
@@ -1050,14 +1086,18 @@ private struct AssetViewer: View {
             }
         }
         .toolbarVisibility(.hidden, for: .tabBar)
-        .sheet(isPresented: $showsInfo) {
-            if let asset { DetailsSheet(photo: asset.localIdentifier, file: rows(of: PhotoLibrary.latest([asset])[0]), details: found) }
-        }
         .task(id: current) {
             guard let current else { return }
             // Kept even when another photo came up meanwhile, since each has its name on it.
             let found = await PhotoLibrary.details(of: current)
             details = (current, found)
+        }
+        .task {
+            guard startsEditing else { return }
+            startsEditing = false
+            // The photo is still growing from its tile, and iOS drops a screen that opens meanwhile.
+            try? await Task.sleep(for: .milliseconds(700))
+            if !Task.isCancelled, let asset, asset.mediaType == .image { editing = EditedPhoto(asset: asset) }
         }
     }
 
@@ -1160,12 +1200,11 @@ private struct PhotoOptions: ViewModifier {
 private struct AssetPage: View {
     @Environment(LibraryModel.self) private var library
     let asset: PHAsset
-    let showInfo: () -> Void
     @State private var image: UIImage?
     @State private var isPlaying = false
 
     var body: some View {
-        ZoomableImage(image: image, swipedUp: showInfo)
+        ZoomableImage(image: image)
             .accessibilityLabel(asset.mediaType == .video ? "Video" : "Photo")
             .overlay {
                 if image == nil {
@@ -1179,6 +1218,7 @@ private struct AssetPage: View {
                     .accessibilityLabel("Play video")
                 }
             }
+            .modifier(PushedPhoto(photo: image?.size))
             .fullScreenCover(isPresented: $isPlaying) { PlayerScreen(asset: asset) }
             .task(id: library.version) {
                 let asset = PhotoLibrary.latest([asset])[0]

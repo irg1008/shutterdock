@@ -34,7 +34,9 @@ nonisolated func countText(_ count: Int, videos: Int) -> String {
 ///
 /// Everything here is nonisolated: Photos runs its change blocks on its own queue.
 nonisolated enum PhotoLibrary {
-    static let downloadsTitle = "All downloads"
+    /// The album had this name until 1.1.
+    private static let oldTitle = "All downloads"
+    private static let mainAlbumKey = "mainAlbum"
 
     /// Albums need full access. With less, photos are still saved but can't be sorted.
     static func requestAccess() async -> Bool {
@@ -255,8 +257,37 @@ nonisolated enum PhotoLibrary {
     }
 
     private static func downloadsAlbum() async throws -> String {
-        if let known = albums().first(where: { $0.title == downloadsTitle }) { return known.id }
-        return try await createAlbum(downloadsTitle)
+        if let known = mainAlbum(in: albums()) { return known.id }
+        var title = appName
+        #if DEBUG
+        if ProcessInfo.processInfo.environment["OLD_ALBUM"] != nil { title = oldTitle }
+        #endif
+        let id = try await createAlbum(title)
+        if title != oldTitle { UserDefaults.standard.set(id, forKey: mainAlbumKey) }
+        return id
+    }
+
+    /// The one with everything that is in the app.
+    ///
+    /// Known by its id, since people can rename it in Photos or give one of their own albums the same name. After installing the app again, only the name is left to go by.
+    static func mainAlbum(in albums: [AlbumInfo]) -> AlbumInfo? {
+        let id = UserDefaults.standard.string(forKey: mainAlbumKey)
+        return albums.first { $0.id == id } ?? albums.first { $0.title == oldTitle } ?? albums.first { $0.title == appName }
+    }
+
+    /// Remembers which album it is, and gives one from before 1.1 its new name.
+    static func adopt(_ album: AlbumInfo) async throws {
+        guard UserDefaults.standard.string(forKey: mainAlbumKey) != album.id else { return }
+        #if DEBUG
+        if ProcessInfo.processInfo.environment["OLD_ALBUM"] != nil { return }
+        #endif
+        // First the id: Photos tells about the new name before this goes on, and an own album could have that name too.
+        UserDefaults.standard.set(album.id, forKey: mainAlbumKey)
+        guard album.title == oldTitle else { return }
+        do { try await rename(album.id, to: appName) } catch {
+            UserDefaults.standard.removeObject(forKey: mainAlbumKey)
+            throw error
+        }
     }
 
     private static func folder() -> PHCollectionList? {
@@ -367,8 +398,9 @@ nonisolated enum PhotoLibrary {
         return (try? handle.read(upToCount: 65536)).flatMap { ShotDetails($0) }?.camera
     }
 
+    /// Without the files that Photos adds for an edit.
     static func names(of asset: PHAsset) -> [String] {
-        PHAssetResource.assetResources(for: asset).map(\.originalFilename)
+        PHAssetResource.assetResources(for: asset).filter { [.photo, .alternatePhoto, .video].contains($0.type) }.map(\.originalFilename)
     }
 
     /// How a photo was taken, or nil for videos.
@@ -444,6 +476,19 @@ nonisolated enum PhotoLibrary {
             PHImageManager.default().requestImage(
                 for: asset, targetSize: CGSize(width: longestSide, height: longestSide), contentMode: .aspectFit, options: options
             ) { image, _ in continuation.resume(returning: image) }
+        }
+    }
+
+    /// The middle of a photo, as it looks now.
+    static func square(of asset: PHAsset, side: Double) async -> UIImage? {
+        let (width, height) = (Double(asset.pixelWidth), Double(asset.pixelHeight))
+        guard width > 0, height > 0, let image = await image(of: asset, longestSide: side * max(width, height) / min(width, height)) else { return nil }
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        return UIGraphicsImageRenderer(size: CGSize(width: side, height: side), format: format).image { _ in
+            let scale = side / min(image.size.width, image.size.height)
+            let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
+            image.draw(in: CGRect(x: (side - size.width) / 2, y: (side - size.height) / 2, width: size.width, height: size.height))
         }
     }
 

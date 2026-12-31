@@ -30,6 +30,12 @@ What isn't obvious from the code. For the cameras and their protocols, see [came
 - **Sharing:** shared photos have upright pixels (`PhotoFile.writeUpright`), since some apps ignore the orientation tag. Unchanged full-size JPEGs are copied without decoding (`PhotoLibrary.writeJPEG`).
 - **Posts and notes:** they live in the app (`PhotoLog.swift`, `photos.json`), so deleting the app deletes them. The Library's filter menu can save and restore a backup.
 
+## Widgets
+
+`ios/Widgets` holds the widget and the button for Control Center, and `ios/Shared` what they have in common with the app. A widget gets about 30 MB of memory, so the app writes small copies of the last three photos to the folder of the App Group `group.com.sunpier.app` (`WidgetUpdates.swift`). A photo that is deleted while the app is closed stays in the widget until the app opens again.
+
+The archive for Apple is built unsigned, so `.github/scripts/entitle.sh` writes the App Group into it before it's exported. The install file on GitHub has no widgets, since it's signed again with another Apple Account, which has no such group.
+
 ## Languages
 
 The app is in English and Spanish. `ios/Sources/Localizable.xcstrings` holds the texts, and `ios/Tests/translations.py` fails when one has no Spanish. For another language, add it to that file, to `InfoPlist.xcstrings` and to `CFBundleLocalizations` in `ios/project.yml`. Names from lists, such as the effects, need `.translated`.
@@ -44,4 +50,5 @@ The app is in English and Spanish. `ios/Sources/Localizable.xcstrings` holds the
 - **Screen tests** are slow, so they run for `main`, for pull requests that are ready (not drafts), and by hand: `gh workflow run ios.yml --ref <branch>`, with `-f tests="testVideo"` for some of them.
 - **Skipping:** screen tests that passed with exactly the same `ios` folder and workflow aren't run again, so a merge doesn't repeat what its pull request ran. Tests started by hand always run.
 - **Releases:** the version is `MARKETING_VERSION` in `ios/project.yml`, and each one has a section in `CHANGELOG.md`. Pushing a tag such as `v0.5.0` on a tested commit of `main` publishes it with the install file of that run (`release.yml`).
+- **Lite, normal and Pro:** Sunpier Lite is built without what is part of Pro and never mentions it. It's the install file on GitHub, and `testflight.yml` sends it to Apple unless you choose `normal`, the version that sells Pro. The last line of Settings says which one it is.
 - **Compatible cameras:** add a model to [CAMERAS.md](../CAMERAS.md) only from a report of someone who tried the real one, with their name and the date.

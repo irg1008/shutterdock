@@ -27,6 +27,8 @@ final class LibraryModel {
     var problem: String?
     /// A photo that was just added, for the Library to open.
     var opens: String?
+    /// Whether that photo opens in the editor.
+    private(set) var opensEditor = false
     var dragged: DraggedPhotos?
     /// How many drags are over. After one, iOS can open the menu of the dragged photo for whatever is held next, so everything with a menu gets a new one.
     var drags = 0
@@ -46,19 +48,22 @@ final class LibraryModel {
     func start() async {
         if access == .notDetermined { _ = await PhotoLibrary.requestAccess() }
         reload()
-        if observer == nil, access == .authorized {
-            observer = ChangeObserver { [weak self] in
-                Task { @MainActor in self?.reload() }
-            }
-        }
     }
 
     func reload() {
         access = PHPhotoLibrary.authorizationStatus(for: .readWrite)
         guard access == .authorized else { return }
+        // Here and not in start(), since photos can be deleted from the Cameras tab before the Library was ever open.
+        if observer == nil {
+            observer = ChangeObserver { [weak self] in
+                Task { @MainActor in self?.reload() }
+            }
+        }
         let all = PhotoLibrary.albums()
-        downloads = all.first { $0.title == PhotoLibrary.downloadsTitle }
-        albums = all.filter { $0.title != PhotoLibrary.downloadsTitle }
+        downloads = PhotoLibrary.mainAlbum(in: all)
+        albums = all.filter { $0.id != downloads?.id }
+        // If this fails, the album keeps its old name until next time.
+        if let downloads { Task { try? await PhotoLibrary.adopt(downloads) } }
         version += 1
         cameraSearch?.cancel()
         cameraSearch = Task { [downloads] in
@@ -66,6 +71,8 @@ final class LibraryModel {
             if let downloads { found = await PhotoLibrary.ownedCameras(in: downloads.id) }
             guard !Task.isCancelled else { return }
             cameras = found
+            await WidgetUpdates.setPhotos(from: downloads?.id)
+            guard !Task.isCancelled else { return }
             guard let downloads else { return lenses = [] }
             let known = await PhotoLibrary.lenses(of: PhotoLibrary.assets(in: downloads.id).map(\.localIdentifier))
             if !Task.isCancelled { lenses = Set(known.values).sorted { $0.localizedStandardCompare($1) == .orderedAscending } }
@@ -73,15 +80,18 @@ final class LibraryModel {
     }
 
     /// Opens the newest of the photos that were just added. Swiping leads to the others.
-    func show(_ added: [String]) {
+    /// A photo that is still open there closes first, if asked to.
+    func show(_ added: [String], closesPhoto: Bool = false, edits: Bool = false) {
         guard let newest = PhotoLibrary.newest(of: added) else { return }
         let changesTab = tab != .library
         tab = .library
+        if closesPhoto { restart() }
         reload()
         Task {
             // On iOS 27, a photo that opens while the tabs change stays half open, as an empty page.
-            if changesTab { try? await Task.sleep(for: .milliseconds(700)) }
+            if changesTab || closesPhoto { try? await Task.sleep(for: .milliseconds(700)) }
             guard tab == .library else { return }
+            opensEditor = edits
             opens = newest
             reload()
         }

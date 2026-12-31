@@ -2,11 +2,45 @@
 
 Versions follow [semantic versioning](https://semver.org): the last number is for fixes, the middle one for new features. 1.0.0 is the first App Store version. The number in brackets inside the app is the build.
 
+## 1.1.0
+
+### Added
+
+- A widget for the Home Screen with your last three photos and a button that connects to your camera. Tap a photo to open it.
+- A button for Control Center, the Lock Screen and the Action button that opens Sunpier and connects to the camera you used last.
+- Both come with the version from Apple. The install file on GitHub doesn't have them.
+
+### Changed
+
+- Share one photo from Apple Photos or Files to Sunpier, and it opens straight in the editor. Several photos go to the Library.
+- In Apple Photos, the album with everything from the app is now called Sunpier, instead of "All downloads". The one you have gets the new name by itself and keeps its photos. You can also rename it in Photos, and Sunpier still finds it.
+- When you name an album, Cancel and Create have different colors.
+- Messages such as "1 photo removed" are swiped away downwards only, no longer to a side.
+- The details of a photo come up with your finger, and the photo moves up with them. You can turn back halfway, and swipe to the next photo with the details open.
+- Soft edges and Color edges can be moved, like Swirl: drag on the photo to choose what stays sharp.
+
+### Fixed
+
+- Holding a lens effect no longer cuts off part of its circle.
+- The details of an edited photo name only the photo, and no longer the files that Photos keeps for the edit.
+
 ## 1.0.2
 
 ### Fixed
 
 - A double tap on a lens effect hides it or shows it again every time, also when the effect was selected or let go before.
+- Photos you delete from a camera's page disappear right away. When none are left, the page closes and the camera leaves the list.
+- Messages such as "1 photo removed" can be swiped away by any part of them, not only by their text.
+- A photo on the camera no longer stays black when you swipe back to it, or when its preview fails. The next ones load in advance again after a download.
+- The loader sits in the middle of the photo.
+- The message about the last download makes room for Download when you pick other photos. Before, a warning hid the button until you closed it.
+- The albums at the bottom leave as soon as you let go of a photo outside of them.
+- The empty Library offers your iPhone's photos in the same way as Cameras does.
+- Drop photos on New album at the top of the Library to start an album with them. The albums at the bottom now only come up when the ones on top are out of reach.
+
+### Changed
+
+- This is Sunpier Lite, free and without Pro. The last line of Settings says so. Pro comes later: the film looks, and changing many photos at once.
 
 ## 1.0.1
 

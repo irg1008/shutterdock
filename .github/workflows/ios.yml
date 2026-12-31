@@ -42,7 +42,7 @@ jobs:
         run: |
           command -v xcodegen || brew install xcodegen
           xcodegen generate
-      # TRYOUT adds switches for unfinished parts to the versions of a branch. FREE leaves out what is part of Pro, for the file on GitHub.
+      # TRYOUT adds switches for unfinished parts to the versions of a branch. LITE leaves out what is part of Pro, for the file on GitHub.
       # Unsigned on purpose: iloader signs it with the owner's Apple ID when installing.
       - name: Build
         run: |
@@ -50,11 +50,20 @@ jobs:
             -project Sunpier.xcodeproj -scheme Sunpier -configuration Release \
             -destination "generic/platform=iOS" -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO CURRENT_PROJECT_VERSION=${{ github.run_number }} \
-            SWIFT_ACTIVE_COMPILATION_CONDITIONS=${{ github.ref == 'refs/heads/main' && 'FREE' || 'TRYOUT' }}
+            SWIFT_ACTIVE_COMPILATION_CONDITIONS=${{ github.ref == 'refs/heads/main' && 'LITE' || 'TRYOUT' }}
       - name: Package the IPA
         run: |
           mkdir Payload
           cp -R build/Build/Products/Release-iphoneos/Sunpier.app Payload/
+          # As for TestFlight, so that a mistake there shows here.
+          cp -R Payload/Sunpier.app entitled.app
+          bash ../.github/scripts/entitle.sh entitled.app
+          for part in entitled.app entitled.app/PlugIns/SunpierWidgets.appex; do
+            codesign --verify --strict "$part"
+            codesign --display --entitlements - --xml "$part" 2> /dev/null | grep -q group.com.sunpier.app
+          done
+          # Widgets need a folder shared with the app, which only Apple's own signature can give them.
+          rm -r Payload/Sunpier.app/PlugIns
           plutil -p Payload/Sunpier.app/Info.plist
           zip -qry Sunpier.ipa Payload
       - uses: actions/upload-artifact@v7
@@ -167,9 +176,9 @@ jobs:
           ${{ fromJSON(inputs.tests && format('["{0}"]', inputs.tests) || '[
           "testEditAndShare testLostConnection testLooks testCamerasOfABrand testSharedFromPhotos",
           "testX30DownloadAndLibrary testUnreachableCamera testIPhonePhotos testEditingMany",
-          "testGetAllNew testRawCameras testVideo testSpanish testAddingBrands testAppIcon",
-          "testLensEffects testCurvesAndPasting testFreeCrop",
-          "testPro testGalleryTouches testDroppingOnAlbums"]') }}
+          "testGetAllNew testRawCameras testVideo testSpanish testAddingBrands testAppIcon testAlbumName",
+          "testLensEffects testCurvesAndPasting testFreeCrop testWidgets testLite testSwipingDuringADownload testPullingUpDetails",
+          "testPro testGalleryTouches testDroppingOnAlbums testEmptyingACamera"]') }}
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v7

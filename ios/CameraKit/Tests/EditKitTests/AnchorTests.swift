@@ -77,20 +77,20 @@ import Testing
         #expect(close(crop.shown(CGPoint(x: layer.x, y: layer.y), in: size), CGPoint(x: 0.7, y: 0.4), 0.0001))
     }
 
-    @Test func aSwirlStaysInTheMiddleUntilItIsMoved() throws {
+    @Test(arguments: LensLayer.Group.edges.kinds) func edgesStayInTheMiddleUntilTheyAreMoved(kind: LensLayer.Kind) throws {
         var crop = Crop()
         (crop.zoom, crop.angle, crop.x) = (2, 10, 0.5)
-        var swirl = LensLayer(.swirl)
-        #expect(crop.place(of: swirl, in: size) == CGPoint(x: 0.5, y: 0.5))
+        var layer = LensLayer(kind)
+        #expect(crop.place(of: layer, in: size) == CGPoint(x: 0.5, y: 0.5))
         // Also in edits of versions that couldn't move it, which saved no place of its own.
-        let saved = try JSONDecoder().decode(LensLayer.self, from: JSONEncoder().encode(swirl))
+        let saved = try JSONDecoder().decode(LensLayer.self, from: JSONEncoder().encode(layer))
         #expect(crop.place(of: saved, in: size) == CGPoint(x: 0.5, y: 0.5))
-        crop.move(&swirl, 0.2, -0.1, in: size)
-        #expect(close(crop.place(of: swirl, in: size), CGPoint(x: 0.7, y: 0.4), 0.0001))
-        #expect(close(crop.place(of: swirl.copy(), in: size), CGPoint(x: 0.7, y: 0.4), 0.0001))
+        crop.move(&layer, 0.2, -0.1, in: size)
+        #expect(close(crop.place(of: layer, in: size), CGPoint(x: 0.7, y: 0.4), 0.0001))
+        #expect(close(crop.place(of: layer.copy(), in: size), CGPoint(x: 0.7, y: 0.4), 0.0001))
         // From then on it's part of the photo, and turns with it.
         var edit = PhotoEdit()
-        edit.lens.layers = [LensLayer(.swirl)]
+        edit.lens.layers = [LensLayer(kind)]
         edit.crop.move(&edit.lens.layers[0], 0.3, 0, in: size)
         edit.crop.isFlipped = true
         #expect(abs(edit.lens.layers[0].x - 0.2) < 0.001)

@@ -258,7 +258,7 @@ private struct ShotPeek: View {
                 }
             }
             .clipped()
-            .overlay(alignment: .bottomTrailing) { if isLoading { ProgressView().tint(.white).padding(12) } }
+            .overlay { if isLoading { PhotoLoader() } }
             .accessibilityLabel(shot.name)
             .task {
                 preview = await model.preview(shot)
@@ -316,6 +316,10 @@ struct DownloadBar: View {
         .frame(maxWidth: .infinity)
         .animation(.spring(duration: 0.45, bounce: 0.25), value: stage)
         .task(id: shots.map(\.id)) { await model.loadSizes(of: shots) }
+        // A message about the last download would hide the button for other photos. A download itself only takes photos out of the selection.
+        .onChange(of: shots.map(\.id)) { old, new in
+            if !Set(new).isSubset(of: old) { model.notice = nil }
+        }
         .confirmationDialog("Which photos do you want?", isPresented: $model.asksStart, titleVisibility: .visible) {
             // The GX8 doesn't say when its photos were taken.
             if model.shots.first?.date == nil {

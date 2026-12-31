@@ -88,7 +88,7 @@ struct CamerasScreen: View {
             .iPhonePhotosPicker(isPresented: $isPicking)
             .fileImporter(isPresented: $isPickingFiles, allowedContentTypes: FileImport.types, allowsMultipleSelection: true) {
                 switch $0 {
-                case .success(let picked): files.start(picked, library: library, added: showImported)
+                case .success(let picked): files.start(picked, library: library) { showImported($0) }
                 case .failure(let error): files.message = error.localizedDescription
                 }
             }
@@ -101,6 +101,11 @@ struct CamerasScreen: View {
                 if let gallery { GalleryScreen(model: gallery) }
             }
             .navigationDestination(item: $opened) { CameraPhotos(camera: $0) }
+            // Without photos, a camera is no longer listed here, so its page closes too.
+            .onChange(of: library.cameras) { _, cameras in
+                if let opened, !cameras.contains(where: { $0.name == opened.name }) { self.opened = nil }
+            }
+            .animation(.snappy, value: library.notice?.id)
         }
         .onChange(of: path) {
             guard path.isEmpty else { return }
@@ -111,28 +116,32 @@ struct CamerasScreen: View {
         .task { library.reload() }
     }
 
-    /// What was picked in the menu of the app's icon.
+    /// What was picked outside of the app.
     private func run() {
         switch actions.wanted {
         case .camera(let brand):
             opened = nil
             // Already open, or still connecting.
             if path != [brand] { connect(brand) }
+        case .cameras: (path, opened) = ([], nil)
         case .add(.files):
             (path, opened) = ([], nil)
             isPickingFiles = true
         case .open(let shared):
             (path, opened) = ([], nil)
-            files.start(shared, areShared: true, library: library, added: showImported)
+            files.start(shared, areShared: true, library: library) { photos in
+                // Someone who shares one photo to an editor wants to edit it.
+                showImported(photos, edits: photos.count == 1)
+            }
         default: return
         }
         actions.wanted = nil
     }
 
     /// A long import can end while something else is open, which stays.
-    private func showImported(_ photos: [String]) {
+    private func showImported(_ photos: [String], edits: Bool = false) {
         guard library.tab == .cameras, path.isEmpty, opened == nil, !showsSettings, !isAdding, !isPicking, !isPickingFiles else { return }
-        library.show(photos)
+        library.show(photos, edits: edits)
     }
 
     private func open(_ source: ImportSource) {
@@ -144,7 +153,7 @@ struct CamerasScreen: View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Which camera do you have?").font(.title3.weight(.semibold))
             BrandGrid(add: add) { isAdding = true }
-            row(String(localized: "All brands and models"), "list.bullet") { isAdding = true }
+            ActionRow(title: String(localized: "All brands and models"), symbol: "list.bullet") { isAdding = true }
                 .background(.background.secondary, in: .rect(cornerRadius: 26))
             Text("No camera with you? Edit the photos you already have.")
                 .font(.subheadline)
@@ -173,24 +182,10 @@ struct CamerasScreen: View {
         VStack(spacing: 0) {
             ForEach(ImportSource.allCases, id: \.self) { source in
                 if source != ImportSource.allCases.first { Divider().padding(.leading, 56) }
-                row(source.rawValue.translated, source.symbol) { open(source) }
+                ActionRow(title: source.rawValue.translated, symbol: source.symbol) { open(source) }
             }
         }
         .background(.background.secondary, in: .rect(cornerRadius: 26))
-    }
-
-    private func row(_ title: String, _ symbol: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: 14) {
-                Image(systemName: symbol).font(.title3).foregroundStyle(.tint).frame(width: 28).accessibilityHidden(true)
-                Text(title)
-                Spacer(minLength: 0)
-            }
-            .padding(.horizontal, 14)
-            .frame(minHeight: 54)
-            .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
     }
 
     /// Imported photos can come from brands that aren't added, or from any other camera.
@@ -212,6 +207,9 @@ struct CamerasScreen: View {
                 title: "Importing \(progress.done) of \(progress.count)", stopTitle: "Stop importing",
                 done: progress.done, count: progress.count, stop: files.cancel
             )
+        } else if let notice = library.notice {
+            // Removing the last photo of a camera leads here, and can still be undone.
+            NoticeBar(notice: notice)
         }
     }
 

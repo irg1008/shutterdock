@@ -98,9 +98,9 @@ struct EditorScreen: View {
         return CGPoint(x: place.x, y: 1 - place.y)
     }
 
-    /// One finger moves the chosen effect, and two also scale and turn it, as with a sticker. Effects on the edges have nothing to move.
+    /// One finger moves the chosen effect, and two also scale and turn it, as with a sticker.
     private var handled: ((ZoomStage.Handling) -> Void)? {
-        guard tool == .lens, let chosen = chosenLayer, chosen.kind.isLight || chosen.kind.hasPlace, !chosen.isHidden else { return nil }
+        guard tool == .lens, let chosen = chosenLayer, !chosen.isHidden else { return nil }
         return { handling in
             guard let index = model.edit.lens.layers.firstIndex(where: { $0.id == chosen.id }) else { return }
             var edit = model.edit

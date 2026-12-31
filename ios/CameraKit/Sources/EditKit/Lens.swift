@@ -78,10 +78,11 @@ public struct Lens: Codable, Equatable, Sendable {
 
 extension LensLayer {
     func bend(_ image: CIImage, _ frame: CGRect, _ place: CGPoint) -> CIImage {
-        switch kind {
-        case .swirl: addSwirl(to: image, frame, around: CGPoint(x: frame.minX + frame.width * place.x, y: frame.minY + frame.height * place.y))
-        case .softEdges: soften(image, frame)
-        default: addFringe(to: image, frame)
+        let middle = CGPoint(x: frame.minX + frame.width * place.x, y: frame.minY + frame.height * place.y)
+        return switch kind {
+        case .swirl: addSwirl(to: image, frame, around: middle)
+        case .softEdges: soften(image, frame, around: middle)
+        default: addFringe(to: image, frame, around: middle)
         }
     }
 
@@ -147,16 +148,15 @@ extension LensLayer {
         return filter.outputImage ?? image
     }
 
-    private func soften(_ image: CIImage, _ frame: CGRect) -> CIImage {
+    private func soften(_ image: CIImage, _ frame: CGRect, around middle: CGPoint) -> CIImage {
         let filter = CIFilter.maskedVariableBlur()
         filter.inputImage = image.clampedToExtent()
-        filter.mask = edges(of: frame, around: CGPoint(x: frame.midX, y: frame.midY), from: 0.25, to: 0.8, .black)
+        filter.mask = edges(of: frame, around: middle, from: 0.25, to: 0.8, .black)
         filter.radius = Float(max(frame.width, frame.height) * 0.012 * strength)
         return filter.outputImage?.cropped(to: frame) ?? image
     }
 
-    private func addFringe(to image: CIImage, _ frame: CGRect) -> CIImage {
-        let center = CGPoint(x: frame.midX, y: frame.midY)
+    private func addFringe(to image: CIImage, _ frame: CGRect, around center: CGPoint) -> CIImage {
         let factor = 1 + 0.007 * strength
         func part(_ x: Double, _ y: Double, _ z: Double, scale: Double) -> CIImage? {
             let filter = CIFilter.colorMatrix()

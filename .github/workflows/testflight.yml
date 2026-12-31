@@ -4,6 +4,13 @@ name: TestFlight
 # The environment holds APPLE_TEAM_ID, ASC_KEY_ID, ASC_ISSUER_ID and ASC_KEY, the text of the .p8 file.
 on:
   workflow_dispatch:
+    inputs:
+      version:
+        description: Lite has no Pro in it. Normal sells Pro.
+        type: choice
+        options: [lite, normal]
+
+run-name: TestFlight, ${{ inputs.version }}
 
 permissions:
   contents: read
@@ -33,7 +40,7 @@ jobs:
             git diff --quiet "$tested" HEAD -- . && echo "Same app as $tested" && exit 0
           done
           echo "::error::The tests of this app haven't passed on main"; exit 1
-      # STORE turns on what only works with the App Store, which is buying Pro.
+      # STORE turns on what only works with the App Store, which is buying Pro. LITE leaves out all of Pro.
       # Unsigned here, since signing for development needs a registered iPhone. The next step signs it.
       - name: Build
         run: |
@@ -41,7 +48,8 @@ jobs:
           xcodegen generate
           xcodebuild archive -quiet -project Sunpier.xcodeproj -scheme Sunpier -configuration Release \
             -destination "generic/platform=iOS" -archivePath Sunpier.xcarchive \
-            CODE_SIGNING_ALLOWED=NO TARGETED_DEVICE_FAMILY=1 SWIFT_ACTIVE_COMPILATION_CONDITIONS=STORE CURRENT_PROJECT_VERSION=$((1000 + GITHUB_RUN_NUMBER))
+            CODE_SIGNING_ALLOWED=NO TARGETED_DEVICE_FAMILY=1 SWIFT_ACTIVE_COMPILATION_CONDITIONS=${{ inputs.version == 'normal' && 'STORE' || 'LITE' }} CURRENT_PROJECT_VERSION=$((1000 + GITHUB_RUN_NUMBER))
+          bash ../.github/scripts/entitle.sh Sunpier.xcarchive/Products/Applications/Sunpier.app
       - name: Create a certificate for this upload
         env: &apple
           TEAM: ${{ secrets.APPLE_TEAM_ID }}
@@ -54,8 +62,11 @@ jobs:
           signing="$RUNNER_TEMP/signing"
           xcodebuild -exportArchive -archivePath Sunpier.xcarchive -exportOptionsPlist "$signing/export.plist" -exportPath export
           unzip -q export/Sunpier.ipa -d signed
-          codesign --force --sign "$(cat "$signing/certificate.txt")" --requirements "$signing/owner.txt" \
-            --preserve-metadata=identifier,entitlements,flags signed/Payload/Sunpier.app
+          # The widgets first, since the app's signature covers them.
+          for part in signed/Payload/Sunpier.app/PlugIns/SunpierWidgets.appex signed/Payload/Sunpier.app; do
+            codesign --force --sign "$(cat "$signing/certificate.txt")" --requirements "$signing/owner.txt" \
+              --preserve-metadata=identifier,entitlements,flags "$part"
+          done
           rm export/Sunpier.ipa
           (cd signed && ditto -c -k --sequesterRsrc . ../export/Sunpier.ipa)
       # Apple's own answer to a bad signature explains nothing.
@@ -79,6 +90,12 @@ jobs:
           check "signature is whole and fits its owner" codesign --verify --deep --strict --verbose=2 "$app"
           check "signed for the App Store" grep -qE '^Authority=(Apple|iPhone) Distribution' about.txt
           check "has its profile" test -f "$app/embedded.mobileprovision"
+          widgets="$app/PlugIns/SunpierWidgets.appex"
+          check "the widgets have their profile" test -f "$widgets/embedded.mobileprovision"
+          for part in "$app" "$widgets"; do
+            codesign --display --entitlements - --xml "$part" > may.txt 2> /dev/null || true
+            check "$(basename "$part") may use the shared folder" grep -q 'group.com.sunpier.app' may.txt
+          done
           check "iPhone only" test "$(plutil -extract UIDeviceFamily json -o - "$app/Info.plist")" = "[1]"
           exit $failed
       - name: Upload

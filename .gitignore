@@ -5,4 +5,5 @@ ios/build/
 ios/Payload/
 *.ipa
 ios/Sources/Info.plist
+ios/Widgets/Info.plist
 ios/CameraKit/.build/
