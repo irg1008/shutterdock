@@ -1027,7 +1027,7 @@ private struct AssetViewer: View {
     var body: some View {
         // Read here, since a sheet doesn't notice a change that only it reads.
         let found = details?.photo == current ? details?.found : nil
-        PagedPhotos(ids: assets.map(\.localIdentifier), current: $current) { id in
+        PagedPhotos(ids: assets.map(\.localIdentifier), current: $current, isRaised: showsInfo) { id in
             if let asset = assets.first(where: { $0.localIdentifier == id }) { AssetPage(asset: asset) { showsInfo = true } }
         }
         .navigationTitle(asset?.creationDate?.formatted(.dateTime.day().month()) ?? "")
@@ -1215,6 +1215,7 @@ private struct AssetPage: View {
                     .accessibilityLabel("Play video")
                 }
             }
+            .modifier(RaisedPhoto(photo: image?.size))
             .fullScreenCover(isPresented: $isPlaying) { PlayerScreen(asset: asset) }
             .task(id: library.version) {
                 let asset = PhotoLibrary.latest([asset])[0]

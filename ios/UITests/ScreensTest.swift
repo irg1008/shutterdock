@@ -1412,6 +1412,15 @@ final class ScreensTest: XCTestCase {
         XCTAssertEqual(light.frame.midX - swirlStart.midX, picture.frame.width * -0.2, accuracy: 25)
         Thread.sleep(forTimeInterval: 5)
         shot("77-swirl-moved")
+        for _ in 0..<3 where !app.buttons["Duplicate"].exists {
+            app.buttons["Swirl layer"].press(forDuration: 1.5)
+            _ = app.buttons["Duplicate"].waitForExistence(timeout: 5)
+        }
+        shot("77-swirl-held")
+        app.buttons["Hide"].tap()
+        XCTAssert(app.buttons["Duplicate"].waitForNonExistence(timeout: 10))
+        chooseLayerOption("Show")
+        XCTAssert(light.waitForExistence(timeout: 10))
         // A tap on the chosen effect lets go of it, and the next one takes it back.
         let swirl = app.buttons["Swirl layer"]
         swirl.tap()
@@ -1434,6 +1443,12 @@ final class ScreensTest: XCTestCase {
         swirl.doubleTap()
         wait(for: [expectation(for: isHidden(false), evaluatedWith: swirl)], timeout: 10)
         XCTAssert(swirl.isSelected)
+        chooseLayerOption("Delete layer")
+        addLens("Soft edges")
+        XCTAssert(light.waitForExistence(timeout: 10))
+        drag(picture, from: CGVector(dx: 0.4, dy: 0.8), to: CGVector(dx: 0.2, dy: 0.8))
+        Thread.sleep(forTimeInterval: 5)
+        shot("77-soft-edges-moved")
         chooseLayerOption("Delete layer")
         addLens("Bokeh")
         XCTAssertFalse(light.exists)

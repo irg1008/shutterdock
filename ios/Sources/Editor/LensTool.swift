@@ -79,6 +79,8 @@ struct LensTool: View {
                             chip(layer.kind.name, layer.kind.symbol, isOn: isOn, tint: layer.tint).opacity(layer.isOn ? 1 : 0.4)
                         }
                         .simultaneousGesture(TapGesture(count: 2).onEnded { change(layer) { $0.isHidden.toggle() } })
+                        // Room around it, or the rounded corners of the preview cut off some of the circle.
+                        .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: 18).inset(by: -8))
                         .contextMenu { options(for: layer) }
                         .accessibilityLabel("\(layer.kind.name.translated) layer")
                         .accessibilityValue(layer.isOn ? "" : "Hidden")

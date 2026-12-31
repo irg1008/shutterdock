@@ -566,11 +566,13 @@ struct EditTests {
         // Lines near the edge get softer, and the middle doesn't.
         let line = color(272, 180) { _ in }.x
         #expect(color(272, 180) { $0 = Self.lens([.swirl], 1) }.x < line - 0.1)
-        // Around the corner itself, a moved swirl leaves it alone.
-        var corner = LensLayer(.swirl)
-        corner.strength = 1
-        Crop().move(&corner, 0.45, 0.45, in: CGSize(width: 300, height: 200))
-        #expect(abs(color(272, 180) { $0.layers = [corner] }.x - line) < 0.02)
+        // Around the corner itself, moved ones leave it alone.
+        for kind in [LensLayer.Kind.swirl, .softEdges, .fringe] {
+            var corner = LensLayer(kind)
+            corner.strength = 1
+            Crop().move(&corner, 272.0 / 300 - 0.5, 0.4, in: CGSize(width: 300, height: 200))
+            #expect(abs(color(272, 180) { $0.layers = [corner] }.x - line) < 0.02, "\(kind)")
+        }
         #expect(color(272, 180) { $0 = Self.lens([.softEdges], 1) }.x < line - 0.03)
         let middle = CIImage(color: .white).cropped(to: CGRect(x: 148, y: 98, width: 4, height: 4)).composited(over: night)
         #expect(pixel(of: through(middle) { $0 = Self.lens([.swirl, .softEdges], 1) }, at: CGPoint(x: 150, y: 100)).x > 0.95)
