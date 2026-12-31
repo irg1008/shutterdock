@@ -74,8 +74,7 @@ struct ContentProvider: AppIntentTimelineProvider {
         // For the screen tests: what iOS asked for.
         if let file = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "group.com.sunpier.app")?.appending(path: "asked.txt") {
             let before = (try? String(contentsOf: file, encoding: .utf8)) ?? ""
-            try? (before + "\(Date.now.formatted(date: .omitted, time: .standard)) \(settings.camera?.id ?? "nothing") of \(content.cameras.map(\.id))
-").write(to: file, atomically: true, encoding: .utf8)
+            try? (before + "\(Date.now.formatted(date: .omitted, time: .standard)) \(settings.camera?.id ?? "nothing") of \(content.cameras.map(\.id))\n").write(to: file, atomically: true, encoding: .utf8)
         }
         #endif
         return ContentEntry(date: .now, content: content, picked: content.cameras.first { $0.id == settings.camera?.id })
