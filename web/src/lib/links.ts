@@ -1,5 +1,8 @@
 /** The one place that knows where the code lives. */
-const REPOSITORY = "https://github.com/irg1008/sunpier";
+const REPOSITORY = "https://github.com/sunpier-app/sunpier";
+
+/** The end of the address that opens the first page with the beta's dialog. */
+export const BETA_HASH = "#beta";
 
 export const SUPPORT_EMAIL = "help@sunpier.app";
 
@@ -19,6 +22,10 @@ export const REDIRECTS: Record<string, string> = {
 	"/camera-report": `${REPOSITORY}/issues/new?template=camera.yml`,
 	"/problem": `${REPOSITORY}/issues/new?template=bug.yml`,
 	"/source": REPOSITORY,
+	// For posts and bios, so an account can get another name.
+	"/instagram": SOCIALS.Instagram,
+	"/tiktok": SOCIALS.TikTok,
+	"/beta": `/${BETA_HASH}`,
 };
 
 export function redirectFor(path: string): string | undefined {

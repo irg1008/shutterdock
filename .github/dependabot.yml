@@ -1,0 +1,13 @@
+# One pull request a month for each, with every update in it. Security updates come as soon as there is one.
+version: 2
+updates:
+  - package-ecosystem: bun
+    directory: /web
+    schedule: { interval: monthly }
+    groups:
+      website: { patterns: ["*"] }
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: monthly }
+    groups:
+      workflows: { patterns: ["*"] }
