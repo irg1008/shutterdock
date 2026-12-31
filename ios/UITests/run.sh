@@ -13,10 +13,11 @@ limited() { perl -e 'alarm shift; exec @ARGV' "$@"; }
 buying=com.apple.CoreSimulator.SimRuntime.iOS-26-2
 if [[ " $* " = *" testPro "* ]] && ! xcrun simctl list runtimes | grep -q "$buying"; then
   echo "::group::Fetch iOS 26.2 from Apple"
-  limited 1500 xcodebuild -downloadPlatform iOS -buildVersion 26.2 | tail -3
-  xcrun simctl list runtimes
-  df -h / | tail -1
-  echo "iOS 26.2 took $SECONDS s"
+  limited 1500 xcodebuild -downloadPlatform iOS -buildVersion 26.2 | tail -1
+  echo "iOS 26.2 was there after $SECONDS s"
+  # A new iOS first prepares itself, and a simulator that starts meanwhile takes a quarter of an hour.
+  limited 1200 xcrun simctl runtime dyld_shared_cache update "$buying"
+  echo "iOS 26.2 was prepared after $SECONDS s"
   echo "::endgroup::"
 fi
 
