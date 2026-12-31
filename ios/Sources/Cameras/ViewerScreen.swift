@@ -143,7 +143,7 @@ private struct ShotPage: View {
     var body: some View {
         ZoomableImage(image: preview ?? model.cachedThumbnail(shot), swipedUp: showInfo)
             .accessibilityLabel(shot.name)
-            .overlay { if isLoading { ProgressView().controlSize(.large).tint(.white).padding(16).glassEffect() } }
+            .overlay { if isLoading { PhotoLoader() } }
             .overlay {
                 if shot.video != nil, !isLoading {
                     Button(action: play) {
@@ -173,6 +173,13 @@ private struct ShotPage: View {
         if let saved = model.savedVideo(shot) { return playing = SavedVideo(asset: saved) }
         playsWhenSaved = true
         model.download([shot], as: .jpeg)
+    }
+}
+
+/// In the middle of a photo that is still coming. The shadow keeps it visible on a bright one.
+struct PhotoLoader: View {
+    var body: some View {
+        ProgressView().controlSize(.large).tint(.white).shadow(color: .black.opacity(0.6), radius: 5)
     }
 }
 

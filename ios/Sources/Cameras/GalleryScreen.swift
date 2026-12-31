@@ -258,7 +258,7 @@ private struct ShotPeek: View {
                 }
             }
             .clipped()
-            .overlay(alignment: .bottomTrailing) { if isLoading { ProgressView().tint(.white).padding(12) } }
+            .overlay { if isLoading { PhotoLoader() } }
             .accessibilityLabel(shot.name)
             .task {
                 preview = await model.preview(shot)
