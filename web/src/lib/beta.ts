@@ -1,6 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { getRequestHeader } from "@tanstack/react-start/server";
-import { env } from "cloudflare:workers";
+import { env, waitUntil } from "cloudflare:workers";
+
+import { hint } from "#/lib/hint";
 
 /** Only an email that arrives proves an address, so this just catches what was typed wrong. */
 export const isEmail = (text: string) =>
@@ -11,6 +13,18 @@ const TABLE = `CREATE TABLE IF NOT EXISTS beta (
 	language TEXT NOT NULL,
 	joined TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 )`;
+
+/** Tells the owner. Runs after the answer, so a problem here only shows in the log at Cloudflare. */
+async function tellOwner(email: string, language: string) {
+	if (!env.OWNER_EMAIL) return;
+	const count = await env.DB.prepare("SELECT COUNT(*) FROM beta").first<number>("COUNT(*)");
+	await env.MAIL.send({
+		from: { name: "Sunpier", email: "beta@sunpier.app" },
+		to: env.OWNER_EMAIL,
+		subject: `New beta tester, ${count} in total`,
+		text: `${hint(email)} joined the beta, in ${language === "es" ? "Spanish" : "English"}.\n\n${count} on the list now.`,
+	});
+}
 
 /** Puts someone on the list of testers. It never tells whether an address was on it before. */
 export const joinBeta = createServerFn({ method: "POST" })
@@ -25,10 +39,11 @@ export const joinBeta = createServerFn({ method: "POST" })
 		const visitor = getRequestHeader("cf-connecting-ip") ?? "local";
 		const { success } = await env.BETA_LIMIT.limit({ key: visitor });
 		if (!success) throw new Error("Too many");
-		await env.DB.batch([
+		const [, added] = await env.DB.batch([
 			env.DB.prepare(TABLE),
 			env.DB.prepare(
 				"INSERT INTO beta (email, language) VALUES (?, ?) ON CONFLICT DO NOTHING",
 			).bind(data.email, data.language),
 		]);
+		if (added?.meta.changes) waitUntil(tellOwner(data.email, data.language));
 	});

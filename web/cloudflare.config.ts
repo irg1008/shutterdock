@@ -2,6 +2,8 @@ import { bindings, defineConfig } from "cf/config";
 
 /** A second website to try things on, with a beta list of its own. */
 const isStaging = process.env.STAGE === "staging";
+/** Hears about new testers. Kept out of this public file, and has to be a verified address at Cloudflare. */
+const owner = process.env.OWNER_EMAIL ?? "";
 
 export default defineConfig({
 	worker: {
@@ -18,6 +20,8 @@ export default defineConfig({
 				namespace: isStaging ? "2" : "1",
 				simple: { limit: 10, period: 60 },
 			}),
+			OWNER_EMAIL: bindings.text(owner),
+			MAIL: bindings.sendEmail({ allowedSenderAddresses: ["beta@sunpier.app"] }),
 		},
 	},
 });
