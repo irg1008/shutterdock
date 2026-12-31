@@ -1936,15 +1936,25 @@ final class ScreensTest: XCTestCase {
         }
         // An empty place, just above the dock.
         springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.72)).press(forDuration: 2)
-        tap("Edit")
-        tap("Add Widget")
-        let search = springboard.searchFields.firstMatch
-        XCTAssert(search.waitForExistence(timeout: 20))
-        search.tap()
-        search.typeText("Sunpier")
+        // iOS can take minutes to notice the widget of an app that was just installed.
+        let nothing = springboard.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'No Results'")).firstMatch
+        for attempt in 0..<6 {
+            if attempt > 0 {
+                springboard.buttons["Close"].firstMatch.tap()
+                Thread.sleep(forTimeInterval: 25)
+            }
+            if springboard.buttons["Edit"].firstMatch.exists { tap("Edit") }
+            tap("Add Widget")
+            let search = springboard.searchFields.firstMatch
+            XCTAssert(search.waitForExistence(timeout: 20))
+            search.tap()
+            search.typeText("Sunpier")
+            if !nothing.waitForExistence(timeout: 6) { break }
+        }
         screen("100-widget-search")
+        print(springboard.debugDescription)
+        XCTAssertFalse(nothing.exists, "iOS doesn't list the widget")
         let found = springboard.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Sunpier' AND elementType != %d", XCUIElement.ElementType.icon.rawValue))
-        if !found.firstMatch.waitForExistence(timeout: 20) { print(springboard.debugDescription) }
         found.allElementsBoundByIndex.last { $0.isHittable }?.tap()
         screen("101-widget-gallery")
         print(springboard.debugDescription)
