@@ -2,6 +2,12 @@
 
 Versions follow [semantic versioning](https://semver.org): the last number is for fixes, the middle one for new features. 1.0.0 is the first App Store version. The number in brackets inside the app is the build.
 
+## 1.1.0
+
+### Changed
+
+- In Apple Photos, the album with everything from the app is now called Sunpier, instead of "All downloads". The one you have gets the new name by itself and keeps its photos. You can also rename it in Photos, and Sunpier still finds it.
+
 ## 1.0.2
 
 ### Fixed

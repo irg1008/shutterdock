@@ -142,6 +142,8 @@ struct LibraryScreen: View {
             .scrollClipDisabled()
             .padding(.vertical, -8)
             Text("All photos").font(.title3.bold()).padding([.horizontal, .top])
+                // What the album is called in Photos, for the tests.
+                .accessibilityIdentifier("In Photos: \(library.downloads?.title ?? "")")
         }
         .buttonStyle(.plain)
         .padding(.bottom, 8)

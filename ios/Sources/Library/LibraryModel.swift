@@ -58,8 +58,10 @@ final class LibraryModel {
             }
         }
         let all = PhotoLibrary.albums()
-        downloads = all.first { $0.title == PhotoLibrary.downloadsTitle }
-        albums = all.filter { $0.title != PhotoLibrary.downloadsTitle }
+        downloads = PhotoLibrary.mainAlbum(in: all)
+        albums = all.filter { $0.id != downloads?.id }
+        // If this fails, the album keeps its old name until next time.
+        if let downloads { Task { try? await PhotoLibrary.adopt(downloads) } }
         version += 1
         cameraSearch?.cancel()
         cameraSearch = Task { [downloads] in

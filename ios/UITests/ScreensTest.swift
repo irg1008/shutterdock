@@ -610,8 +610,9 @@ final class ScreensTest: XCTestCase {
         for _ in 0..<4 where app.navigationBars["Details"].exists { app.swipeDown(velocity: .fast) }
         XCTAssert(app.buttons["Edit"].waitForExistence(timeout: 10))
         app.buttons["Edit"].tap()
-        waitUntilEnabled(app.buttons["Look Golden"])
-        app.buttons["Look Golden"].tap()
+        // Not Golden, which testEditingMany can have saved on this photo before. Then nothing would change.
+        waitUntilEnabled(app.buttons["Look Cool"])
+        app.buttons["Look Cool"].tap()
         save("Save to this photo")
         app.navigationBars.buttons.firstMatch.tap()
         XCTAssert(photos.matching(NSPredicate(format: "label CONTAINS ', edited'")).firstMatch.waitForExistence(timeout: 30))
@@ -644,6 +645,40 @@ final class ScreensTest: XCTestCase {
         wait(for: [expectation(for: NSPredicate(format: "count == 3"), evaluatedWith: photos)], timeout: 20)
         XCTAssert(app.tabBars.buttons["Library"].isSelected)
         XCTAssert(found, "The details of an iPhone photo name its camera")
+    }
+
+    /// The album in Photos was called "All downloads" until 1.1.
+    func testAlbumName() {
+        app.launchArguments = []
+        app.launchEnvironment["OLD_ALBUM"] = "1"
+        app.launch()
+        app.tabBars.buttons["Library"].tap()
+        allowPhotos()
+        XCTAssert(app.buttons["Add iPhone photos"].waitForExistence(timeout: 20))
+        addFromIPhone([4])
+        XCTAssert(app.buttons["Edit"].waitForExistence(timeout: 30))
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssert(app.staticTexts["In Photos: All downloads"].waitForExistence(timeout: 20))
+
+        // The update: the same photos, under the new name.
+        app.launchEnvironment["OLD_ALBUM"] = nil
+        app.launch()
+        app.tabBars.buttons["Library"].tap()
+        XCTAssert(app.staticTexts["In Photos: Sunpier"].waitForExistence(timeout: 30))
+        XCTAssertEqual(photos.count, 1)
+
+        // An own album with the same name is a different one, also after starting again.
+        app.buttons["New album"].firstMatch.tap()
+        XCTAssert(app.textFields.firstMatch.waitForExistence(timeout: 10))
+        app.textFields.firstMatch.typeText("Sunpier")
+        app.buttons["Create"].tap()
+        let own = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Sunpier'")).firstMatch
+        XCTAssert(own.waitForExistence(timeout: 20))
+        app.launch()
+        app.tabBars.buttons["Library"].tap()
+        XCTAssert(own.waitForExistence(timeout: 30))
+        XCTAssertEqual(photos.count, 1)
+        shot("126-own-album-with-that-name")
     }
 
     func testFreeCrop() {
