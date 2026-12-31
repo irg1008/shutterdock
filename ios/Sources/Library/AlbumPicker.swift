@@ -45,7 +45,6 @@ struct AlbumPicker: View {
                 name = ""
                 if !title.isEmpty { pick(.new(title)) }
             }
-            .keyboardShortcut(.defaultAction)
         }
     }
 

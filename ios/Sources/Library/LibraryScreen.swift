@@ -57,7 +57,7 @@ struct LibraryScreen: View {
         .alert("New album", isPresented: $isNaming) {
             TextField("Name", text: $newName)
             Button("Cancel", role: .cancel) { (newName, unnamed) = ("", []) }
-            Button("Create", action: create).keyboardShortcut(.defaultAction)
+            Button("Create", action: create)
         }
         .alert("That didn't work", isPresented: Binding { library.problem != nil } set: { _ in library.problem = nil }) {
             Button("OK") {}
@@ -218,7 +218,6 @@ private struct AlbumDialogs: ViewModifier {
                     let name = options.name.trimmingCharacters(in: .whitespaces)
                     if !name.isEmpty { library.change { [id = album.id] in try await PhotoLibrary.rename(id, to: name) } }
                 }
-                .keyboardShortcut(.defaultAction)
             }
             .onChange(of: options.deleted?.id) { _, id in
                 guard let id else { return }
@@ -572,7 +571,7 @@ private struct AlbumPhotos<Header: View>: View {
             .alert("New album", isPresented: $isNamingAlbum) {
                 TextField("Name", text: $albumName)
                 Button("Cancel", role: .cancel) { albumName = "" }
-                Button("Create", action: createAlbum).keyboardShortcut(.defaultAction)
+                Button("Create", action: createAlbum)
             }
     }
 
