@@ -2,8 +2,8 @@
 
 <h1>
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/images/logo-dark.png">
-    <img src="docs/images/logo-light.png" width="420" alt="Sunpier">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/logo-moving-dark.svg">
+    <img src="docs/images/logo-moving-light.svg" width="420" alt="Sunpier">
   </picture>
 </h1>
 
