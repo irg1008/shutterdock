@@ -157,9 +157,7 @@ final class ScreensTest: XCTestCase {
         shot("28-camera-details")
         app.swipeUp()
         shot("29-more-details")
-        // The first swipe goes back to the top, and the next ones close the sheet.
-        for _ in 0..<4 where app.navigationBars["Details"].exists { app.swipeDown(velocity: .fast) }
-        XCTAssert(app.navigationBars["Details"].waitForNonExistence(timeout: 10))
+        closeDetails()
         app.navigationBars.buttons.firstMatch.tap()
 
         app.buttons["Select"].tap()
@@ -602,15 +600,15 @@ final class ScreensTest: XCTestCase {
         XCTAssert(app.buttons["Edit"].waitForExistence(timeout: 30))
         shot("83-iphone-photo")
         app.buttons["Photo details"].tap()
-        // The camera comes after the exposure, further down than the sheet shows at first.
+        // The camera comes after the exposure, further down than what shows at first.
         XCTAssert(app.staticTexts["Exposure"].waitForExistence(timeout: 15))
         shot("84-iphone-details-half")
         // A row can read as one text, with its name and value together.
         let camera = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'iPhone X' OR value CONTAINS 'iPhone X'")).firstMatch
-        for _ in 0..<4 where !camera.exists { app.swipeUp() }
+        for _ in 0..<4 where !camera.exists || !camera.isHittable { app.swipeUp() }
         let found = camera.waitForExistence(timeout: 5)
         shot("84-iphone-details")
-        for _ in 0..<4 where app.navigationBars["Details"].exists { app.swipeDown(velocity: .fast) }
+        closeDetails()
         XCTAssert(app.buttons["Edit"].waitForExistence(timeout: 10))
         app.buttons["Edit"].tap()
         // Not Golden, which testEditingMany can have saved on this photo before. Then nothing would change.
@@ -683,6 +681,79 @@ final class ScreensTest: XCTestCase {
         XCTAssert(own.waitForExistence(timeout: 30))
         XCTAssertEqual(photos.count, 1)
         shot("126-own-album-with-that-name")
+    }
+
+    /// The details come up with the finger and push the photo up, which keeps its size.
+    func testPullingUpDetails() {
+        app.launch()
+        app.tabBars.buttons["Library"].tap()
+        allowPhotos()
+        XCTAssert(app.buttons["Add iPhone photos"].waitForExistence(timeout: 20))
+        addFromIPhone([0])
+        XCTAssert(app.buttons["Edit"].waitForExistence(timeout: 30))
+        func pull(from start: Double, to end: Double) {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: start))
+                .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: end)), withVelocity: .slow, thenHoldForDuration: 0.4)
+            Thread.sleep(forTimeInterval: 1.5)
+        }
+        // Too little falls back, and more stays open.
+        pull(from: 0.75, to: 0.65)
+        XCTAssertFalse(details.exists)
+        pull(from: 0.8, to: 0.4)
+        XCTAssert(details.exists)
+        XCTAssertEqual(details.frame.minY / app.frame.height, 0.46, accuracy: 0.03)
+        shot("108-details-wide")
+        pull(from: 0.55, to: 0.65)
+        XCTAssertEqual(details.frame.minY / app.frame.height, 0.46, accuracy: 0.03)
+        app.swipeUp()
+        shot("109-details-further")
+        closeDetails()
+        shot("110-details-closed")
+        // The button does the same, also after a finger closed them.
+        let button = app.buttons["Photo details"]
+        for _ in 0..<2 {
+            button.tap()
+            XCTAssert(details.waitForExistence(timeout: 10))
+            Thread.sleep(forTimeInterval: 1)
+            XCTAssertEqual(details.frame.minY / app.frame.height, 0.46, accuracy: 0.03)
+            button.tap()
+            XCTAssert(details.waitForNonExistence(timeout: 10))
+        }
+        // While zoomed in, a finger only moves the photo.
+        app.scrollViews["Photo"].firstMatch.doubleTap()
+        Thread.sleep(forTimeInterval: 1)
+        app.swipeUp()
+        app.swipeUp()
+        XCTAssertFalse(details.exists)
+        app.scrollViews["Photo"].firstMatch.doubleTap()
+
+        // A tall photo goes under the title.
+        app.buttons["Edit"].tap()
+        waitUntilEnabled(app.buttons["Look Golden"])
+        app.buttons["Crop"].tap()
+        XCTAssert(app.images["Part to keep"].waitForExistence(timeout: 90))
+        app.buttons["9:16"].tap()
+        save("Save to this photo")
+        XCTAssert(app.buttons["Edit"].waitForExistence(timeout: 30))
+        shot("111-tall")
+        pull(from: 0.8, to: 0.4)
+        XCTAssert(details.exists)
+        shot("112-details-tall")
+        closeDetails()
+        // Swiping down still closes the photo.
+        app.scrollViews["Photo"].firstMatch.swipeDown()
+        XCTAssert(button.waitForNonExistence(timeout: 10))
+    }
+
+    private var details: XCUIElement { app.descendants(matching: .any)["Details"].firstMatch }
+
+    /// The first swipe can go back to where they start, and the next one closes them.
+    private func closeDetails() {
+        for _ in 0..<5 where details.exists {
+            app.swipeDown(velocity: .fast)
+            _ = details.waitForNonExistence(timeout: 3)
+        }
+        XCTAssertFalse(details.exists)
     }
 
     func testFreeCrop() {
@@ -1322,7 +1393,7 @@ final class ScreensTest: XCTestCase {
         app.buttons["Photo details"].tap()
         XCTAssert(app.staticTexts.matching(NSPredicate(format: "label IN {'Exposure', 'Camera and lens'}")).firstMatch.waitForExistence(timeout: 20))
         shot("67-library-details")
-        for _ in 0..<4 where app.navigationBars["Details"].exists { app.swipeDown(velocity: .fast) }
+        closeDetails()
         app.buttons["Edit"].tap()
         waitUntilEnabled(app.buttons["Look Mono"])
         let picture = app.descendants(matching: .any)["Edited photo"].firstMatch
@@ -1759,7 +1830,7 @@ final class ScreensTest: XCTestCase {
 
         // A post with its link, and a note.
         app.buttons["Photo details"].tap()
-        XCTAssert(app.navigationBars["Details"].waitForExistence(timeout: 10))
+        XCTAssert(details.waitForExistence(timeout: 10))
         for _ in 0..<4 where !app.buttons["Write a note"].isHittable { app.swipeUp() }
         app.buttons["Add post"].tap()
         XCTAssert(app.buttons["Instagram"].waitForExistence(timeout: 10))

@@ -17,10 +17,12 @@ struct ViewerScreen: View {
     private var shot: Shot? { shots.first { $0.id == current } }
 
     var body: some View {
-        PagedPhotos(ids: shots.map(\.id), current: $current, isRaised: showsInfo) { id in
+        PagedPhotos(ids: shots.map(\.id), current: $current, showsDetails: $showsInfo) { id in
             if let shot = shots.first(where: { $0.id == id }) {
-                ShotPage(model: model, shot: shot, isCurrent: id == current) { showsInfo = true }
+                ShotPage(model: model, shot: shot, isCurrent: id == current)
             }
+        } details: {
+            if let shot { PhotoDetails(file: rows(of: shot), details: model.details[shot.id]) }
         }
         .safeAreaInset(edge: .bottom) {
             DownloadBar(model: model, shots: shot.map { [$0] } ?? [])
@@ -28,12 +30,9 @@ struct ViewerScreen: View {
         .navigationTitle(shot?.date?.formatted(.dateTime.day().month().hour().minute()) ?? shot?.name ?? "")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            Button("Photo details", systemImage: "info.circle") { showsInfo = true }
+            Button("Photo details", systemImage: "info.circle") { showsInfo.toggle() }
         }
         .toolbarVisibility(.hidden, for: .tabBar)
-        .sheet(isPresented: $showsInfo) {
-            if let shot { DetailsSheet(file: rows(of: shot), details: model.details[shot.id]) }
-        }
     }
 
     private func rows(of shot: Shot) -> [(name: String, value: String)] {
@@ -47,21 +46,24 @@ struct ViewerScreen: View {
     }
 }
 
-/// Full-screen pages that only build the photos near the current one.
-struct PagedPhotos<Page: View>: View {
+/// Full-screen pages that only build the photos near the current one. The details of the current one follow below, on the same long page.
+struct PagedPhotos<Page: View, Details: View>: View {
     let ids: [String]
     @Binding var current: String?
-    /// Leaves the lower half of the screen to the details.
-    let isRaised: Bool
+    @Binding var showsDetails: Bool
     @ViewBuilder let page: (String) -> Page
+    @ViewBuilder let details: () -> Details
+    @State private var pull = ScrollPosition()
+    /// Also while a finger is still pulling them up.
+    @State private var seesDetails = false
+    @State private var isOpen = false
+    @State private var isZoomed = false
     @State private var position = ScrollPosition()
     @State private var place = Place(page: 0, width: 0)
     /// False until the current photo is really the one on screen.
     @State private var isPlaced = false
     @State private var hasStarted = false
     @State private var isScrolling = false
-    /// Where the title bar ends.
-    @State private var top = 0.0
 
     private struct Place: Equatable {
         let page: Int
@@ -77,6 +79,45 @@ struct PagedPhotos<Page: View>: View {
     private var shown: String? { ids.indices.contains(place.page) ? ids[place.page] : nil }
 
     var body: some View {
+        GeometryReader { screen in
+            let height = screen.size.height + screen.safeAreaInsets.top + screen.safeAreaInsets.bottom
+            let open = (height * 0.54).rounded()
+            ScrollView {
+                VStack(spacing: 0) {
+                    photos
+                        .frame(height: height)
+                        .environment(\.photoPlace, PhotoPlace(top: screen.safeAreaInsets.top, detailsTop: height - open))
+                        .environment(\.isPhotoZoomed, $isZoomed)
+                        .environment(\.isScrollEnabled, true)
+                    DetailsPanel { if seesDetails { details() } }
+                        .padding(.bottom, screen.safeAreaInsets.bottom)
+                        .frame(minHeight: open, alignment: .top)
+                        .background(Color(.systemGroupedBackground), in: .rect(topLeadingRadius: 28, topTrailingRadius: 28))
+                        // VoiceOver opens them with the button.
+                        .accessibilityHidden(!seesDetails)
+                }
+            }
+            .scrollPosition($pull)
+            .scrollTargetBehavior(DetailsStops(open: open))
+            .scrollIndicators(.hidden)
+            // A finger moves a zoomed photo and nothing else.
+            .scrollDisabled(isZoomed)
+            .onScrollGeometryChange(for: [Bool].self) { [$0.contentOffset.y > 1, $0.contentOffset.y > open / 2] } action: { _, new in
+                seesDetails = new[0]
+                guard isOpen != new[1] else { return }
+                (isOpen, showsDetails) = (new[1], new[1])
+            }
+            .onChange(of: showsDetails) {
+                if showsDetails != isOpen { withAnimation(.smooth(duration: 0.4)) { pull.scrollTo(y: showsDetails ? open : 0) } }
+            }
+            .onChange(of: isZoomed) { if isZoomed { showsDetails = false } }
+            .onChange(of: current) { isZoomed = false }
+            .ignoresSafeArea()
+        }
+        .background(.background)
+    }
+
+    private var photos: some View {
         ScrollView(.horizontal) {
             LazyHStack(spacing: 0) {
                 ForEach(ids, id: \.self) { id in
@@ -106,10 +147,6 @@ struct PagedPhotos<Page: View>: View {
         .onChange(of: current) { if current != shown { isPlaced = false } }
         .onChange(of: ids) { if current != shown { isPlaced = false } }
         .task(id: Wanted(ids: ids, isPlaced: isPlaced)) { await goToCurrent() }
-        .environment(\.raisedTop, isRaised ? top : nil)
-        .ignoresSafeArea()
-        .background { Color.clear.onGeometryChange(for: Double.self) { $0.safeAreaInsets.top } action: { top = $0 } }
-        .background(.background)
     }
 
     /// Asking a scroll view to start at a photo sometimes leaves it at the first one, so this checks where it is.
@@ -134,32 +171,53 @@ struct PagedPhotos<Page: View>: View {
     }
 }
 
-extension EnvironmentValues {
-    /// Set while the details cover the lower half: how far down the title bar reaches.
-    @Entry var raisedTop: Double?
+/// Where a photo goes while its details come up.
+struct PhotoPlace: Equatable {
+    /// How far down the title bar reaches.
+    var top = 0.0
+    /// Where the details start once they are open.
+    var detailsTop = 0.0
 }
 
-/// Moves a photo up until all of it shows above its details, as in Apple Photos. A tall one gets smaller too.
-struct RaisedPhoto: ViewModifier {
+extension EnvironmentValues {
+    @Entry var photoPlace = PhotoPlace()
+    @Entry var isPhotoZoomed = Binding.constant(false)
+}
+
+/// Pushes a photo up with the finger as its details come from below, as in Apple Photos. It keeps its size:
+/// a tall one goes under the title bar, and a wide one ends in the middle of the room above the details.
+struct PushedPhoto: ViewModifier {
     let photo: CGSize?
-    @Environment(\.raisedTop) private var top
+    @Environment(\.photoPlace) private var place
 
     func body(content: Content) -> some View {
-        content
-            .visualEffect { [top, photo] content, view in
-                let (scale, up) = Self.place(of: photo, in: view.size, below: top)
-                return content.scaleEffect(scale).offset(y: -up)
-            }
-            .animation(.smooth(duration: 0.4), value: top == nil)
+        content.visualEffect { [photo, place] content, view in
+            let pulled = -view.frame(in: .scrollView(axis: .vertical)).minY
+            // The page itself moves as far as the finger, and most photos less.
+            return content.offset(y: pulled - Self.push(photo, in: view.size, pulled: pulled, place: place))
+        }
     }
 
-    private nonisolated static func place(of photo: CGSize?, in screen: CGSize, below top: Double?) -> (scale: Double, up: Double) {
-        guard let top, let photo, photo.width > 0, photo.height > 0 else { return (1, 0) }
-        // The details start a little above the middle.
-        let room = screen.height * 0.46 - top - 8
-        guard room > 0 else { return (1, 0) }
+    private nonisolated static func push(_ photo: CGSize?, in screen: CGSize, pulled: Double, place: PhotoPlace) -> Double {
+        let open = screen.height - place.detailsTop
+        guard pulled > 0, open > 0, let photo, photo.width > 0, photo.height > 0 else { return pulled }
         let height = min(screen.height, screen.width * photo.height / photo.width)
-        return (min(1, room / height), screen.height / 2 - top - room / 2)
+        let room = place.detailsTop - place.top
+        let whole = height < room ? screen.height / 2 - place.top - room / 2 : (screen.height + height) / 2 - place.detailsTop
+        return pulled < open ? whole * pulled / open : whole + pulled - open
+    }
+}
+
+/// Lets go of the photo with its details closed or half open. Further down they scroll freely.
+private struct DetailsStops: ScrollTargetBehavior {
+    let open: Double
+
+    func updateTarget(_ target: inout ScrollTarget, context: TargetContext) {
+        let y = target.rect.minY
+        guard y < open else { return }
+        // A flick decides by its direction, and a slow finger by where it stops.
+        let enough = context.velocity.dy > 0 ? 0.15 : context.velocity.dy < 0 ? 0.85 : 0.5
+        target.rect.origin.y = y > open * enough ? open : 0
     }
 }
 
@@ -167,7 +225,6 @@ private struct ShotPage: View {
     let model: GalleryModel
     let shot: Shot
     let isCurrent: Bool
-    let showInfo: () -> Void
     @State private var preview: UIImage?
     @State private var isLoading = true
     /// Goes up with "Try again".
@@ -183,7 +240,7 @@ private struct ShotPage: View {
     }
 
     var body: some View {
-        ZoomableImage(image: preview ?? model.cachedThumbnail(shot), swipedUp: showInfo)
+        ZoomableImage(image: preview ?? model.cachedThumbnail(shot))
             .accessibilityLabel(shot.name)
             .overlay { if isLoading { PhotoLoader() } }
             .overlay {
@@ -200,7 +257,7 @@ private struct ShotPage: View {
                         .controlSize(.extraLarge)
                 }
             }
-            .modifier(RaisedPhoto(photo: (preview ?? model.cachedThumbnail(shot))?.size))
+            .modifier(PushedPhoto(photo: (preview ?? model.cachedThumbnail(shot))?.size))
             .onChange(of: model.isBusy) { _, isBusy in
                 guard !isBusy, playsWhenSaved else { return }
                 playsWhenSaved = false
@@ -249,26 +306,18 @@ struct PhotoLoader: View {
 }
 
 /// Everything known about a photo or video, on a camera or in the Library.
-struct DetailsSheet: View {
+struct PhotoDetails: View {
     /// Its id in Photos. Photos still on a camera have no posts or notes.
     var photo: String?
     let file: [(name: String, value: String)]
     let details: ShotDetails?
 
     var body: some View {
-        NavigationStack {
-            List {
-                Section { ForEach(file, id: \.name) { LabeledContent($0.name.translated, value: $0.value) } }
-                // How it was taken comes first, and shows without scrolling.
-                groups(sections.prefix(1))
-                if let photo { RecordSections(photo: photo) }
-                groups(sections.dropFirst())
-            }
-            .textSelection(.enabled)
-            .navigationTitle("Details")
-            .navigationBarTitleDisplayMode(.inline)
-        }
-        .presentationDetents([.medium, .large])
+        Section { ForEach(file, id: \.name) { LabeledContent($0.name.translated, value: $0.value) } }
+        // How it was taken comes first, and shows without scrolling.
+        groups(sections.prefix(1))
+        if let photo { RecordSections(photo: photo) }
+        groups(sections.dropFirst())
     }
 
     /// Some values are several words from the file, such as "Fired, auto".
@@ -287,27 +336,73 @@ struct DetailsSheet: View {
     }
 }
 
+/// Looks like a list, which can't be part of a longer page.
+private struct DetailsPanel<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 24) {
+            Capsule().fill(.tertiary).frame(width: 36, height: 5).frame(maxWidth: .infinity).padding(.bottom, -8)
+            Group(sections: content) { sections in
+                ForEach(sections) { section in
+                    VStack(alignment: .leading, spacing: 8) {
+                        if !section.header.isEmpty {
+                            section.header.font(.headline).foregroundStyle(.secondary).padding(.horizontal, 16)
+                        }
+                        VStack(spacing: 0) {
+                            ForEach(section.content) { row in
+                                if row.id != section.content.first?.id { Divider().padding(.leading, 16) }
+                                row
+                                    .frame(maxWidth: .infinity, minHeight: 28, alignment: .leading)
+                                    .padding(.horizontal, 16)
+                                    .padding(.vertical, 10)
+                            }
+                        }
+                        .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: 26))
+                    }
+                }
+            }
+        }
+        .labeledContentStyle(DetailRow())
+        .textSelection(.enabled)
+        .padding(.horizontal)
+        .padding(.vertical, 8)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("Details")
+    }
+}
+
+private struct DetailRow: LabeledContentStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 16) {
+            configuration.label
+            Spacer(minLength: 0)
+            configuration.content.foregroundStyle(.secondary).multilineTextAlignment(.trailing)
+        }
+    }
+}
+
 /// Such as "6000 × 4000, 24 MP".
 func sizeText(_ width: Int, _ height: Int) -> String {
     let megapixels = Double(width * height) / 1_000_000
     return "\(width) × \(height), \(megapixels.formatted(.number.precision(.fractionLength(0...1)))) MP"
 }
 
-/// Pinch or double-tap to zoom, and swipe up for the details, as in Photos.
+/// Pinch or double-tap to zoom, as in Photos.
 struct ZoomableImage: UIViewRepresentable {
     let image: UIImage?
-    let swipedUp: () -> Void
 
     func makeUIView(context: Context) -> ZoomView { ZoomView() }
     func updateUIView(_ view: ZoomView, context: Context) {
         view.show(image)
-        view.swipedUp = swipedUp
+        let isZoomed = context.environment.isPhotoZoomed
+        view.zoomed = { isZoomed.wrappedValue = $0 }
     }
 
     final class ZoomView: UIScrollView, UIScrollViewDelegate {
-        var swipedUp: () -> Void = {}
+        var zoomed: (Bool) -> Void = { _ in }
+        private var wasZoomed = false
         private let imageView = UIImageView()
-        private let together = Together()
 
         init() {
             super.init(frame: .zero)
@@ -321,10 +416,6 @@ struct ZoomableImage: UIViewRepresentable {
             let tap = UITapGestureRecognizer(target: self, action: #selector(doubleTap))
             tap.numberOfTapsRequired = 2
             addGestureRecognizer(tap)
-            let swipe = UISwipeGestureRecognizer(target: self, action: #selector(swipeUp))
-            swipe.direction = .up
-            swipe.delegate = together
-            addGestureRecognizer(swipe)
         }
 
         @available(*, unavailable) required init?(coder: NSCoder) { fatalError("Not used") }
@@ -344,9 +435,10 @@ struct ZoomableImage: UIViewRepresentable {
 
         func viewForZooming(in scrollView: UIScrollView) -> UIView? { imageView }
 
-        @objc private func swipeUp() {
-            // While zoomed in, this only moves the photo.
-            if zoomScale == 1 { swipedUp() }
+        func scrollViewDidZoom(_ scrollView: UIScrollView) {
+            guard wasZoomed != (zoomScale > 1) else { return }
+            wasZoomed.toggle()
+            zoomed(wasZoomed)
         }
 
         @objc private func doubleTap(_ tap: UITapGestureRecognizer) {
@@ -355,12 +447,5 @@ struct ZoomableImage: UIViewRepresentable {
             let size = CGSize(width: bounds.width / 3, height: bounds.height / 3)
             zoom(to: CGRect(x: point.x - size.width / 2, y: point.y - size.height / 2, width: size.width, height: size.height), animated: true)
         }
-    }
-
-    /// Lets a swipe up be seen while the scroll views look for their own drags.
-    private final class Together: NSObject, UIGestureRecognizerDelegate {
-        func gestureRecognizer(
-            _ gesture: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer
-        ) -> Bool { true }
     }
 }
