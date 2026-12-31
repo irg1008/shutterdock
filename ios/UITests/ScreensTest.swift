@@ -442,6 +442,39 @@ final class ScreensTest: XCTestCase {
         shot("46-after-reconnecting")
     }
 
+    /// The message after a download leads to the photo, or to the Library when there are several.
+    func testShowDownloads() {
+        app.launch()
+        app.buttons["Connect to Fujifilm"].tap()
+        XCTAssert(photo("DSCF2350").waitForExistence(timeout: 30))
+        app.buttons["Select"].tap()
+        photo("DSCF2350").tap()
+        app.buttons["Download"].tap()
+        allowPhotos()
+        // On the X30 this message stays, because the copies are smaller.
+        XCTAssert(app.buttons["Show"].waitForExistence(timeout: 60))
+        shot("110-show-download")
+        app.buttons["Show"].tap()
+        XCTAssert(app.buttons["Delete"].waitForExistence(timeout: 20))
+        shot("111-shown-photo")
+
+        // The camera is still connected.
+        app.navigationBars.buttons.firstMatch.tap()
+        app.tabBars.buttons["Cameras"].tap()
+        XCTAssert(photo("DSCF2349").waitForExistence(timeout: 20))
+        XCTAssertFalse(app.buttons["Show"].exists)
+        app.buttons["Select"].tap()
+        for name in ["DSCF2349", "DSCF2348"] { photo(name).tap() }
+        app.buttons["Download"].tap()
+        XCTAssert(app.buttons["Show"].waitForExistence(timeout: 60))
+        app.buttons["Show"].tap()
+        let photos = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Photo,'"))
+        XCTAssert(photos.element(boundBy: 2).waitForExistence(timeout: 20))
+        XCTAssertFalse(app.buttons["Delete"].exists)
+        XCTAssert(app.tabBars.buttons["Library"].isSelected)
+        shot("112-shown-library")
+    }
+
     func testCamerasOfABrand() {
         for (kind, model, first) in [("1", "D5300", "DSC_0776"), ("v3", "1 V3", "DSC_0279")] {
             app.launchEnvironment["SIMULATED_CAMERAS"] = kind
