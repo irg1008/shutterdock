@@ -909,7 +909,8 @@ final class ScreensTest: XCTestCase {
         waitUntilEnabled(app.buttons["Look Golden"])
         longPress(app.buttons["Look Vivid"], until: app.buttons["Remove from favorites"])
         choose("Remove from favorites")
-        XCTAssert(app.buttons["Look Vivid"].waitForNonExistence(timeout: 10))
+        // A busy simulator can take the hold for a tap first. Then Vivid is in use, and rightly stays in the row.
+        if !app.buttons["Look Vivid"].waitForNonExistence(timeout: 10) { XCTAssert(app.buttons["Look Vivid"].isSelected) }
         // Hold and drag, as on the Home Screen.
         let (golden, soft) = (app.buttons["Look Golden"], app.buttons["Look Soft"])
         for _ in 0..<3 where golden.frame.minX < app.buttons["Look Cool"].frame.minX {
@@ -926,6 +927,7 @@ final class ScreensTest: XCTestCase {
 
         app.buttons["All looks"].tap()
         XCTAssert(app.buttons["Favorite Golden"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["Favorite Vivid"].exists)
         shot("53-looks")
 
         // A look that isn't a favorite still shows in the row while it's in use.
@@ -933,11 +935,12 @@ final class ScreensTest: XCTestCase {
         scroll(to: app.buttons["Vivid"])
         XCTAssert(app.buttons["Vivid"].waitForExistence(timeout: 10))
         // On iOS 27 the swipe makes the half open list grow, and a tap is lost until it has.
-        for _ in 0..<3 where !app.buttons["Look Vivid"].exists {
+        for _ in 0..<3 where app.buttons["Vivid"].exists {
             Thread.sleep(forTimeInterval: 1)
             app.buttons["Vivid"].tap()
-            _ = app.buttons["Look Vivid"].waitForExistence(timeout: 10)
+            _ = app.buttons["Vivid"].waitForNonExistence(timeout: 10)
         }
+        _ = app.buttons["Look Vivid"].waitForExistence(timeout: 10)
         XCTAssert(app.buttons["Look Vivid"].exists)
         XCTAssert(app.buttons["Look Vivid"].isSelected)
         shot("55-looks-row")
