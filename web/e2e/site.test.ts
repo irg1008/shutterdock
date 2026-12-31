@@ -54,7 +54,7 @@ test("addresses that the app knows lead on", async ({ request }) => {
 	for (const path of ["/new", "/camera-report", "/problem", "/source", "/es/problem"]) {
 		const answer = await request.get(path, { maxRedirects: 0 });
 		expect(answer.status()).toBe(302);
-		expect(answer.headers().location).toMatch(/^https:\/\/github\.com\/irg1008\/sunpier/);
+		expect(answer.headers().location).toMatch(/^https:\/\/github\.com\/sunpier-app\/sunpier/);
 	}
 	const sitemap = await (await request.get("/sitemap.xml")).text();
 	for (const path of PAGES) expect(sitemap).toContain(`<loc>https://sunpier.app${path}</loc>`);

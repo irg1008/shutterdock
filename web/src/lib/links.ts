@@ -1,5 +1,5 @@
 /** The one place that knows where the code lives. */
-const REPOSITORY = "https://github.com/irg1008/sunpier";
+const REPOSITORY = "https://github.com/sunpier-app/sunpier";
 
 export const SUPPORT_EMAIL = "help@sunpier.app";
 
