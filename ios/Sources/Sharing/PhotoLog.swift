@@ -73,7 +73,7 @@ final class PhotoLog {
     }
 
     /// Nil for actions that share nothing, such as saving to Photos.
-    static func appName(for activity: UIActivity.ActivityType) -> String? {
+    nonisolated static func appName(for activity: UIActivity.ActivityType) -> String? {
         let local: [UIActivity.ActivityType] = [
             .saveToCameraRoll, .assignToContact, .print, .addToReadingList, .openInIBooks, .markupAsPDF, .copyToPasteboard,
         ]
