@@ -56,7 +56,7 @@ struct LibraryScreen: View {
         .modifier(AlbumDialogs(options: $options))
         .alert("New album", isPresented: $isNaming) {
             TextField("Name", text: $newName)
-            Button("Cancel", role: .cancel) { (newName, unnamed) = ("", []) }
+            Button("Cancel", role: .cancel) { (newName, unnamed) = ("", []) }.tint(.primary)
             Button("Create", action: create)
         }
         .alert("That didn't work", isPresented: Binding { library.problem != nil } set: { _ in library.problem = nil }) {
@@ -215,7 +215,7 @@ private struct AlbumDialogs: ViewModifier {
         content
             .alert("Rename album", isPresented: Binding { options.renamed != nil } set: { if !$0 { options.renamed = nil } }, presenting: options.renamed) { album in
                 TextField("Name", text: $options.name)
-                Button("Cancel", role: .cancel) {}
+                Button("Cancel", role: .cancel) {}.tint(.primary)
                 Button("Save") {
                     let name = options.name.trimmingCharacters(in: .whitespaces)
                     if !name.isEmpty { library.change { [id = album.id] in try await PhotoLibrary.rename(id, to: name) } }
@@ -572,7 +572,7 @@ private struct AlbumPhotos<Header: View>: View {
             .task(id: contents) { await load() }
             .alert("New album", isPresented: $isNamingAlbum) {
                 TextField("Name", text: $albumName)
-                Button("Cancel", role: .cancel) { albumName = "" }
+                Button("Cancel", role: .cancel) { albumName = "" }.tint(.primary)
                 Button("Create", action: createAlbum)
             }
     }

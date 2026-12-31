@@ -39,7 +39,7 @@ struct AlbumPicker: View {
         .presentationDetents([.medium, .large])
         .alert("New album", isPresented: $isNaming) {
             TextField("Name", text: $name)
-            Button("Cancel", role: .cancel) { name = "" }
+            Button("Cancel", role: .cancel) { name = "" }.tint(.primary)
             Button("Create") {
                 let title = name.trimmingCharacters(in: .whitespaces)
                 name = ""
