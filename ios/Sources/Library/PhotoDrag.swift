@@ -56,9 +56,10 @@ extension LibraryModel {
 
 private extension LibraryModel {
     func drop() -> Bool {
-        guard let dragged, let target = dragged.target else { return false }
+        guard let dragged else { return false }
         self.dragged = nil
         drags += 1
+        guard let target = dragged.target else { return false }
         target.take(dragged.photos)
         return true
     }
@@ -84,8 +85,9 @@ private struct DragWatch: ViewModifier {
 
         func validateDrop(info: DropInfo) -> Bool { library.dragged != nil }
         func dropEntered(info: DropInfo) { library.dragged?.isMoving = true }
-        // Between albums there is nothing to do, since the photos are here already. Over one, iOS can still ask the list around it.
-        func dropUpdated(info: DropInfo) -> DropProposal? { DropProposal(operation: library.dragged?.target == nil ? .cancel : .copy) }
+        // Between albums there is nothing to do, since the photos are here already. But iOS only tells that they were let go when they may be dropped,
+        // and lets go of the drag itself much later. Over an album, it can still ask the list around it.
+        func dropUpdated(info: DropInfo) -> DropProposal? { DropProposal(operation: library.dragged?.target == nil ? .move : .copy) }
         func performDrop(info: DropInfo) -> Bool { library.drop() }
     }
 }
@@ -148,6 +150,9 @@ struct AlbumShelf: View {
         .glassEffect(.regular, in: .rect(cornerRadius: 30))
         .padding(.horizontal)
         .padding(.bottom, 6)
+        .contentShape(.rect)
+        // Letting go between two albums.
+        .noticesDraggedPhotos()
         .transition(.move(edge: .bottom).combined(with: .opacity))
     }
 
@@ -195,6 +200,13 @@ struct NoticeBar: View {
     @Environment(LibraryModel.self) private var library
     let notice: LibraryNotice
 
+    #if DEBUG
+    /// Longer in tests, so that it can't look swiped away when its time was only up.
+    private static let seconds = ProcessInfo.processInfo.environment["NOTICE_SECONDS"].flatMap(Double.init) ?? 6
+    #else
+    private static let seconds = 6.0
+    #endif
+
     var body: some View {
         HStack(spacing: 12) {
             Text(notice.text).font(.subheadline.weight(.semibold)).lineLimit(2).minimumScaleFactor(0.8)
@@ -210,7 +222,7 @@ struct NoticeBar: View {
         .modifier(SwipeAway { if library.notice?.id == notice.id { library.notice = nil } })
         .transition(.move(edge: .bottom).combined(with: .opacity))
         .task(id: notice.id) {
-            try? await Task.sleep(for: .seconds(6))
+            try? await Task.sleep(for: .seconds(Self.seconds))
             if !Task.isCancelled, library.notice?.id == notice.id { library.notice = nil }
         }
     }

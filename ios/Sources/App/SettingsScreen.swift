@@ -83,7 +83,11 @@ struct SettingsScreen: View {
                 } header: {
                     Text("Privacy")
                 } footer: {
-                    Text("\(appName) has no account, no ads and no tracking. It only talks to your cameras, over their own wifi, and to Apple if you buy something. Photos leave your iPhone only when you share them.")
+                    if ProStore.isIncluded {
+                        Text("\(appName) has no account, no ads and no tracking. It only talks to your cameras, over their own wifi, and to Apple if you buy something. Photos leave your iPhone only when you share them.")
+                    } else {
+                        Text("\(appName) has no account, no ads and no tracking. It only talks to your cameras, over their own wifi. Photos leave your iPhone only when you share them.")
+                    }
                 }
                 Section {
                     link("Source code and license", "chevron.left.forwardslash.chevron.right", "/source")
@@ -148,7 +152,7 @@ struct SettingsScreen: View {
 
     private var version: String {
         let about = Bundle.main.infoDictionary
-        return "\(appName) \(about?["CFBundleShortVersionString"] ?? "") (\(about?["CFBundleVersion"] ?? ""))"
+        return "\(pro.edition) \(about?["CFBundleShortVersionString"] ?? "") (\(about?["CFBundleVersion"] ?? ""))"
     }
 
     @ViewBuilder private func link(_ title: LocalizedStringKey, _ symbol: String, _ path: String) -> some View {

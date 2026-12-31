@@ -9,6 +9,11 @@ struct LibraryScreen: View {
     @Environment(LibraryModel.self) private var library
     @State private var isNaming = false
     @State private var newName = ""
+    /// Photos dropped on "New album", which needs a name first.
+    @State private var unnamed: [String] = []
+    /// How wide the albums are, and how much of that fits.
+    @State private var rowWidth = 0.0
+    @State private var rowSpace = 0.0
     @State private var isSelecting = false
     @State private var options = AlbumOptions()
     @State private var isPicking = false
@@ -22,14 +27,14 @@ struct LibraryScreen: View {
             Group {
                 if library.access == .authorized {
                     if let downloads = library.downloads {
-                        AlbumPhotos(title: String(localized: "Library"), album: downloads, isDownloads: true, pick: { isPicking = true }, isSelecting: $isSelecting) { albumRow }
+                        AlbumPhotos(title: String(localized: "Library"), album: downloads, isDownloads: true, pick: { isPicking = true }, showsAllAlbums: rowWidth - rowSpace < 60, isSelecting: $isSelecting) { albumRow }
                     } else {
                         ContentUnavailableView {
                             Label("No photos yet", systemImage: "photo.on.rectangle.angled")
                         } description: {
                             Text("Photos you download from a camera appear here and in Apple Photos.")
                         } actions: {
-                            Button("Add iPhone photos", systemImage: "plus") { isPicking = true }.buttonStyle(.glassProminent)
+                            AddIPhonePhotos { isPicking = true }
                         }
                         .navigationTitle("Library")
                         .toolbarTitleDisplayMode(.inline)
@@ -51,7 +56,7 @@ struct LibraryScreen: View {
         .modifier(AlbumDialogs(options: $options))
         .alert("New album", isPresented: $isNaming) {
             TextField("Name", text: $newName)
-            Button("Cancel", role: .cancel) { newName = "" }
+            Button("Cancel", role: .cancel) { (newName, unnamed) = ("", []) }
             Button("Create", action: create)
         }
         .alert("That didn't work", isPresented: Binding { library.problem != nil } set: { _ in library.problem = nil }) {
@@ -78,9 +83,14 @@ struct LibraryScreen: View {
 
     private func create() {
         let name = newName.trimmingCharacters(in: .whitespaces)
-        newName = ""
+        let photos = unnamed
+        (newName, unnamed) = ("", [])
         guard !name.isEmpty else { return }
-        library.change { try await PhotoLibrary.createAlbum(name) }
+        library.change {
+            let album = try await PhotoLibrary.createAlbum(name)
+            if !photos.isEmpty { try await PhotoLibrary.add(photos, to: album) }
+        }
+        if !photos.isEmpty { withAnimation { isSelecting = false } }
     }
 
     private var noAccess: some View {
@@ -111,6 +121,7 @@ struct LibraryScreen: View {
                         }
                         .padding(8)
                     }
+                    .takesPhotos { (unnamed, isNaming) = ($0, true) }
                     ForEach(library.albums) { album in
                         NavigationLink(value: album) { AlbumCard(album: album).padding(8) }
                             .takesPhotos { photos in
@@ -123,7 +134,9 @@ struct LibraryScreen: View {
                     }
                 }
                 .padding(.horizontal, 8)
+                .onGeometryChange(for: Double.self) { $0.size.width } action: { rowWidth = $0 }
             }
+            .onGeometryChange(for: Double.self) { $0.size.width } action: { rowSpace = $0 }
             .scrollIndicators(.hidden)
             // An album grows while photos are held over it.
             .scrollClipDisabled()
@@ -132,6 +145,18 @@ struct LibraryScreen: View {
         }
         .buttonStyle(.plain)
         .padding(.bottom, 8)
+    }
+}
+
+/// For a Library without photos. Looks as on the Cameras screen.
+private struct AddIPhonePhotos: View {
+    let action: () -> Void
+
+    var body: some View {
+        ActionRow(title: String(localized: "Add iPhone photos"), symbol: ImportSource.iPhone.symbol, action: action)
+            .background(.background.secondary, in: .rect(cornerRadius: 26))
+            .foregroundStyle(.primary)
+            .font(.body)
     }
 }
 
@@ -328,6 +353,8 @@ private struct AlbumPhotos<Header: View>: View {
     var camera: String?
     /// Adds photos from the iPhone. Nil hides its button.
     var pick: (() -> Void)?
+    /// The header has every album within reach, since its row can't scroll during a drag.
+    var showsAllAlbums = false
     var options: Binding<AlbumOptions>?
     @Binding var isSelecting: Bool
     @ViewBuilder let header: Header
@@ -358,6 +385,7 @@ private struct AlbumPhotos<Header: View>: View {
     @State private var batch = BatchEdit()
     @AppStorage(PhotosPerRow.key) private var perRow = PhotosPerRow.usual
     @State private var touch = GridTouch()
+    @State private var isScrolled = false
     /// Photos dropped on "New album", which needs a name first.
     @State private var unnamed: [String] = []
     @State private var isNamingAlbum = false
@@ -431,12 +459,17 @@ private struct AlbumPhotos<Header: View>: View {
                     .id("\(asset.localIdentifier) \(isSelecting) \(isChosen(asset)) \(library.drags)")
                 }
                 if groups.isEmpty {
-                    ContentUnavailableView("No photos", systemImage: "photo", description: Text(
-                        filter.isOn ? "Nothing here fits all of these filters." : isDownloads ? "Download some from a camera." : "In Library, tap Select to add photos to this album."
-                    ))
+                    ContentUnavailableView {
+                        Label("No photos", systemImage: "photo")
+                    } description: {
+                        Text(filter.isOn ? "Nothing here fits all of these filters." : isDownloads ? "Download some from a camera." : "In Library, tap Select to add photos to this album.")
+                    } actions: {
+                        if let pick, !filter.isOn { AddIPhonePhotos(action: pick) }
+                    }
                 }
             }
             .leadingTitle(title, isOn: isLibrary && !isSelecting)
+            .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 40 } action: { _, new in isScrolled = new }
             .pinchesPhotos(touch)
             .noticesDraggedPhotos()
             .onChange(of: library.restarts) {
@@ -455,7 +488,8 @@ private struct AlbumPhotos<Header: View>: View {
     }
 
     @ViewBuilder private var bottomBar: some View {
-        if library.dragged?.isMoving == true {
+        // At the top, photos go straight onto the albums there.
+        if library.dragged?.isMoving == true, isScrolled || !showsAllAlbums {
             AlbumShelf(current: album.id, create: { (unnamed, isNamingAlbum) = ($0, true) }, added: finish)
         } else if let progress = batch.progress {
             WorkProgress(

@@ -135,15 +135,22 @@ private struct ShotPage: View {
     let showInfo: () -> Void
     @State private var preview: UIImage?
     @State private var isLoading = true
+    /// Goes up with "Try again".
+    @State private var attempt = 0
     @State private var playsWhenSaved = false
     @State private var playing: SavedVideo?
 
     struct SavedVideo: Identifiable { let asset: PHAsset; var id: String { asset.localIdentifier } }
 
+    private struct Around: Equatable {
+        let isLoading: Bool
+        let isBusy: Bool
+    }
+
     var body: some View {
         ZoomableImage(image: preview ?? model.cachedThumbnail(shot), swipedUp: showInfo)
             .accessibilityLabel(shot.name)
-            .overlay { if isLoading { ProgressView().controlSize(.large).tint(.white).padding(16).glassEffect() } }
+            .overlay { if isLoading { PhotoLoader() } }
             .overlay {
                 if shot.video != nil, !isLoading {
                     Button(action: play) {
@@ -152,6 +159,10 @@ private struct ShotPage: View {
                     .buttonStyle(.glass)
                     .controlSize(.extraLarge)
                     .disabled(model.isBusy)
+                } else if preview == nil, !isLoading {
+                    Button("Try again", systemImage: "arrow.clockwise") { attempt += 1 }
+                        .buttonStyle(.glass)
+                        .controlSize(.extraLarge)
                 }
             }
             .onChange(of: model.isBusy) { _, isBusy in
@@ -161,18 +172,43 @@ private struct ShotPage: View {
                 if isCurrent, let saved = model.savedVideo(shot) { playing = SavedVideo(asset: saved) }
             }
             .fullScreenCover(item: $playing) { PlayerScreen(asset: $0.asset) }
-            .task {
-                preview = await model.preview(shot)
-                isLoading = false
+            .task(id: attempt) { await load() }
+            // Again after a download, which stops both.
+            .task(id: Around(isLoading: isLoading, isBusy: model.isBusy)) {
+                guard !isLoading, !model.isBusy else { return }
                 await model.loadDetails(of: shot)
                 await model.prepareNeighbours(of: shot)
             }
+    }
+
+    /// Swiping on stops this, and coming back starts it again.
+    private func load() async {
+        guard preview == nil else { return }
+        isLoading = true
+        var failures = 0
+        while failures < 3 {
+            preview = await model.preview(shot)
+            if Task.isCancelled { return }
+            if preview != nil { break }
+            // During a download the connection can drop and come back, which says nothing about this photo.
+            if !model.isBusy { failures += 1 }
+            try? await Task.sleep(for: .seconds(1))
+            if Task.isCancelled { return }
+        }
+        isLoading = false
     }
 
     private func play() {
         if let saved = model.savedVideo(shot) { return playing = SavedVideo(asset: saved) }
         playsWhenSaved = true
         model.download([shot], as: .jpeg)
+    }
+}
+
+/// In the middle of a photo that is still coming. The shadow keeps it visible on a bright one.
+struct PhotoLoader: View {
+    var body: some View {
+        ProgressView().controlSize(.large).tint(.white).shadow(color: .black.opacity(0.6), radius: 5)
     }
 }
 

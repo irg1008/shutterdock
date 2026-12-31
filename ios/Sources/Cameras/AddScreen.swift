@@ -10,6 +10,27 @@ enum ImportSource: String, CaseIterable {
     var symbol: String { self == .iPhone ? "photo.badge.plus" : "sdcard" }
 }
 
+/// A button as wide as the screen, for a card.
+struct ActionRow: View {
+    let title: String
+    let symbol: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 14) {
+                Image(systemName: symbol).font(.title3).foregroundStyle(.tint).frame(width: 28).accessibilityHidden(true)
+                Text(title)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 14)
+            .frame(minHeight: 54)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+    }
+}
+
 /// Every brand, with its series of cameras, and importing from a card.
 struct AddScreen: View {
     let added: [Brand]
