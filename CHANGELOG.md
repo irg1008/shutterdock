@@ -9,7 +9,7 @@ Versions follow [semantic versioning](https://semver.org): the last number is fo
 - In Apple Photos, the album with everything from the app is now called Sunpier, instead of "All downloads". The one you have gets the new name by itself and keeps its photos. You can also rename it in Photos, and Sunpier still finds it.
 - When you name an album, Cancel and Create have different colors.
 - Messages such as "1 photo removed" are swiped away downwards only, no longer to a side.
-- The details of a photo come up with your finger, and the photo moves up with them. You can stop anywhere, turn back, and swipe to the next photo with the details open.
+- The details of a photo come up with your finger, and the photo moves up with them. You can turn back halfway, and swipe to the next photo with the details open.
 - Soft edges and Color edges can be moved, like Swirl: drag on the photo to choose what stays sharp.
 
 ### Fixed
