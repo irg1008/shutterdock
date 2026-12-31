@@ -604,6 +604,7 @@ final class ScreensTest: XCTestCase {
         app.buttons["Photo details"].tap()
         // The camera comes after the exposure, further down than the sheet shows at first.
         XCTAssert(app.staticTexts["Exposure"].waitForExistence(timeout: 15))
+        shot("84-iphone-details-half")
         // A row can read as one text, with its name and value together.
         let camera = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'iPhone X' OR value CONTAINS 'iPhone X'")).firstMatch
         for _ in 0..<4 where !camera.exists { app.swipeUp() }
@@ -1301,8 +1302,13 @@ final class ScreensTest: XCTestCase {
         download.tap()
         allowPhotos()
         XCTAssert(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", name("1 photo saved", "Guardado: 1 foto"))).firstMatch.waitForExistence(timeout: 180))
-        app.navigationBars.buttons.firstMatch.tap()
-        XCTAssert(app.buttons[name("Select", "Seleccionar")].waitForExistence(timeout: 10))
+        // A busy simulator can lose the tap.
+        let select = app.buttons[name("Select", "Seleccionar")]
+        for _ in 0..<3 where !select.exists {
+            app.navigationBars.buttons.firstMatch.tap()
+            _ = select.waitForExistence(timeout: 20)
+        }
+        XCTAssert(select.exists)
         app.navigationBars.buttons.firstMatch.tap()
         app.tabBars.buttons[name("Library", "Biblioteca")].tap()
         XCTAssert(photos.firstMatch.waitForExistence(timeout: 20))

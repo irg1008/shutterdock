@@ -155,10 +155,11 @@ struct RaisedPhoto: ViewModifier {
 
     private nonisolated static func place(of photo: CGSize?, in screen: CGSize, below top: Double?) -> (scale: Double, up: Double) {
         guard let top, let photo, photo.width > 0, photo.height > 0 else { return (1, 0) }
-        let room = screen.height / 2 - top - 16
+        // The details start a little above the middle.
+        let room = screen.height * 0.46 - top - 8
         guard room > 0 else { return (1, 0) }
         let height = min(screen.height, screen.width * photo.height / photo.width)
-        return (min(1, room / height), screen.height / 2 - top - 8 - room / 2)
+        return (min(1, room / height), screen.height / 2 - top - room / 2)
     }
 }
 
