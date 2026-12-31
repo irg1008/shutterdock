@@ -11,6 +11,7 @@ Versions follow [semantic versioning](https://semver.org): the last number is fo
 - Messages such as "1 photo removed" can be swiped away by any part of them, not only by their text.
 - A photo on the camera no longer stays black when you swipe back to it, or when its preview fails. The next ones load in advance again after a download.
 - The loader sits in the middle of the photo.
+- The albums at the bottom leave as soon as you let go of a photo outside of them.
 - The empty Library offers your iPhone's photos in the same way as Cameras does, and naming an album highlights Create.
 - Drop photos on New album at the top of the Library to start an album with them. The albums at the bottom now only come up when the ones on top are out of reach.
 

@@ -1895,6 +1895,14 @@ final class ScreensTest: XCTestCase {
         Thread.sleep(forTimeInterval: 1)
         checkTick(on: photos.element(boundBy: 1))
         let added = app.staticTexts["2 photos added to Trip"]
+        // Let go outside of the albums, they leave again and nothing is added.
+        photos.element(boundBy: 1).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(
+            forDuration: 1, thenDragTo: app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)),
+            withVelocity: .slow, thenHoldForDuration: 1.5
+        )
+        XCTAssert(app.descendants(matching: .any)["Drop on New album"].firstMatch.waitForNonExistence(timeout: 2))
+        XCTAssertFalse(added.exists)
+        shot("99-let-go-outside", settles: false)
         for hold in [0.7, 1, 1.5] where !added.exists {
             photos.element(boundBy: 1).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
                 .press(forDuration: hold, thenDragTo: shelf, withVelocity: .slow, thenHoldForDuration: 2)
