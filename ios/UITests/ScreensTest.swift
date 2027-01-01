@@ -2077,6 +2077,26 @@ final class ScreensTest: XCTestCase {
         app.scrollViews["Photo"].firstMatch.swipeDown()
         XCTAssert(app.buttons["Delete"].waitForNonExistence(timeout: 10))
 
+        // The three have a different ISO each, so some go and some stay.
+        let all = photos.count
+        app.buttons["Filter and group"].tap()
+        let iso = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'ISO'")).firstMatch
+        XCTAssert(iso.waitForExistence(timeout: 20))
+        iso.tap()
+        app.buttons["Up to ISO 400"].tap()
+        wait(for: [expectation(for: NSPredicate(format: "count > 0 AND count < \(all)"), evaluatedWith: photos)], timeout: 20)
+        shot("112-filter-by-iso")
+        app.buttons["Remove filter: Up to ISO 400"].tap()
+        wait(for: [expectation(for: NSPredicate(format: "count == \(all)"), evaluatedWith: photos)], timeout: 20)
+        app.buttons["Filter and group"].tap()
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Date'")).firstMatch.tap()
+        XCTAssert(app.buttons["Last 7 days"].waitForExistence(timeout: 10))
+        shot("113-filter-by-date")
+        app.buttons.matching(NSPredicate(format: "label MATCHES '20[0-9]{2}'")).firstMatch.tap()
+        wait(for: [expectation(for: NSPredicate(format: "count > 0"), evaluatedWith: photos)], timeout: 20)
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Remove filter: 20'")).firstMatch.tap()
+        wait(for: [expectation(for: NSPredicate(format: "count == \(all)"), evaluatedWith: photos)], timeout: 20)
+
         // Tapping the open tab goes back to its start.
         app.tabBars.buttons["Library"].tap()
         XCTAssert(app.buttons["New album"].waitForExistence(timeout: 10))

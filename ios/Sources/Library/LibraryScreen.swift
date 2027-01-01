@@ -386,10 +386,59 @@ private struct PhotoFilter: Equatable {
         case all = "Photos and videos", photos = "Photos", raw = "RAW", videos = "Videos"
     }
 
+    /// From bright days to the dark, one or two steps of light each.
+    enum Light: CaseIterable {
+        case low, medium, high, extreme
+
+        var range: ClosedRange<Int> {
+            switch self {
+            case .low: 0...400
+            case .medium: 401...1600
+            case .high: 1601...6400
+            case .extreme: 6401...Int.max
+            }
+        }
+
+        var name: String {
+            switch self {
+            case .low: String(localized: "Up to ISO 400")
+            case .medium: "ISO 401–1600"
+            case .high: "ISO 1601–6400"
+            case .extreme: String(localized: "Over ISO 6400")
+            }
+        }
+    }
+
+    enum Time: Hashable {
+        case week, month, year(Int)
+
+        var name: String {
+            switch self {
+            case .week: String(localized: "Last 7 days")
+            case .month: String(localized: "Last 30 days")
+            case .year(let year): String(year)
+            }
+        }
+
+        func contains(_ date: Date?) -> Bool {
+            guard let date else { return false }
+            let calendar = Calendar.current
+            func since(_ days: Int) -> Bool { calendar.date(byAdding: .day, value: -days, to: calendar.startOfDay(for: .now)).map { date >= $0 } ?? false }
+            return switch self {
+            // Today counts as one of them.
+            case .week: since(6)
+            case .month: since(29)
+            case .year(let year): calendar.component(.year, from: date) == year
+            }
+        }
+    }
+
     var shown = Shown.all
     var kind = Kind.all
     var camera: String?
     var lens: String?
+    var light: Light?
+    var time: Time?
     var look: String?
 
     var isOn: Bool { self != PhotoFilter() }
@@ -401,6 +450,8 @@ private struct PhotoFilter: Equatable {
         if kind != .all { parts.append((kind.rawValue.translated, { $0.kind = .all })) }
         if let camera { parts.append((camera.translated, { $0.camera = nil })) }
         if let lens { parts.append((lens, { $0.lens = nil })) }
+        if let light { parts.append((light.name, { $0.light = nil })) }
+        if let time { parts.append((time.name, { $0.time = nil })) }
         if let look { parts.append((look.translated, { $0.look = nil })) }
         return parts
     }
@@ -670,6 +721,7 @@ private struct AlbumPhotos<Header: View>: View {
         var all = PhotoLibrary.assets(in: album.id)
         let cameras = grouping == .camera || camera != nil || filter.camera != nil ? await PhotoLibrary.cameras(of: all.map(\.localIdentifier)) : [:]
         let lenses = filter.lens != nil ? await PhotoLibrary.lenses(of: all.map(\.localIdentifier)) : [:]
+        let isos = filter.light != nil ? await PhotoLibrary.isos(of: all.map(\.localIdentifier)) : [:]
         let raws = filter.kind == .raw ? await PhotoLibrary.raws(in: all.map(\.localIdentifier)) : []
         guard !Task.isCancelled else { return }
         switch filter.kind {
@@ -680,6 +732,8 @@ private struct AlbumPhotos<Header: View>: View {
         }
         if let camera = filter.camera { all.removeAll { cameras[$0.localIdentifier] != camera } }
         if let lens = filter.lens { all.removeAll { lenses[$0.localIdentifier] != lens } }
+        if let light = filter.light { all.removeAll { isos[$0.localIdentifier].map(light.range.contains) != true } }
+        if let time = filter.time { all.removeAll { !time.contains($0.creationDate) } }
         if let look = filter.look { all.removeAll { edits.look(of: $0) != look } }
         switch filter.shown {
         case .all: break
@@ -811,6 +865,10 @@ private struct AlbumPhotos<Header: View>: View {
         .pickerStyle(.menu)
         if camera == nil, library.cameras.count > 1 { choice("Camera", "camera", library.cameras.map(\.name), $filter.camera) }
         if !library.lenses.isEmpty { choice("Lens", "camera.aperture", library.lenses, $filter.lens) }
+        if !library.isos.isEmpty {
+            choice("ISO", "sun.max", PhotoFilter.Light.allCases.filter { library.isos.contains(where: $0.range.contains) }, $filter.light, name: \.name)
+        }
+        if !library.years.isEmpty { choice("Date", "calendar", [.week, .month] + library.years.map(PhotoFilter.Time.year), $filter.time, name: \.name) }
         if !edits.looks.isEmpty { choice("Look", "camera.filters", edits.looks, $filter.look) }
         Picker("Group by", selection: Binding { grouping } set: { chosenGrouping = $0 }) {
             ForEach(Grouping.allCases.filter { camera == nil || $0 != .camera }, id: \.self) { Text($0.rawValue.translated) }
@@ -818,12 +876,18 @@ private struct AlbumPhotos<Header: View>: View {
         PerRowPicker()
     }
 
-    private func choice(_ title: LocalizedStringKey, _ symbol: String, _ names: [String], _ chosen: Binding<String?>) -> some View {
+    private func choice<Item: Hashable>(
+        _ title: LocalizedStringKey, _ symbol: String, _ items: [Item], _ chosen: Binding<Item?>, name: @escaping (Item) -> String
+    ) -> some View {
         Picker(title, systemImage: symbol, selection: chosen) {
-            Text("All").tag(String?.none)
-            ForEach(names, id: \.self) { Text($0.translated).tag(String?.some($0)) }
+            Text("All").tag(Item?.none)
+            ForEach(items, id: \.self) { Text(name($0)).tag(Item?.some($0)) }
         }
         .pickerStyle(.menu)
+    }
+
+    private func choice(_ title: LocalizedStringKey, _ symbol: String, _ names: [String], _ chosen: Binding<String?>) -> some View {
+        choice(title, symbol, names, chosen, name: \.translated)
     }
 
     /// After a long press. While selecting, it's for a closer look, as in a camera's gallery.

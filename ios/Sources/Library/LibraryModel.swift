@@ -21,6 +21,9 @@ final class LibraryModel {
     }
     /// The names of all lenses, to filter by.
     private(set) var lenses: [String] = []
+    /// Every ISO and every year there is a photo of, to filter by.
+    private(set) var isos: Set<Int> = []
+    private(set) var years: [Int] = []
     private(set) var access = PHPhotoLibrary.authorizationStatus(for: .readWrite)
     /// Goes up when Photos changes, so that screens read their photos again.
     private(set) var version = 0
@@ -75,9 +78,14 @@ final class LibraryModel {
             cameras = found
             await WidgetUpdates.setPhotos(from: downloads?.id)
             guard !Task.isCancelled else { return }
-            guard let downloads else { return lenses = [] }
-            let known = await PhotoLibrary.lenses(of: PhotoLibrary.assets(in: downloads.id).map(\.localIdentifier))
-            if !Task.isCancelled { lenses = Set(known.values).sorted { $0.localizedStandardCompare($1) == .orderedAscending } }
+            guard let downloads else { return (lenses, isos, years) = ([], [], []) }
+            let assets = PhotoLibrary.assets(in: downloads.id)
+            years = Set(assets.compactMap { $0.creationDate.map { Calendar.current.component(.year, from: $0) } }).sorted(by: >)
+            let known = await PhotoLibrary.lenses(of: assets.map(\.localIdentifier))
+            let light = await PhotoLibrary.isos(of: assets.map(\.localIdentifier))
+            guard !Task.isCancelled else { return }
+            lenses = Set(known.values).sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+            isos = Set(light.values)
         }
     }
 
