@@ -29,6 +29,6 @@ Sunpier may be sold on the App Store later, while its [license](LICENSE.md) does
 2. Open a draft pull request. The quick tests run on every push. Mark it as ready when the work is done, which starts the screen tests.
 3. Merge it once the tests pass. The branch is deleted, and `main` skips the screen tests when they passed with exactly the same app.
 4. For a release, change the version in `ios/project.yml` and write what's new in `CHANGELOG.md`, in a pull request like any other.
-5. Once the tests of `main` pass, tag that commit, for example `v0.5.0`. GitHub publishes the release with the install file that was tested.
+5. Once the tests of `main` pass, tag that commit, for example `v0.5.0`. GitHub publishes it as a pre-release, with the install file that was tested. Once the App Store has that version, take the mark off and make it the latest.
 
 A release that needs an urgent fix while `main` already has new work gets a branch from its tag, such as `release/0.5`. The fix goes to `main` too.
