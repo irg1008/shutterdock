@@ -87,7 +87,7 @@ private struct SmallView: View {
             if let photo = content.photos.first {
                 PhotoPicture(photo: photo).privacySensitive()
             } else {
-                Image("boat")
+                Image(systemName: "camera")
                     .font(.system(size: 44))
                     .foregroundStyle(mode == .fullColor ? AnyShapeStyle(Color.sun) : AnyShapeStyle(.primary))
                     .padding(.bottom, 34)
