@@ -16,6 +16,8 @@ struct CamerasScreen: View {
     @State private var isPicking = false
     @State private var isPickingFiles = false
     @State private var files = FileImport()
+    @State private var half = 0.0
+    @Environment(\.isWide) private var isWide
     private let actions = QuickActions.shared
 
     private var brands: [Brand] {
@@ -34,87 +36,106 @@ struct CamerasScreen: View {
         library.cameras.filter { camera in !brands.contains { camera.name.hasPrefix("\($0.name) ") } }
     }
 
+    /// An open photo takes the place of the list.
+    private var showsList: Bool { isWide && (path.isEmpty || gallery?.opened == nil) && !(opened != nil && library.isPhotoOpen) }
+
     var body: some View {
-        NavigationStack(path: $path) {
-            ScrollViewReader { scroll in
-                ScrollView {
-                    VStack(spacing: 12) {
-                        PageTitle(title: String(localized: "Cameras"))
-                        // One over the other, so that choosing the first camera fades between them instead of pushing everything around.
-                        ZStack(alignment: .top) {
-                            if brands.isEmpty {
-                                start.transition(.opacity.animation(.easeOut(duration: 0.15)))
-                            } else {
-                                cards.transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .top)))
-                            }
-                        }
-                        if !otherCameras.isEmpty { others }
-                    }
-                    .padding(.horizontal)
-                    .animation(.smooth(duration: 0.35), value: brands)
-                    .id("top")
-                }
-                .leadingTitle(String(localized: "Cameras"))
-                .onChange(of: library.restarts) {
-                    guard library.tab == .cameras else { return }
-                    opened = nil
-                    withAnimation { scroll.scrollTo("top", anchor: .top) }
-                }
-            }
-            .onChange(of: actions.wanted, initial: true) { run() }
-            .navigationTitle("Cameras")
-            .toolbarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("Settings", systemImage: "gearshape") { showsSettings = true }
-                }
-                // Without cameras, the screen itself offers them.
-                if !brands.isEmpty {
-                    ToolbarSpacer(.fixed, placement: .topBarTrailing)
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Button("Add", systemImage: "plus") { isAdding = true }
+        HStack(spacing: 0) {
+            if showsList { NavigationStack { list }.frame(width: half) }
+            NavigationStack(path: $path) {
+                Group {
+                    if isWide {
+                        ContentUnavailableView("Pick a camera", systemImage: "camera", description: Text("Its photos open here."))
+                    } else {
+                        list
                     }
                 }
-            }
-            .safeAreaBar(edge: .bottom) { importProgress }
-            .sheet(isPresented: $showsSettings) { SettingsScreen() }
-            .sheet(isPresented: $isAdding) {
-                // These can only open once this sheet is gone.
-                if let next { open(next) }
-                next = nil
-            } content: {
-                AddScreen(added: brands, add: add) { next = $0 }
-            }
-            .iPhonePhotosPicker(isPresented: $isPicking)
-            .fileImporter(isPresented: $isPickingFiles, allowedContentTypes: FileImport.types, allowsMultipleSelection: true) {
-                switch $0 {
-                case .success(let picked): files.start(picked, library: library) { showImported($0) }
-                case .failure(let error): files.message = error.localizedDescription
+                .navigationDestination(for: Brand.self) { _ in
+                    // A widget can go from one camera straight to another, whose screen has to start anew to connect.
+                    if let gallery { GalleryScreen(model: gallery).id(ObjectIdentifier(gallery)) }
                 }
+                .navigationDestination(item: $opened) { CameraPhotos(camera: $0) }
             }
-            .alert("Import", isPresented: Binding { files.message != nil } set: { _ in files.message = nil }) {
-                Button("OK") {}
-            } message: {
-                Text(files.message ?? "")
+        }
+        .measuresHalf($half)
+        .animation(.snappy, value: showsList)
+        .onChange(of: actions.wanted, initial: true) { run() }
+        .sheet(isPresented: $showsSettings) { SettingsScreen() }
+        .sheet(isPresented: $isAdding) {
+            // These can only open once this sheet is gone.
+            if let next { open(next) }
+            next = nil
+        } content: {
+            AddScreen(added: brands, add: add) { next = $0 }
+        }
+        .iPhonePhotosPicker(isPresented: $isPicking)
+        .fileImporter(isPresented: $isPickingFiles, allowedContentTypes: FileImport.types, allowsMultipleSelection: true) {
+            switch $0 {
+            case .success(let picked): files.start(picked, library: library) { showImported($0) }
+            case .failure(let error): files.message = error.localizedDescription
             }
-            .navigationDestination(for: Brand.self) { _ in
-                // A widget can go from one camera straight to another, whose screen has to start anew to connect.
-                if let gallery { GalleryScreen(model: gallery).id(ObjectIdentifier(gallery)) }
-            }
-            .navigationDestination(item: $opened) { CameraPhotos(camera: $0) }
-            // Without photos, a camera is no longer listed here, so its page closes too.
-            .onChange(of: library.cameras) { _, cameras in
-                if let opened, !cameras.contains(where: { $0.name == opened.name }) { self.opened = nil }
-            }
-            .animation(.snappy, value: library.notice?.id)
+        }
+        .alert("Import", isPresented: Binding { files.message != nil } set: { _ in files.message = nil }) {
+            Button("OK") {}
+        } message: {
+            Text(files.message ?? "")
+        }
+        // Without photos, a camera is no longer listed here, so its page closes too.
+        .onChange(of: library.cameras) { _, cameras in
+            if let opened, !cameras.contains(where: { $0.name == opened.name }) { self.opened = nil }
         }
         .onChange(of: path) {
             guard path.isEmpty else { return }
+            gallery?.opened = nil
             // Going back keeps the camera connected, unless it hadn't answered yet.
             if gallery?.phase != .ready { disconnect() }
             library.reload()
         }
         .task { library.reload() }
+    }
+
+    private var list: some View {
+        ScrollViewReader { scroll in
+            ScrollView {
+                VStack(spacing: 12) {
+                    PageTitle(title: String(localized: "Cameras"))
+                    // One over the other, so that choosing the first camera fades between them instead of pushing everything around.
+                    ZStack(alignment: .top) {
+                        if brands.isEmpty {
+                            start.transition(.opacity.animation(.easeOut(duration: 0.15)))
+                        } else {
+                            cards.transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .top)))
+                        }
+                    }
+                    if !otherCameras.isEmpty { others }
+                }
+                .padding(.horizontal)
+                .animation(.smooth(duration: 0.35), value: brands)
+                .id("top")
+            }
+            .leadingTitle(String(localized: "Cameras"))
+            .onChange(of: library.restarts) {
+                guard library.tab == .cameras else { return }
+                opened = nil
+                withAnimation { scroll.scrollTo("top", anchor: .top) }
+            }
+        }
+        .navigationTitle("Cameras")
+        .toolbarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button("Settings", systemImage: "gearshape") { showsSettings = true }
+            }
+            // Without cameras, the screen itself offers them.
+            if !brands.isEmpty {
+                ToolbarSpacer(.fixed, placement: .topBarTrailing)
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Add", systemImage: "plus") { isAdding = true }
+                }
+            }
+        }
+        .safeAreaBar(edge: .bottom) { importProgress }
+        .animation(.snappy, value: library.notice?.id)
     }
 
     /// What was picked outside of the app.
@@ -169,7 +190,7 @@ struct CamerasScreen: View {
             ForEach(brands) { brand in
                 BrandCard(
                     brand: brand, gallery: gallery?.brand == brand ? gallery : nil,
-                    connect: { connect(brand) }, disconnect: disconnect, open: { opened = $0 }
+                    connect: { connect(brand) }, disconnect: disconnect, open: show
                 ) { remove(brand) }
             }
             Label("Join the camera's wifi in Settings first, with any VPN off.", systemImage: "wifi")
@@ -194,7 +215,7 @@ struct CamerasScreen: View {
         VStack(alignment: .leading, spacing: 16) {
             Text("In your Library").font(.headline)
             ForEach(otherCameras) { camera in
-                Button { opened = camera } label: { OwnedCameraRow(camera: camera, title: camera.name) }.buttonStyle(.plain)
+                Button { show(camera) } label: { OwnedCameraRow(camera: camera, title: camera.name) }.buttonStyle(.plain)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -214,6 +235,9 @@ struct CamerasScreen: View {
         }
     }
 
+    /// Beside the list, something else can be open already.
+    private func show(_ camera: OwnedCamera) { (path, opened) = ([], camera) }
+
     private func add(_ brand: Brand) { save(brands + [brand]) }
     private func remove(_ brand: Brand) {
         if gallery?.brand == brand { disconnect() }
@@ -229,6 +253,7 @@ struct CamerasScreen: View {
 
     /// Opens the photos of the camera that is still connected, or connects.
     private func connect(_ brand: Brand) {
+        opened = nil
         if gallery?.brand != brand || gallery?.phase != .ready {
             disconnect()
             gallery = GalleryModel(brand: brand)

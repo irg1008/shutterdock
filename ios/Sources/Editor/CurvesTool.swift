@@ -32,6 +32,8 @@ struct CurveGraph: View {
     let channel: CurveChannel
     /// Shrinks everything as one, so that nothing moves on its own while the size changes.
     let scale: Double
+    /// As wide as there is room, and this high. Nil for a square.
+    var height: Double?
     @State private var held: Int?
     /// A finger rarely lands exactly on a point, which must not jump under it.
     @State private var offset = CGSize.zero
@@ -71,10 +73,10 @@ struct CurveGraph: View {
             )
         }
         .padding(14)
-        .background(.black.opacity(0.4), in: .rect(cornerRadius: 20))
-        .frame(width: Self.side, height: Self.side)
+        .background(height == nil ? AnyShapeStyle(.black.opacity(0.4)) : AnyShapeStyle(.fill.quaternary), in: .rect(cornerRadius: 20))
+        .frame(width: height == nil ? Self.side : nil, height: height ?? Self.side)
         .scaleEffect(scale)
-        .frame(width: Self.side * scale, height: Self.side * scale)
+        .frame(width: height == nil ? Self.side * scale : nil, height: height ?? Self.side * scale)
         .sensoryFeedback(.selection, trigger: held)
         .sensoryFeedback(.impact, trigger: removals)
         .accessibilityElement()

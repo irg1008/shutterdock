@@ -5720,6 +5720,36 @@
           }
         }
       }
+    },
+    "Pick a camera" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige una cámara"
+          }
+        }
+      }
+    },
+    "Its photos open here." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sus fotos se abren aquí."
+          }
+        }
+      }
+    },
+    "Close photo" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cerrar foto"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

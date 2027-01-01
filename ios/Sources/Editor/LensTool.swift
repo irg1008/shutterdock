@@ -9,6 +9,8 @@ struct LensTool: View {
     @Binding var isFree: Bool
     @Binding var control: LensLayer.Control
     let chosen: LensLayer?
+    /// Shows every slider and the effects to add, for a wide display.
+    var isPanel = false
     @State private var isAdding = false
     @State private var pickedAt = Date.distantPast
     @State private var dragged: LensLayer.Kind.ID?
@@ -21,12 +23,35 @@ struct LensTool: View {
     private func shownControl(_ layer: LensLayer) -> LensLayer.Control { layer.kind.controls.contains(control) ? control : .strength }
 
     var body: some View {
+        Group { if isPanel { panel } else { tool } }
+            .sheet(isPresented: $isAdding) { LensPicker(model: model, picked: add) }
+            .sensoryFeedback(.selection, trigger: chosen?.id)
+            .sensoryFeedback(.selection, trigger: favorites)
+    }
+
+    private var panel: some View {
+        VStack(spacing: 8) {
+            if !layers.isEmpty { row }
+            if let chosen {
+                HStack {
+                    Text(chosen.kind.name.translated).font(.headline)
+                    Spacer()
+                    menu(of: chosen)
+                }
+                .padding(.horizontal)
+                ForEach(chosen.kind.controls) { setting($0, of: chosen) }
+            }
+            LensPicker(model: model, isPanel: true, picked: add)
+        }
+    }
+
+    private var tool: some View {
         VStack(spacing: 8) {
             // One row for both cases. A new one after the first tap would lose the second tap of a double tap.
             if !layers.isEmpty { row }
             if let chosen {
                 controls(of: chosen)
-                setting(of: chosen)
+                setting(shownControl(chosen), of: chosen)
             } else if !layers.isEmpty {
                 Text("Your fingers move the photo now. Tap an effect to change it.")
                     .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
@@ -38,9 +63,6 @@ struct LensTool: View {
                     .font(.footnote).foregroundStyle(.secondary).frame(height: 32)
             }
         }
-        .sheet(isPresented: $isAdding) { LensPicker(model: model, picked: add) }
-        .sensoryFeedback(.selection, trigger: chosen?.id)
-        .sensoryFeedback(.selection, trigger: favorites)
     }
 
     /// All effects behind the first button, and then the favorites, in the same way as the looks.
@@ -69,10 +91,13 @@ struct LensTool: View {
         ScrollViewReader { scroll in
             ScrollView(.horizontal) {
                 HStack(spacing: 4) {
-                    Button { isAdding = true } label: { chip("Add", "plus", isOn: false) }
-                        .disabled(isFull)
-                        .opacity(isFull ? 0.4 : 1)
-                        .accessibilityLabel("Add an effect")
+                    // A panel has them all below.
+                    if !isPanel {
+                        Button { isAdding = true } label: { chip("Add", "plus", isOn: false) }
+                            .disabled(isFull)
+                            .opacity(isFull ? 0.4 : 1)
+                            .accessibilityLabel("Add an effect")
+                    }
                     ForEach(layers) { layer in
                         let isOn = layer.id == chosen?.id
                         Button { tap(layer) } label: {
@@ -119,23 +144,26 @@ struct LensTool: View {
                 ChoiceButton(name: item.rawValue, isOn: item == shownControl(layer)) { control = item }
             }
             Spacer(minLength: 0)
-            Menu { options(for: layer) } label: {
-                Image(systemName: "ellipsis.circle").font(.title3).frame(width: 40, height: 30).contentShape(.rect)
-            }
-            .accessibilityLabel("Layer options")
+            menu(of: layer)
         }
         .buttonStyle(.plain)
         .padding(.horizontal, 10)
     }
 
-    @ViewBuilder private func setting(of layer: LensLayer) -> some View {
-        let control = shownControl(layer)
+    private func menu(of layer: LensLayer) -> some View {
+        Menu { options(for: layer) } label: {
+            Image(systemName: "ellipsis.circle").font(.title3).frame(width: 40, height: 30).contentShape(.rect)
+        }
+        .accessibilityLabel("Layer options")
+    }
+
+    @ViewBuilder private func setting(_ control: LensLayer.Control, of layer: LensLayer) -> some View {
         if control == .color {
             colors(of: layer)
         } else {
             LabeledSlider(
                 model: model, name: control.rawValue, path: \.lens[layer.id, control], range: control == .turn ? -180...180 : 0...1,
-                unit: control == .turn ? "°" : "", usual: control.usual, canPause: control == .strength
+                unit: control == .turn ? "°" : "", usual: control.usual, canPause: control == .strength, showsName: isPanel
             )
             // Each slider remembers how it was touched.
             .id("\(layer.id) \(control.rawValue)")
@@ -230,6 +258,7 @@ struct LensTool: View {
 /// Every effect, shown on the photo itself.
 private struct LensPicker: View {
     let model: EditorModel
+    var isPanel = false
     let picked: (LensLayer.Kind) -> Void
     @Environment(\.dismiss) private var dismiss
     @AppStorage("lensFavorites") private var favorites = LensFavorites()
@@ -244,45 +273,56 @@ private struct LensPicker: View {
     }
 
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 22) {
-                    if search.isEmpty {
-                        if !favorites.kinds.isEmpty {
-                            TileSection(title: "Favorites") {
-                                ForEach(favorites.kinds) { kind in
-                                    tile(kind, inFavorites: true)
-                                        .modifier(FavoriteDrag(item: kind, name: kind.name.translated, items: $favorites.kinds, dragged: $dragged))
-                                }
-                            }
+        Group {
+            if isPanel {
+                list
+            } else {
+                NavigationStack {
+                    list
+                        // At the top: on iOS 27, with the field floating at the bottom, the list takes no taps once the sheet has grown.
+                        .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search effects")
+                        .navigationTitle("Add an effect")
+                        .navigationBarTitleDisplayMode(.inline)
+                        .toolbar {
+                            ToolbarItem(placement: .cancellationAction) { Button("Close", role: .close) { dismiss() } }
                         }
-                        ForEach(LensLayer.Group.allCases) { group in
-                            TileSection(title: group.rawValue) { ForEach(group.kinds) { kind in tile(kind) } }
-                        }
-                    } else if found.isEmpty {
-                        ContentUnavailableView.search(text: search)
-                    } else {
-                        TileSection(title: "Effects") { ForEach(found) { kind in tile(kind) } }
-                    }
                 }
-                .padding(.vertical)
-            }
-            // At the top: on iOS 27, with the field floating at the bottom, the list takes no taps once the sheet has grown.
-            .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search effects")
-            .navigationTitle("Add an effect")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Close", role: .close) { dismiss() } }
+                .presentationDetents([.medium, .large])
             }
         }
-        .presentationDetents([.medium, .large])
-        .task { await model.loadLensSamples() }
+        .task(id: model.phase) { await model.loadLensSamples() }
+    }
+
+    private var list: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 22) {
+                if search.isEmpty {
+                    if !favorites.kinds.isEmpty {
+                        TileSection(title: "Favorites") {
+                            ForEach(favorites.kinds) { kind in
+                                tile(kind, inFavorites: true)
+                                    .modifier(FavoriteDrag(item: kind, name: kind.name.translated, items: $favorites.kinds, dragged: $dragged))
+                            }
+                        }
+                    }
+                    ForEach(LensLayer.Group.allCases) { group in
+                        TileSection(title: group.rawValue) { ForEach(group.kinds) { kind in tile(kind) } }
+                    }
+                } else if found.isEmpty {
+                    ContentUnavailableView.search(text: search)
+                } else {
+                    TileSection(title: "Effects") { ForEach(found) { kind in tile(kind) } }
+                }
+            }
+            .padding(.vertical)
+        }
     }
 
     private func tile(_ kind: LensLayer.Kind, inFavorites: Bool = false) -> some View {
         Button {
             picked(kind)
-            dismiss()
+            // A panel stays, and closing it here would close the editor.
+            if !isPanel { dismiss() }
         } label: {
             PhotoTile(name: kind.name, symbol: kind.symbol, sample: model.lensSamples[kind], isFavorite: favorites.kinds.contains(kind))
         }

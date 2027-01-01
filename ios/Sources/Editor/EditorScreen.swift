@@ -24,6 +24,7 @@ struct EditorScreen: View {
     @State private var channel = CurveChannel.all
     @State private var saves = 0
     @Environment(EditClipboard.self) private var clipboard
+    @Environment(\.isWide) private var isWide
 
     enum Tool: String, CaseIterable {
         case looks = "Looks", adjust = "Adjust", effects = "Effects", lens = "Lens", crop = "Crop", frame = "Frame"
@@ -59,6 +60,12 @@ struct EditorScreen: View {
             Group {
                 if case .failed(let text) = model.phase {
                     ContentUnavailableView("Can't edit this photo", systemImage: "photo.badge.exclamationmark", description: Text(text))
+                } else if isWide {
+                    Halves {
+                        photo.safeAreaInset(edge: .top, spacing: 0) { if model.isMany { PhotoStrip(model: model) } }
+                    } second: { isBelow, bar in
+                        panel(isBelow: isBelow, bar: bar)
+                    }
                 } else {
                     photo.overlay(alignment: .bottom) { curve }
                         .safeAreaInset(edge: .top, spacing: 0) { if model.isMany { PhotoStrip(model: model) } }
@@ -154,17 +161,21 @@ struct EditorScreen: View {
             if model.phase == .saving {
                 ProgressView()
             } else if model.isMany {
-                Button("Save") {
+                Button {
                     saves += 1
                     savedMany(model.edits)
                     dismiss()
+                } label: {
+                    NamedLabel(name: "Save", symbol: "checkmark")
                 }
                 .buttonStyle(.glassProminent)
                 .disabled(model.phase != .ready || model.isSwitching || !model.hasChanges)
             } else {
-                Menu("Save") {
+                Menu {
                     Button("Save to this photo", systemImage: "checkmark") { finish { await model.save(asCopy: false) } }
                     Button("Save as a copy", systemImage: "plus.square.on.square") { finish { await model.save(asCopy: true) } }
+                } label: {
+                    NamedLabel(name: "Save", symbol: "checkmark")
                 }
                 .buttonStyle(.glassProminent)
                 .disabled(model.phase != .ready || !model.hasChanges)
@@ -214,7 +225,8 @@ struct EditorScreen: View {
         )
     }
 
-    private var isOnCurves: Bool { tool == .adjust && showsCurves && model.phase == .ready }
+    /// On a wide display the curve has its own place.
+    private var isOnCurves: Bool { !isWide && tool == .adjust && showsCurves && model.phase == .ready }
 
     /// Reaches behind the buttons and tools, where a zoomed photo and the cut-off part show.
     private var photo: some View {
@@ -251,6 +263,33 @@ struct EditorScreen: View {
         // A black frame would have no visible edge on black.
         .background(model.edit.frame.color == .black && !model.isCropping ? Color(white: 0.2) : .black)
         .animation(.easeInOut(duration: 0.2), value: model.edit.frame.color)
+    }
+
+    /// The chosen tool with everything it has, beside the photo or below it. With a bar at the side, the tools go there too, below the buttons.
+    private func panel(isBelow: Bool, bar: Double) -> some View {
+        let isAtSide = !isBelow && bar >= 60
+        return VStack(spacing: 8) {
+            Group {
+                switch tool {
+                case .looks: LookPicker(model: model, isPanel: true)
+                case .adjust: AdjustPanel(model: model, settings: Setting.adjust, channel: $channel, isBelow: isBelow)
+                case .effects: AdjustPanel(model: model, settings: Setting.effects, isBelow: isBelow).id(tool)
+                case .lens: LensTool(model: model, picked: $layer, isFree: $isLensFree, control: $lensControl, chosen: chosenLayer, isPanel: true)
+                case .crop: CropTool(model: model, crop: $model.edit.crop, isFree: Binding { cropsFreely } set: { isFreeCrop = $0 }, isPanel: true)
+                case .frame: FrameTool(frame: $model.edit.frame, caption: model.caption)
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            if !isAtSide { ToolBar(tool: $tool).padding(.horizontal, 12).padding(.bottom, 4) }
+        }
+        .padding(.top, 12)
+        // Nothing to touch lies on the fold.
+        .padding(isBelow ? .top : .leading, 8)
+        .background { Color.black.ignoresSafeArea() }
+        .overlay(alignment: .bottomTrailing) {
+            if isAtSide { ToolBar(tool: $tool, isVertical: true).frame(width: 60).offset(x: (bar + 60) / 2).padding(.bottom, 8) }
+        }
+        .disabled(model.phase != .ready || model.isSwitching)
     }
 
     private var tools: some View {
@@ -339,12 +378,14 @@ private struct PhotoStrip: View {
 /// The tools in a floating glass bar, as in Photos. Tap one, or drag the shape behind the chosen one.
 private struct ToolBar: View {
     @Binding var tool: EditorScreen.Tool
+    var isVertical = false
     /// Where the finger is while it drags the shape. Nil the rest of the time, also when the system takes the touch away.
     @GestureState(resetTransaction: Transaction(animation: .snappy)) private var finger: CGFloat?
-    @State private var width: CGFloat = 0
+    /// Along the bar.
+    @State private var length: CGFloat = 0
 
     private let tools = EditorScreen.Tool.allCases
-    private var share: CGFloat { width / CGFloat(tools.count) }
+    private var share: CGFloat { length / CGFloat(tools.count) }
 
     private func picked(at place: CGFloat) -> EditorScreen.Tool {
         guard share > 0 else { return tool }
@@ -353,13 +394,15 @@ private struct ToolBar: View {
 
     var body: some View {
         let shown = finger.map(picked(at:)) ?? tool
-        HStack(spacing: 0) {
+        let layout = isVertical ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))
+        let place = finger.map { min(max($0 - share / 2, 0), length - share) } ?? share * CGFloat(tools.firstIndex(of: tool) ?? 0)
+        layout {
             ForEach(tools, id: \.self) { item in
                 let isOn = item == shown
                 Button { withAnimation(.snappy) { tool = item } } label: {
                     VStack(spacing: 1) {
                         Image(systemName: item.symbol).font(.system(size: 20, weight: .medium)).frame(height: 24)
-                        Text(item.rawValue.translated).font(.caption2.weight(.semibold)).lineLimit(1)
+                        Text(item.rawValue.translated).font(.caption2.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
                     }
                     .foregroundStyle(isOn ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
                     // As wide as the screen allows, so that the chosen one is a pill and not a circle.
@@ -371,20 +414,20 @@ private struct ToolBar: View {
                 .accessibilityAddTraits(isOn ? .isSelected : [])
             }
         }
-        .background(alignment: .leading) {
+        .background(alignment: isVertical ? .top : .leading) {
             Capsule().fill(.fill.secondary)
-                .frame(width: share)
+                .frame(width: isVertical ? nil : share, height: isVertical ? share : nil)
                 .scaleEffect(finger == nil ? 1 : 1.08)
-                .offset(x: finger.map { min(max($0 - share / 2, 0), width - share) } ?? share * CGFloat(tools.firstIndex(of: tool) ?? 0))
+                .offset(x: isVertical ? 0 : place, y: isVertical ? place : 0)
         }
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        .onGeometryChange(for: CGFloat.self) { isVertical ? $0.size.height : $0.size.width } action: { length = $0 }
         .highPriorityGesture(DragGesture(minimumDistance: 6)
             .updating($finger) { drag, finger, transaction in
                 transaction.animation = .snappy(duration: 0.15)
-                finger = drag.location.x
+                finger = isVertical ? drag.location.y : drag.location.x
             }
             // The tool changes when the finger lets go, as in Apple's bars.
-            .onEnded { drag in withAnimation(.snappy) { tool = picked(at: drag.location.x) } })
+            .onEnded { drag in withAnimation(.snappy) { tool = picked(at: isVertical ? drag.location.y : drag.location.x) } })
         .sensoryFeedback(.selection, trigger: shown)
         .padding(4)
         .glassEffect(.regular.interactive(), in: .capsule)
@@ -493,6 +536,49 @@ private struct Setting: Identifiable {
     ]
 }
 
+/// Every slider of a tool at once, for a wide display. With curves, the curve stays in sight while the sliders scroll.
+private struct AdjustPanel: View {
+    let model: EditorModel
+    let settings: [Setting]
+    /// Nil for tools without curves.
+    var channel: Binding<CurveChannel>?
+    /// Low and wide, so the curve is beside the sliders.
+    let isBelow: Bool
+
+    var body: some View {
+        let layout = isBelow ? AnyLayout(HStackLayout(alignment: .top, spacing: 0)) : AnyLayout(VStackLayout(spacing: 10))
+        layout {
+            if let channel {
+                VStack(spacing: 8) {
+                    CurveGraph(
+                        curve: Binding { model.edit[keyPath: channel.wrappedValue.path] } set: { model.edit[keyPath: channel.wrappedValue.path] = $0 },
+                        channel: channel.wrappedValue, scale: 1, height: 210
+                    )
+                    .padding(.horizontal)
+                    CurveChannels(edit: model.edit, channel: channel) { model.edit[keyPath: channel.wrappedValue.path] = Curve() }
+                }
+            }
+            ScrollView {
+                VStack(spacing: 4) {
+                    if channel != nil { AutoSlider(model: model, showsName: true) }
+                    ForEach(settings) { LabeledSlider(model: model, name: $0.name, path: $0.path, range: $0.range, showsName: true) }
+                }
+                .padding(.bottom)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+        }
+    }
+}
+
+/// The name of a slider in a list of them.
+private struct SliderName: View {
+    let name: String
+
+    var body: some View {
+        Text(name.translated).font(.subheadline).lineLimit(1).minimumScaleFactor(0.75).frame(width: 92, alignment: .leading).accessibilityHidden(true)
+    }
+}
+
 private struct AdjustTool: View {
     let model: EditorModel
     let settings: [Setting]
@@ -582,6 +668,7 @@ private struct AdjustTool: View {
 /// How much of Auto is used. In the middle is what it found best.
 private struct AutoSlider: View {
     let model: EditorModel
+    var showsName = false
     @State private var isTouched = false
 
     private static let magnet = Magnet(range: 0...2, usual: 1)
@@ -589,6 +676,7 @@ private struct AutoSlider: View {
 
     var body: some View {
         HStack(spacing: 14) {
+            if showsName { SliderName(name: "Auto") }
             Slider(value: Binding { Self.magnet.place(of: amount) } set: { model.setAuto(Self.magnet.value(at: $0)) }, in: 0...2) {
                 Text("Auto")
             } onEditingChanged: { isTouched = $0 }
@@ -599,7 +687,7 @@ private struct AutoSlider: View {
                 .frame(width: 48, alignment: .trailing)
                 .accessibilityLabel("Set \("Auto".translated) back")
         }
-        .frame(height: 32)
+        .frame(height: showsName ? 40 : 32)
         .padding(.horizontal)
     }
 }
@@ -608,6 +696,8 @@ private struct CropTool: View {
     let model: EditorModel
     @Binding var crop: Crop
     @Binding var isFree: Bool
+    /// With room for all three sliders.
+    var isPanel = false
     @State private var slant = Slant.straighten
 
     private enum Slant: String, CaseIterable {
@@ -650,15 +740,15 @@ private struct CropTool: View {
                 .padding(.horizontal, 10)
             }
             .scrollIndicators(.hidden)
-            HStack(spacing: 2) {
-                ForEach(Slant.allCases, id: \.self) { item in
-                    ChoiceButton(name: item.rawValue, symbol: item.symbol, isOn: slant == item) { slant = item }
-                }
-            }
-            if slant == .straighten {
-                LabeledSlider(model: model, name: slant.rawValue, path: slant.path, range: -20...20, unit: "°")
+            if isPanel {
+                ForEach(Slant.allCases, id: \.self) { slider($0) }
             } else {
-                LabeledSlider(model: model, name: slant.rawValue, path: slant.path, range: -1...1)
+                HStack(spacing: 2) {
+                    ForEach(Slant.allCases, id: \.self) { item in
+                        ChoiceButton(name: item.rawValue, symbol: item.symbol, isOn: slant == item) { slant = item }
+                    }
+                }
+                slider(slant)
             }
         }
         .sensoryFeedback(.impact(weight: .light), trigger: crop.turns)
@@ -666,6 +756,11 @@ private struct CropTool: View {
         .sensoryFeedback(.selection, trigger: isFree)
         // Dragging the edges changes the shape all the time, and has its own feedback.
         .sensoryFeedback(.selection, trigger: crop.aspect) { _, _ in !isFree }
+    }
+
+    private func slider(_ slant: Slant) -> some View {
+        let isAngle = slant == .straighten
+        return LabeledSlider(model: model, name: slant.rawValue, path: slant.path, range: isAngle ? -20...20 : -1...1, unit: isAngle ? "°" : "", showsName: isPanel)
     }
 
     private func pick(_ aspect: Double?) {
@@ -725,6 +820,8 @@ struct LabeledSlider: View {
     var usual = 0.0
     /// Whether a double tap turns it off. Otherwise that sets it back.
     var canPause = true
+    /// In a list of sliders, which all look the same.
+    var showsName = false
 
     /// Tapping nudges a slider a little. These undo that when it was a double tap.
     @State private var touched: (value: Double, at: Date)?
@@ -769,6 +866,7 @@ struct LabeledSlider: View {
 
     var body: some View {
         HStack(spacing: 14) {
+            if showsName { SliderName(name: name) }
             Slider(value: Binding { held ?? magnet.place(of: model.edit[keyPath: path]) } set: {
                 if isTouched { held = $0 }
                 slide(to: magnet.value(at: $0))
@@ -796,7 +894,7 @@ struct LabeledSlider: View {
                 .frame(width: 48, alignment: .trailing)
                 .accessibilityLabel(isPaused ? "Turn \(name.translated) on" : "Set \(name.translated) back")
         }
-        .frame(height: 32)
+        .frame(height: showsName ? 40 : 32)
         .padding(.horizontal)
     }
 }

@@ -7,9 +7,12 @@ struct ViewerScreen: View {
     let model: GalleryModel
     @State private var current: String?
     @State private var showsInfo = false
+    private let start: Shot
+    /// Next to the grid, whose bar has the buttons.
+    private let isBeside: Bool
 
-    init(model: GalleryModel, start: Shot) {
-        self.model = model
+    init(model: GalleryModel, start: Shot, isBeside: Bool = false) {
+        (self.model, self.start, self.isBeside) = (model, start, isBeside)
         _current = State(initialValue: start.id)
     }
 
@@ -17,6 +20,25 @@ struct ViewerScreen: View {
     private var shot: Shot? { shots.first { $0.id == current } }
 
     var body: some View {
+        if isBeside {
+            pages.toolbar {
+                ToolbarItem(placement: .topBarLeading) { Button("Close photo", systemImage: "sidebar.right") { model.opened = nil } }
+                ToolbarItem(placement: .topBarTrailing) { details }
+            }
+        } else {
+            pages
+                .navigationTitle(shot?.date?.formatted(.dateTime.day().month().hour().minute()) ?? shot?.name ?? "")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar { details }
+                .toolbarVisibility(.hidden, for: .tabBar)
+        }
+    }
+
+    private var details: some View {
+        Button("Photo details", systemImage: "info.circle") { showsInfo.toggle() }
+    }
+
+    private var pages: some View {
         PagedPhotos(ids: shots.map(\.id), current: $current, showsDetails: $showsInfo) { id in
             if let shot = shots.first(where: { $0.id == id }) {
                 ShotPage(model: model, shot: shot, isCurrent: id == current)
@@ -25,14 +47,14 @@ struct ViewerScreen: View {
             if let shot { PhotoDetails(file: rows(of: shot), details: model.details[shot.id]) }
         }
         .safeAreaInset(edge: .bottom) {
-            DownloadBar(model: model, shots: shot.map { [$0] } ?? [])
+            // Beside the grid, a download and its message show there.
+            if !isBeside || model.transfer == nil && model.listed == nil && model.notice == nil && !model.isSelecting {
+                DownloadBar(model: model, shots: shot.map { [$0] } ?? [])
+            }
         }
-        .navigationTitle(shot?.date?.formatted(.dateTime.day().month().hour().minute()) ?? shot?.name ?? "")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            Button("Photo details", systemImage: "info.circle") { showsInfo.toggle() }
-        }
-        .toolbarVisibility(.hidden, for: .tabBar)
+        // The open photo is the one to go on with when the phone is folded or opened.
+        .onChange(of: current) { if let shot { model.opened = shot } }
+        .onChange(of: start.id) { current = start.id }
     }
 
     private func rows(of shot: Shot) -> [(name: String, value: String)] {

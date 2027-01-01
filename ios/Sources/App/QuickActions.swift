@@ -90,6 +90,12 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         configuration.delegateClass = SceneDelegate.self
         return configuration
     }
+
+    /// Upright, except on a display with room for two things at once.
+    func application(_ application: UIApplication, supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask {
+        guard let traits = window?.traitCollection, traits.horizontalSizeClass == .regular, traits.verticalSizeClass == .regular else { return .portrait }
+        return .allButUpsideDown
+    }
 }
 
 final class SceneDelegate: NSObject, UIWindowSceneDelegate {

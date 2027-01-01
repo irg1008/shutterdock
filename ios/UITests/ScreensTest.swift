@@ -1746,6 +1746,47 @@ final class ScreensTest: XCTestCase {
         shot("readme-cameras")
     }
 
+    /// Pictures of every screen on an iPhone Duo. By hand, with "iPhone Duo" as the phone.
+    func testReadmeDuo() throws {
+        let sides = ["tall": UIDeviceOrientation.portrait, "wide": .landscapeLeft]
+        func both(_ name: String) {
+            for (side, turned) in sides.sorted(by: { $0.key < $1.key }) {
+                XCUIDevice.shared.orientation = turned
+                Thread.sleep(forTimeInterval: 4)
+                shot("duo-\(name)-\(side)")
+            }
+        }
+        app.launch()
+        XCTAssert(app.buttons["Connect to Nikon"].waitForExistence(timeout: 30))
+        both("1-cameras")
+        app.buttons["Connect to Nikon"].tap()
+        XCTAssert(photo("DSC_0774").waitForExistence(timeout: 30))
+        both("2-gallery")
+        photo("DSC_0774").tap()
+        let download = app.buttons["Download"]
+        XCTAssert(download.waitForExistence(timeout: 20))
+        Thread.sleep(forTimeInterval: 5)
+        both("3-gallery-photo")
+        download.tap()
+        allowPhotos()
+        XCTAssert(app.staticTexts.matching(NSPredicate(format: "label CONTAINS '1 photo saved'")).firstMatch.waitForExistence(timeout: 180))
+        shot("duo-3-saved")
+        (app.tabBars.buttons["Library"].exists ? app.tabBars.buttons["Library"] : app.buttons["Library"].firstMatch).tap()
+        XCTAssert(photos.firstMatch.waitForExistence(timeout: 20))
+        both("4-library")
+        photos.firstMatch.tap()
+        XCTAssert(app.buttons["Edit"].waitForExistence(timeout: 20))
+        both("5-photo")
+        app.buttons["Edit"].tap()
+        for tool in ["Looks", "Adjust", "Effects", "Lens", "Crop", "Frame"] {
+            XCTAssert(app.buttons[tool].firstMatch.waitForExistence(timeout: 20))
+            app.buttons[tool].firstMatch.tap()
+            Thread.sleep(forTimeInterval: tool == "Looks" || tool == "Lens" ? 12 : 2)
+            both("6-\(tool)")
+        }
+        print(app.debugDescription)
+    }
+
     /// Measures, and isn't part of the usual run: from the tap to the first picture on screen, next to one of Apple's apps.
     func testLaunchTime() {
         app.launchArguments = []
