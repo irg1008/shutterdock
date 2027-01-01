@@ -17,18 +17,34 @@ if ! xcrun simctl list runtimes | grep -q "$buying"; then
   for test in "${all[@]}"; do [ "$test" = testPro ] && echo "testPro runs on another Mac" || set -- "$@" "$test"; done
 fi
 
-# Gives the app the size that testReadmeDuo writes down. A session ends with the app, so a new size that isn't taken starts another one.
+# No script can unfold the iPhone Duo of the simulator. Instead, testReadmeDuo asks for a size in /tmp/duo-ask ("951x669 name", or "closed name")
+# and gets a picture of each display, since Xcode's own only shows the closed one. The name in /tmp/duo-done is the answer.
 unfold() {
-  local size last="" session=""
-  rm -f /tmp/duo-size
+  local ask size name last="" session="" screen
+  rm -f /tmp/duo-ask /tmp/duo-done
   while sleep 0.5; do
-    size=$(cat /tmp/duo-size 2> /dev/null)
-    [ -z "$size" ] || [ "$size" = "$last" ] && continue
-    last=$size
-    xcrun devicectl device appResize set --device "$1" --preferred-size "${size% *}" > /dev/null 2>&1 && continue
-    [ -n "$session" ] && kill "$session" 2> /dev/null
-    xcrun devicectl device appResize start --device "$1" --preferred-size "${size% *}" >> /tmp/unfold.log 2>&1 &
-    session=$!
+    ask=$(cat /tmp/duo-ask 2> /dev/null)
+    [ -z "$ask" ] || [ "$ask" = "$last" ] && continue
+    last=$ask size=${ask% *} name=${ask#* }
+    if [ "$size" = closed ]; then
+      [ -n "$session" ] && kill -INT "$session" 2> /dev/null; session=""
+      sleep 3
+    else
+      if ! limited 30 xcrun devicectl device appResize set --device "$1" --preferred-size "$size" > /dev/null 2>&1; then
+        [ -n "$session" ] && kill -INT "$session" 2> /dev/null
+        : > /tmp/session.log
+        xcrun devicectl device appResize start --device "$1" --preferred-size "$size" >> /tmp/session.log 2>&1 &
+        session=$!
+        for _ in $(seq 90); do grep -q "Session active" /tmp/session.log && break; sleep 1; done
+        sed "s/^/$name: /" /tmp/session.log >> /tmp/unfold.log
+        xcrun simctl io "$1" enumerate > "screenshots/testReadmeDuo/displays-$name.txt" 2>&1
+      fi
+      sleep 4
+      for screen in $(xcrun simctl io "$1" enumerate 2> /dev/null | sed -n 's/.*Screen ID: //p' | sort -u); do
+        limited 20 xcrun simctl io "$1" screenshot --display="$screen" "screenshots/testReadmeDuo/$name-display$screen.png" > /dev/null 2>&1
+      done
+    fi
+    echo "$name" > /tmp/duo-done
   done
 }
 
@@ -70,11 +86,12 @@ run() {
   walk() {
     rm -rf "$name.xcresult"
     # Xcode sometimes hangs for good. The longest test takes 10 minutes.
-    (sleep $((600 + 600 * $#)); echo "$name hung and was stopped"; pkill -f "resultBundlePath $name.xcresult") &
+    local most=900; [ "$name" = testReadmeDuo ] && most=2100
+    (sleep $((most + 300 + 600 * ($# - 1))); echo "$name hung and was stopped"; pkill -f "resultBundlePath $name.xcresult") &
     limit=$!
     xcodebuild test-without-building -quiet -testProductsPath ScreensTest.xctestproducts \
       -destination "id=$device" -resultBundlePath "$name.xcresult" \
-      -test-timeouts-enabled YES -maximum-test-execution-time-allowance 900 -default-test-execution-time-allowance 900 \
+      -test-timeouts-enabled YES -maximum-test-execution-time-allowance $most -default-test-execution-time-allowance $most \
       "${@/#/-only-testing:SunpierUITests/ScreensTest/}" > "/tmp/$name.log" 2>&1
     # Not through a pipe: what a stopped Xcode leaves behind would keep that open, and this waiting.
     cat "/tmp/$name.log"
@@ -117,7 +134,7 @@ run() {
   kill "$fakes" "$watcher" "$unfolder" 2> /dev/null; wait "$fakes" "$watcher" "$unfolder" 2> /dev/null
   pkill -f "appResize start"
   xcrun simctl delete "$device"
-  cat /tmp/fakes.log /tmp/unfold.log 2> /dev/null
+  cat /tmp/fakes.log /tmp/unfold.log /tmp/duo-windows 2> /dev/null
   echo "::endgroup::"
   echo "$* took $((SECONDS - start)) s"
 }

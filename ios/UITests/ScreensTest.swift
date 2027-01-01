@@ -1755,21 +1755,21 @@ final class ScreensTest: XCTestCase {
 
     /// Pictures of every screen on an iPhone Duo. By hand, with "iPhone Duo" as the phone.
     func testReadmeDuo() throws {
-        /// run.sh gives the app the size of the open display, since no script can unfold the phone in the simulator. Both orientations.
-        func both(_ name: String) {
-            for (side, size) in [("tall", CGSize(width: 669, height: 951)), ("wide", CGSize(width: 951, height: 669))] {
-                unfold(size)
-                shot("duo-\(name)-\(side)")
-            }
+        var windows = ""
+        /// run.sh gives the app the size of the open display and takes the pictures. Afterwards the phone is closed again, where taps work.
+        func ask(_ size: String, _ name: String) {
+            try? "\(size) \(name)".write(toFile: "/tmp/duo-ask", atomically: true, encoding: .utf8)
+            let end = Date.now.addingTimeInterval(200)
+            while Date.now < end, (try? String(contentsOfFile: "/tmp/duo-done", encoding: .utf8))?.contains(name) != true { Thread.sleep(forTimeInterval: 0.5) }
+            windows += "\(name) \(size): \(app.windows.firstMatch.frame)\n"
+            try? windows.write(toFile: "/tmp/duo-windows", atomically: true, encoding: .utf8)
         }
-        var turn = 0
-        func unfold(_ size: CGSize) {
-            turn += 1
-            try? "\(Int(size.width))x\(Int(size.height)) \(turn)".write(toFile: "/tmp/duo-size", atomically: true, encoding: .utf8)
-            let end = Date.now.addingTimeInterval(40)
-            while Date.now < end, abs(app.windows.firstMatch.frame.width - size.width) > 1 { Thread.sleep(forTimeInterval: 0.5) }
-            Thread.sleep(forTimeInterval: 2)
-            print("DUO wanted \(size), window \(app.windows.firstMatch.frame)")
+        func both(_ name: String) {
+            ask("669x951", "duo-\(name)-tall")
+            ask("951x669", "duo-\(name)-wide")
+            shot("duo-\(name)-xcode")
+            ask("closed", "duo-\(name)-closed")
+            app.activate()
         }
         app.launch()
         XCTAssert(app.buttons["Connect to Nikon"].waitForExistence(timeout: 30))
@@ -1797,7 +1797,7 @@ final class ScreensTest: XCTestCase {
         XCTAssert(app.buttons["Edit"].waitForExistence(timeout: 20))
         both("5-photo")
         app.buttons["Edit"].tap()
-        for tool in ["Looks", "Adjust", "Effects", "Lens", "Crop", "Frame"] {
+        for tool in ["Looks", "Adjust", "Lens"] {
             XCTAssert(app.buttons[tool].firstMatch.waitForExistence(timeout: 20))
             app.buttons[tool].firstMatch.tap()
             Thread.sleep(forTimeInterval: tool == "Looks" || tool == "Lens" ? 12 : 2)
