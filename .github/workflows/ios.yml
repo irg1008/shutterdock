@@ -179,7 +179,7 @@ jobs:
           "testEditAndShare testGalleryTouches testEditingMany testVideo testCurvesAndPasting",
           "testX30DownloadAndLibrary testLensEffects testIPhonePhotos testAlbumName testAppIcon testRawCameras",
           "testEmptyingACamera testLooks testSharedFromPhotos testGetAllNew testPullingUpDetails testLite",
-          "testDroppingOnAlbums testWidgets testSmallWidgetAndControl testAddingBrands testCamerasOfABrand testFreeCrop testSpanish testUnreachableCamera testShowDownloads testSwipingDuringADownload testLostConnection"]') }}
+          "testDroppingOnAlbums testWidgets testSmallWidgetAndControl testAddingBrands testOpeningLuts testCamerasOfABrand testFreeCrop testSpanish testUnreachableCamera testShowDownloads testSwipingDuringADownload testLostConnection"]') }}
     timeout-minutes: 70
     steps:
       - uses: actions/checkout@v7

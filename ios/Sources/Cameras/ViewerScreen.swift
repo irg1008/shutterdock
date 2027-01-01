@@ -421,7 +421,9 @@ struct ZoomableImage: UIViewRepresentable {
         @available(*, unavailable) required init?(coder: NSCoder) { fatalError("Not used") }
 
         func show(_ image: UIImage?) {
-            if imageView.image !== image { imageView.image = image }
+            guard imageView.image !== image else { return }
+            imageView.image = image
+            holdPhoto()
         }
 
         override func layoutSubviews() {
@@ -435,7 +437,14 @@ struct ZoomableImage: UIViewRepresentable {
 
         func viewForZooming(in scrollView: UIScrollView) -> UIView? { imageView }
 
+        /// A zoomed photo moves up to its edges, not into the empty room around it.
+        private func holdPhoto() {
+            let spare = ZoomRoom.spare(photo: imageView.image?.size ?? .zero, screen: bounds.size, zoom: zoomScale)
+            contentInset = UIEdgeInsets(top: -spare.height, left: -spare.width, bottom: -spare.height, right: -spare.width)
+        }
+
         func scrollViewDidZoom(_ scrollView: UIScrollView) {
+            holdPhoto()
             guard wasZoomed != (zoomScale > 1) else { return }
             wasZoomed.toggle()
             zoomed(wasZoomed)
@@ -445,7 +454,11 @@ struct ZoomableImage: UIViewRepresentable {
             if zoomScale > 1 { return setZoomScale(1, animated: true) }
             let point = tap.location(in: imageView)
             let size = CGSize(width: bounds.width / 3, height: bounds.height / 3)
-            zoom(to: CGRect(x: point.x - size.width / 2, y: point.y - size.height / 2, width: size.width, height: size.height), animated: true)
+            // Near an edge, or on the empty room beside the photo, it goes as far as a finger could move it.
+            let spare = ZoomRoom.spare(photo: imageView.image?.size ?? .zero, screen: bounds.size, zoom: 3)
+            func held(_ place: Double, _ length: Double, _ spare: Double) -> Double { min(max(place - length / 6, spare / 3), (length * 2 - spare) / 3) }
+            let corner = CGPoint(x: held(point.x, bounds.width, spare.width), y: held(point.y, bounds.height, spare.height))
+            zoom(to: CGRect(origin: corner, size: size), animated: true)
         }
     }
 }

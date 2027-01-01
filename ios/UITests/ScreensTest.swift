@@ -1342,6 +1342,27 @@ final class ScreensTest: XCTestCase {
         wait(for: [expectation(for: NSPredicate(format: "count == 3"), evaluatedWith: photos)], timeout: 20)
     }
 
+    /// A LUT from Files or another app, and one that isn't a LUT.
+    func testOpeningLuts() throws {
+        app.launch()
+        XCTAssert(app.tabBars.buttons["Library"].waitForExistence(timeout: 20))
+        let folder = FileManager.default.temporaryDirectory
+        let corners = [0, 1].flatMap { b in [0, 1].flatMap { g in [0, 1].map { r in "\(r) \(g) \(b)" } } }
+        let good = folder.appending(path: "Harbor.cube"), bad = folder.appending(path: "Broken.cube")
+        try (["LUT_3D_SIZE 2"] + corners).joined(separator: "\n").write(to: good, atomically: true, encoding: .utf8)
+        try "LUT_3D_SIZE 2\n0 0 0".write(to: bad, atomically: true, encoding: .utf8)
+        app.open(good)
+        XCTAssert(app.alerts["Looks"].waitForExistence(timeout: 30))
+        XCTAssert(app.alerts.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Looks added: 1'")).firstMatch.exists)
+        shot("113-lut-from-files")
+        // With the message still open, the next one joins it.
+        app.open(bad)
+        XCTAssert(app.alerts.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Broken.cube'")).firstMatch.waitForExistence(timeout: 30))
+        shot("114-lut-broken")
+        app.alerts.buttons["OK"].tap()
+        XCTAssert(app.alerts["Looks"].waitForNonExistence(timeout: 10))
+    }
+
     /// From the Share menu of Apple Photos. The photo opens here, without a second copy of it.
     func testSharedFromPhotos() {
         app.launchArguments = []

@@ -95,7 +95,29 @@ final class LookStore {
         // Some programs write names in older encodings.
         let text = String(data: data, encoding: .utf8) ?? String(decoding: data, as: UTF8.self)
         _ = try await Task.detached { try Cube(text: text) }.value
-        return try write(text, named: file.deletingPathExtension().lastPathComponent)
+        let name = file.deletingPathExtension().lastPathComponent
+        // The same file again, so it's here already.
+        if let same = looks.first(where: { $0.name == name && $0.file != nil }), let known = same.file, (try? String(contentsOf: known, encoding: .utf8)) == text {
+            return same.id
+        }
+        return try write(text, named: name)
+    }
+
+    /// Returns the new looks' ids, and the names of files that aren't looks.
+    func importLooks(from files: [URL]) async -> (ids: [String], failed: [String]) {
+        var (ids, failed): ([String], [String]) = ([], [])
+        for file in files {
+            if let id = try? await importLook(from: file) { ids.append(id) } else { failed.append(file.lastPathComponent) }
+        }
+        return (ids, failed)
+    }
+
+    /// What to say after several, or after files from outside of the editor.
+    static func report(_ result: (ids: [String], failed: [String])) -> String {
+        var lines: [String] = []
+        if !result.ids.isEmpty { lines.append(String(localized: "Looks added: \(result.ids.count). They are in the editor, under My looks.")) }
+        if !result.failed.isEmpty { lines.append(String(localized: "Not a complete .cube LUT: \(result.failed.formatted(.list(type: .and))).")) }
+        return lines.joined(separator: "\n")
     }
 
     @discardableResult

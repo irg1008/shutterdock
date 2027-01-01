@@ -16,6 +16,9 @@ struct SunpierApp: App {
     @State private var clipboard = EditClipboard()
     @State private var pro = ProStore()
     @Environment(\.scenePhase) private var phase
+    /// The looks that files brought, and the message about them.
+    @State private var added: (ids: [String], failed: [String]) = ([], [])
+    @State private var message: UIAlertController?
     @UIApplicationDelegateAdaptor private var delegate: AppDelegate
 
     var body: some Scene {
@@ -41,12 +44,35 @@ struct SunpierApp: App {
                 case nil: break
                 }
             }
-            .onOpenURL { QuickActions.shared.open($0) }
+            .onOpenURL { link in
+                if link.isFileURL, link.pathExtension.lowercased() == "cube" { addLook(link) } else { QuickActions.shared.open(link) }
+            }
             .onChange(of: phase, initial: true) {
                 guard phase != .inactive else { return }
                 QuickActions.shared.update()
                 WidgetUpdates.setCamera(from: library.cameras)
             }
+        }
+    }
+
+    /// A LUT from Files or the Share menu. Several arrive one by one, so what is said counts all of them.
+    private func addLook(_ file: URL) {
+        Task {
+            let result = await looks.importLooks(from: [file])
+            // iOS leaves copies of shared files in the app's own folder.
+            if file.path.contains("/Documents/Inbox/") { try? FileManager.default.removeItem(at: file) }
+            added.ids += result.ids
+            added.failed += result.failed
+            let text = LookStore.report(added)
+            if let message, message.presentingViewController != nil { return message.message = text }
+            added = result
+            var top = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow?.rootViewController }.first
+            while let next = top?.presentedViewController { top = next }
+            // By hand, since an open editor or sheet would hide an alert of this screen.
+            let new = UIAlertController(title: String(localized: "Looks"), message: LookStore.report(result), preferredStyle: .alert)
+            new.addAction(UIAlertAction(title: String(localized: "OK"), style: .default))
+            message = new
+            top?.present(new, animated: true)
         }
     }
 
