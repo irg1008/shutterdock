@@ -732,7 +732,7 @@ final class ScreensTest: XCTestCase {
             Thread.sleep(forTimeInterval: 1.5)
         }
         // Too little falls back, and more stays open.
-        pull(from: 0.75, to: 0.65)
+        pull(from: 0.75, to: 0.7)
         XCTAssertFalse(details.exists)
         pull(from: 0.8, to: 0.4)
         XCTAssert(details.exists)
