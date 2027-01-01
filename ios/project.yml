@@ -26,7 +26,7 @@ targets:
       base:
         # Never change this: iOS would treat a new value as a different app and lose its data.
         PRODUCT_BUNDLE_IDENTIFIER: com.sunpier.app
-        MARKETING_VERSION: "1.1.0"
+        MARKETING_VERSION: "1.2.0"
         CURRENT_PROJECT_VERSION: "1"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
@@ -54,6 +54,17 @@ targets:
             CFBundleTypeRole: Editor
             LSHandlerRank: Alternate
             LSItemContentTypes: [public.image, public.camera-raw-image, public.movie]
+          - CFBundleTypeName: LUT
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes: [com.sunpier.cube]
+        # iOS knows no .cube files by itself.
+        UTImportedTypeDeclarations:
+          - UTTypeIdentifier: com.sunpier.cube
+            UTTypeDescription: LUT
+            UTTypeConformsTo: [public.data]
+            UTTypeTagSpecification:
+              public.filename-extension: [cube]
         LSSupportsOpeningDocumentsInPlace: true
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         NSLocalNetworkUsageDescription: Sunpier talks to your camera over the camera's own wifi.
@@ -78,7 +89,7 @@ targets:
       base:
         # Its own name at Apple, with the same group as the app: group.com.sunpier.app
         PRODUCT_BUNDLE_IDENTIFIER: com.sunpier.app.widgets
-        MARKETING_VERSION: "1.1.0"
+        MARKETING_VERSION: "1.2.0"
         CURRENT_PROJECT_VERSION: "1"
         TARGETED_DEVICE_FAMILY: "1"
         APPLICATION_EXTENSION_API_ONLY: YES

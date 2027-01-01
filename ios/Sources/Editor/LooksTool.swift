@@ -55,6 +55,8 @@ struct LooksTool: View {
             }
         }
         .sheet(isPresented: $isPicking) { LookPicker(model: model) }
+        // A file can bring one from outside while this is open.
+        .onChange(of: model.looks.looks) { Task { await model.loadSamples() } }
         .proSheet($wanted)
         .sensoryFeedback(.selection, trigger: favorites)
     }
@@ -114,8 +116,8 @@ private struct LookPicker: View {
             }
         }
         .presentationDetents([.medium, .large])
-        .fileImporter(isPresented: $isImporting, allowedContentTypes: [UTType(filenameExtension: "cube") ?? .data, .data]) {
-            if case .success(let file) = $0 { open(file) }
+        .fileImporter(isPresented: $isImporting, allowedContentTypes: [UTType(filenameExtension: "cube") ?? .data, .data], allowsMultipleSelection: true) {
+            if case .success(let files) = $0 { open(files) }
         }
         .proSheet($wanted)
         // Not an alert: over a list with a search field, iOS closes it as soon as the keyboard comes up.
@@ -134,8 +136,8 @@ private struct LookPicker: View {
             VStack(alignment: .leading, spacing: 10) {
                 Button { isNaming = true } label: { Label("Save my edit as a look", systemImage: "plus").frame(maxWidth: .infinity) }
                     .disabled(!canSave)
-                Button { isImporting = true } label: { Label("Import a LUT", systemImage: "square.and.arrow.down").frame(maxWidth: .infinity) }
-                Text("Save the light and color of this photo to use them on others, or bring a .cube file from another program.")
+                Button { isImporting = true } label: { Label("Import LUTs", systemImage: "square.and.arrow.down").frame(maxWidth: .infinity) }
+                Text("Save the light and color of this photo to use them on others, or bring .cube files from another program.")
                     .font(.footnote).foregroundStyle(.secondary)
             }
             .buttonStyle(.bordered)
@@ -163,11 +165,17 @@ private struct LookPicker: View {
         dismiss()
     }
 
-    private func open(_ file: URL) {
+    /// One is used right away. Several only join the list.
+    private func open(_ files: [URL]) {
         Task {
+            guard files.count == 1, let file = files.first else {
+                let result = await model.looks.importLooks(from: files)
+                await model.loadSamples()
+                return problem = files.isEmpty ? nil : LookStore.report(result)
+            }
             do {
                 let id = try await model.looks.importLook(from: file)
-                favorites.ids.insert(id, at: 0)
+                if !favorites.ids.contains(id) { favorites.ids.insert(id, at: 0) }
                 model.pick(id)
                 model.edit.strength = 1
                 await model.loadSamples()

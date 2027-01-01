@@ -2351,12 +2351,12 @@
         }
       }
     },
-    "Import a LUT" : {
+    "Import LUTs" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Importar un LUT"
+            "value" : "Importar LUT"
           }
         }
       }
@@ -2637,6 +2637,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Filtros"
+          }
+        }
+      }
+    },
+    "Looks added: %lld. They are in the editor, under My looks." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filtros añadidos: %lld. Están en el editor, en Mis filtros."
           }
         }
       }
@@ -4091,12 +4101,12 @@
         }
       }
     },
-    "Save the light and color of this photo to use them on others, or bring a .cube file from another program." : {
+    "Save the light and color of this photo to use them on others, or bring .cube files from another program." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Guarda la luz y el color de esta foto para usarlos en otras, o trae un archivo .cube de otro programa."
+            "value" : "Guarda la luz y el color de esta foto para usarlos en otras, o trae archivos .cube de otro programa."
           }
         }
       }
@@ -5697,6 +5707,66 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No"
+          }
+        }
+      }
+    },
+    "Not a complete .cube LUT: %@." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No es un LUT .cube completo: %@."
+          }
+        }
+      }
+    },
+    "Up to ISO 400" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hasta ISO 400"
+          }
+        }
+      }
+    },
+    "Over ISO 6400" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Más de ISO 6400"
+          }
+        }
+      }
+    },
+    "Last 7 days" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Últimos 7 días"
+          }
+        }
+      }
+    },
+    "Last 30 days" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Últimos 30 días"
+          }
+        }
+      }
+    },
+    "Date" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fecha"
           }
         }
       }

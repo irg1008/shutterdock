@@ -2,6 +2,18 @@
 
 Versions follow [semantic versioning](https://semver.org): the last number is for fixes, the middle one for new features. 1.0.0 is the first App Store version. The number in brackets inside the app is the build.
 
+## 1.2.0
+
+### Added
+
+- Import several LUTs at once. The same file twice stays one look.
+- Open a .cube file from Files, or share it to Sunpier, and it joins your looks.
+- Filter the Library by ISO and by date: the last 7 or 30 days, or a year.
+
+### Fixed
+
+- A zoomed wide photo can no longer be moved off the screen, into the empty space above and below it.
+
 ## 1.1.0
 
 ![Widgets, the button in Control Center, Show after a download, the details of a photo and soft edges](https://raw.githubusercontent.com/sunpier-app/sunpier/main/design/releases/1.1.0.png)
