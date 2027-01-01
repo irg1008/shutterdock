@@ -8,6 +8,7 @@ Versions follow [semantic versioning](https://semver.org): the last number is fo
 
 - Import several LUTs at once. The same file twice stays one look.
 - Open a .cube file from Files, or share it to Sunpier, and it joins your looks.
+- Filter the Library by ISO and by date: the last 7 or 30 days, or a year.
 
 ### Fixed
 

@@ -338,23 +338,37 @@ nonisolated enum PhotoLibrary {
         return known.merging(found) { $1 }
     }
 
-    private static let lensesKey = "lenses"
-
-    /// The lens of each photo, for those whose file names one. Every file is read only once.
+    /// The lens of each photo, for those whose file names one.
     static func lenses(of assets: [String]) async -> [String: String] {
-        var known = UserDefaults.standard.dictionary(forKey: lensesKey) as? [String: String] ?? [:]
+        await exposures(of: assets).compactMapValues { $0.lens.isEmpty ? nil : $0.lens }
+    }
+
+    /// The ISO of each photo, for those whose file names one.
+    static func isos(of assets: [String]) async -> [String: Int] { await exposures(of: assets).compactMapValues(\.iso) }
+
+    private static let exposuresKey = "exposures"
+
+    /// What files say that Photos doesn't know. Every file is read only once.
+    private static func exposures(of assets: [String]) async -> [String: Exposure] {
+        var known = UserDefaults.standard.data(forKey: exposuresKey).flatMap { try? JSONDecoder().decode([String: Exposure].self, from: $0) } ?? [:]
         var isNew = false
         for asset in assets where known[asset] == nil {
             if Task.isCancelled { break }
             let file = await beginning(of: asset)
             // Empty when iCloud can't be reached, so it's tried again later.
             if file?.isEmpty == true { continue }
-            known[asset] = file.flatMap { ShotDetails($0) }?.lens?.trimmingCharacters(in: .whitespaces) ?? ""
+            let details = file.flatMap { ShotDetails($0) }
+            known[asset] = Exposure(lens: details?.lens?.trimmingCharacters(in: .whitespaces) ?? "", iso: details?.iso)
             isNew = true
         }
-        if isNew { UserDefaults.standard.set(known, forKey: lensesKey) }
+        if isNew { UserDefaults.standard.set(try? JSONEncoder().encode(known), forKey: exposuresKey) }
         let wanted = Set(assets)
-        return known.filter { wanted.contains($0.key) && !$0.value.isEmpty }
+        return known.filter { wanted.contains($0.key) }
+    }
+
+    private struct Exposure: Codable {
+        let lens: String
+        let iso: Int?
     }
 
     /// Those that have a RAW, alone or next to a JPEG.
