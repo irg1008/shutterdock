@@ -73,8 +73,8 @@ public struct LensLayer: Codable, Equatable, Identifiable, Sendable {
         }
 
         public var controls: [Control] {
-            // The size of a swirl is that of the part it leaves alone.
-            guard isLight else { return self == .swirl ? [.strength, .size] : [.strength] }
+            // The size of a swirl and of soft edges is that of the part they leave alone.
+            guard isLight else { return self == .fringe ? [.strength] : [.strength, .size] }
             let turns: Set<Kind> = [.beams, .shafts, .sunstar, .cinema, .prism, .streaks, .lines, .cross, .rain]
             return Control.allCases.filter { $0 != .turn || turns.contains(self) }
         }
@@ -130,7 +130,7 @@ public struct LensLayer: Codable, Equatable, Identifiable, Sendable {
 
     /// Twice as large for 2.
     public mutating func grow(by factor: Double) {
-        guard factor > 0 else { return }
+        guard factor > 0, kind.controls.contains(.size) else { return }
         size = min(1, max(0, size + log(factor) / log(3) / 2))
     }
 

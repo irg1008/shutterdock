@@ -109,7 +109,7 @@ struct EditorScreen: View {
                 if chosen.kind.controls.contains(.turn) { lensControl = .turn }
                 return
             case .startsScaling:
-                lensControl = .size
+                if chosen.kind.controls.contains(.size) { lensControl = .size }
                 return
             case .turned(let degrees): edit.lens.layers[index].turn(by: degrees)
             case .scaled(let factor): edit.lens.layers[index].grow(by: factor)
@@ -731,6 +731,8 @@ struct LabeledSlider: View {
     @State private var quietUntil = Date.distantPast
     @State private var toggles = 0
     @State private var isTouched = false
+    /// Where the finger holds the knob. Moving it from there would make it hit the end, and vibrate, over and over.
+    @State private var held: Double?
 
     private var magnet: Magnet { Magnet(range: range, usual: usual) }
     private var isUsual: Bool { model.edit[keyPath: path] == usual }
@@ -744,6 +746,7 @@ struct LabeledSlider: View {
     }
 
     private func toggle() {
+        (isTouched, held) = (false, nil)
         guard canPause else {
             model.set(path, to: usual)
             (touched, quietUntil, toggles) = (nil, .now + 0.3, toggles + 1)
@@ -766,11 +769,15 @@ struct LabeledSlider: View {
 
     var body: some View {
         HStack(spacing: 14) {
-            Slider(value: Binding { magnet.place(of: model.edit[keyPath: path]) } set: { slide(to: magnet.value(at: $0)) }, in: range) {
+            Slider(value: Binding { held ?? magnet.place(of: model.edit[keyPath: path]) } set: {
+                if isTouched { held = $0 }
+                slide(to: magnet.value(at: $0))
+            }, in: range) {
                 Text(name.translated)
             } onEditingChanged: { isTouched in
                 self.isTouched = isTouched
                 guard isTouched else {
+                    held = nil
                     // The knob stops under the finger, so a new slider puts it on the usual value.
                     // Not after a tap, or while turned off, since a new slider forgets the first of two taps.
                     if isUsual, !isPaused, let touched, Date.now.timeIntervalSince(touched.at) > 0.3 { toggles += 1 }

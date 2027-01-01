@@ -574,6 +574,10 @@ struct EditTests {
             #expect(abs(color(272, 180) { $0.layers = [corner] }.x - line) < 0.02, "\(kind)")
         }
         #expect(color(272, 180) { $0 = Self.lens([.softEdges], 1) }.x < line - 0.03)
+        // The largest leaves more of the photo alone.
+        var wide = LensLayer(.softEdges)
+        (wide.strength, wide.size) = (1, 1)
+        #expect(color(272, 180) { $0.layers = [wide] }.x > color(272, 180) { $0 = Self.lens([.softEdges], 1) }.x + 0.02)
         let middle = CIImage(color: .white).cropped(to: CGRect(x: 148, y: 98, width: 4, height: 4)).composited(over: night)
         #expect(pixel(of: through(middle) { $0 = Self.lens([.swirl, .softEdges], 1) }, at: CGPoint(x: 150, y: 100)).x > 0.95)
         // Red moves out and blue moves in.

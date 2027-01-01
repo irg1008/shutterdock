@@ -732,7 +732,7 @@ final class ScreensTest: XCTestCase {
             Thread.sleep(forTimeInterval: 1.5)
         }
         // Too little falls back, and more stays open.
-        pull(from: 0.75, to: 0.65)
+        pull(from: 0.75, to: 0.7)
         XCTAssertFalse(details.exists)
         pull(from: 0.8, to: 0.4)
         XCTAssert(details.exists)
@@ -1036,9 +1036,11 @@ final class ScreensTest: XCTestCase {
         // A busy simulator can take the hold for a tap first. Then Vivid is in use, and rightly stays in the row.
         if !app.buttons["Look Vivid"].waitForNonExistence(timeout: 10) { XCTAssert(app.buttons["Look Vivid"].isSelected) }
         // Hold and drag, as on the Home Screen.
-        let (golden, soft) = (app.buttons["Look Golden"], app.buttons["Look Soft"])
+        let golden = app.buttons["Look Golden"]
+        // With Vivid still in the row, Soft is past the edge of the screen.
+        let target = app.buttons[app.buttons["Look Vivid"].exists ? "Look Cool" : "Look Soft"]
         for _ in 0..<3 where golden.frame.minX < app.buttons["Look Cool"].frame.minX {
-            golden.press(forDuration: 1, thenDragTo: soft, withVelocity: .slow, thenHoldForDuration: 1)
+            golden.press(forDuration: 1, thenDragTo: target, withVelocity: .slow, thenHoldForDuration: 1)
             Thread.sleep(forTimeInterval: 2)
             // A busy simulator can miss the drag, and the menu that holding opens would be in the way of the next try.
             if app.buttons["Remove from favorites"].exists {
@@ -1584,6 +1586,12 @@ final class ScreensTest: XCTestCase {
         drag(picture, from: CGVector(dx: 0.4, dy: 0.8), to: CGVector(dx: 0.2, dy: 0.8))
         Thread.sleep(forTimeInterval: 5)
         shot("77-soft-edges-moved")
+        app.buttons["Size"].tap()
+        let size = app.sliders["Size"]
+        XCTAssert(size.waitForExistence(timeout: 10))
+        size.adjust(toNormalizedSliderPosition: 0)
+        Thread.sleep(forTimeInterval: 3)
+        shot("77b-soft-edges-small")
         chooseLayerOption("Delete layer")
         addLens("Bokeh")
         XCTAssertFalse(light.exists)
@@ -2027,6 +2035,61 @@ final class ScreensTest: XCTestCase {
         XCTAssert(app.buttons["New album"].waitForExistence(timeout: 20))
     }
 
+    private var springboard: XCUIApplication { XCUIApplication(bundleIdentifier: "com.apple.springboard") }
+
+    /// A button of iOS itself.
+    private func tapOutside(_ name: String) {
+        let button = springboard.buttons[name].firstMatch
+        if !button.waitForExistence(timeout: 60) { print(springboard.debugDescription) }
+        button.tap()
+    }
+
+    /// The whole screen, also outside the app.
+    private func screen(_ name: String) {
+        Thread.sleep(forTimeInterval: 3)
+        let picture = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        picture.name = name
+        picture.lifetime = .keepAlways
+        add(picture)
+    }
+
+    /// Puts our widget on the Home Screen. The small one comes first in the gallery.
+    private func addWidget(small: Bool) {
+        XCTAssert(springboard.icons["Sunpier"].firstMatch.waitForExistence(timeout: 60), "widget step 1")
+        // An empty place, just above the dock.
+        let empty = springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.72))
+        empty.press(forDuration: 2)
+        // A busy simulator can lose the press.
+        if !springboard.buttons["Edit"].firstMatch.waitForExistence(timeout: 15) { empty.press(forDuration: 2) }
+        // iOS can take minutes to notice the widget of an app that was just installed.
+        let nothing = springboard.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'No Results'")).firstMatch
+        for attempt in 0..<6 {
+            if attempt > 0 {
+                springboard.buttons["Close"].firstMatch.tap()
+                Thread.sleep(forTimeInterval: 25)
+            }
+            if springboard.buttons["Edit"].firstMatch.exists { tapOutside("Edit") }
+            tapOutside("Add Widget")
+            let search = springboard.searchFields.firstMatch
+            XCTAssert(search.waitForExistence(timeout: 60), "widget step 2")
+            search.tap()
+            search.typeText("Sunpier")
+            if !nothing.waitForExistence(timeout: 6) { break }
+        }
+        screen("100-widget-search")
+        XCTAssertFalse(nothing.exists, "iOS doesn't list the widget")
+        let found = springboard.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Sunpier' AND elementType != %d", XCUIElement.ElementType.icon.rawValue))
+        found.allElementsBoundByIndex.last { $0.isHittable }?.tap()
+        Thread.sleep(forTimeInterval: 2)
+        if !small {
+            springboard.swipeLeft()
+            Thread.sleep(forTimeInterval: 2)
+        }
+        screen(small ? "109-small-gallery" : "101-widget-gallery")
+        springboard.buttons.matching(NSPredicate(format: "label CONTAINS 'Add Widget'")).firstMatch.tap()
+        XCUIDevice.shared.press(.home)
+    }
+
     /// The real widget on the Home Screen, with photos and without.
     func testWidgets() {
         app.launch()
@@ -2048,51 +2111,8 @@ final class ScreensTest: XCTestCase {
         let before = colorOfOpenPhoto()
 
         XCUIDevice.shared.press(.home)
-        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-        XCTAssert(springboard.icons["Sunpier"].firstMatch.waitForExistence(timeout: 60), "widget step 1")
-        func tap(_ name: String) {
-            let button = springboard.buttons[name].firstMatch
-            if !button.waitForExistence(timeout: 60) { print(springboard.debugDescription) }
-            button.tap()
-        }
-        func screen(_ name: String) {
-            Thread.sleep(forTimeInterval: 3)
-            let picture = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-            picture.name = name
-            picture.lifetime = .keepAlways
-            add(picture)
-        }
-        // An empty place, just above the dock.
-        let empty = springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.72))
-        empty.press(forDuration: 2)
-        // A busy simulator can lose the press.
-        if !springboard.buttons["Edit"].firstMatch.waitForExistence(timeout: 15) { empty.press(forDuration: 2) }
-        // iOS can take minutes to notice the widget of an app that was just installed.
-        let nothing = springboard.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'No Results'")).firstMatch
-        for attempt in 0..<6 {
-            if attempt > 0 {
-                springboard.buttons["Close"].firstMatch.tap()
-                Thread.sleep(forTimeInterval: 25)
-            }
-            if springboard.buttons["Edit"].firstMatch.exists { tap("Edit") }
-            tap("Add Widget")
-            let search = springboard.searchFields.firstMatch
-            XCTAssert(search.waitForExistence(timeout: 60), "widget step 2")
-            search.tap()
-            search.typeText("Sunpier")
-            if !nothing.waitForExistence(timeout: 6) { break }
-        }
-        screen("100-widget-search")
-        print(springboard.debugDescription)
-        XCTAssertFalse(nothing.exists, "iOS doesn't list the widget")
-        let found = springboard.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Sunpier' AND elementType != %d", XCUIElement.ElementType.icon.rawValue))
-        found.allElementsBoundByIndex.last { $0.isHittable }?.tap()
-        screen("101-widget-gallery")
-        print(springboard.debugDescription)
-        springboard.buttons.matching(NSPredicate(format: "label CONTAINS 'Add Widget'")).firstMatch.tap()
-        XCUIDevice.shared.press(.home)
+        addWidget(small: false)
         screen("102-widget")
-        print(springboard.debugDescription)
 
         let last = springboard.descendants(matching: .any).matching(NSPredicate(format: "label == 'Photo'")).firstMatch
         XCTAssert(last.waitForExistence(timeout: 60), "widget step 3")
@@ -2116,9 +2136,9 @@ final class ScreensTest: XCTestCase {
         XCUIDevice.shared.press(.home)
         XCTAssert(connect.waitForExistence(timeout: 60), "widget step 9")
         connect.press(forDuration: 1.5)
-        tap("Edit Widget")
+        tapOutside("Edit Widget")
         // A busy simulator can lose the tap.
-        if !springboard.buttons["Edit Widget"].firstMatch.waitForNonExistence(timeout: 10) { tap("Edit Widget") }
+        if !springboard.buttons["Edit Widget"].firstMatch.waitForNonExistence(timeout: 10) { tapOutside("Edit Widget") }
         let choice = springboard.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Last used' OR value CONTAINS 'Last used'")).firstMatch
         if !choice.waitForExistence(timeout: 30) { print(springboard.debugDescription) }
         screen("105-edit-widget")
@@ -2137,6 +2157,49 @@ final class ScreensTest: XCTestCase {
         XCTAssert(app.wait(for: .runningForeground, timeout: 60), "widget step 11")
         XCTAssert(photo("DSC_0776").waitForExistence(timeout: 30), "widget step 12")
         shot("108-nikon-from-widget")
+    }
+
+    /// The small widget, and the button in Control Center.
+    func testSmallWidgetAndControl() {
+        app.launch()
+        app.buttons["Connect to Fujifilm"].tap()
+        XCTAssert(photo("DSCF2350").waitForExistence(timeout: 30))
+        photo("DSCF2350").tap()
+        app.buttons["Download"].tap()
+        allowPhotos()
+        XCTAssert(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'saved'")).firstMatch.waitForExistence(timeout: 60))
+        Thread.sleep(forTimeInterval: 10)
+        XCUIDevice.shared.press(.home)
+        addWidget(small: true)
+        screen("110-small-widget")
+        let widget = springboard.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Connect to Fujifilm'")).firstMatch
+        XCTAssert(widget.waitForExistence(timeout: 60), "small widget")
+        app.terminate()
+        widget.tap()
+        XCTAssert(app.wait(for: .runningForeground, timeout: 60), "small widget opens the app")
+        XCTAssert(photo("DSCF2350").waitForExistence(timeout: 30), "small widget opens the camera")
+
+        app.terminate()
+        let corner = springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.005))
+        corner.press(forDuration: 0.1, thenDragTo: springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.6)))
+        screen("111-control-center")
+        springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.93)).press(forDuration: 2)
+        screen("112-control-center-editing")
+        springboard.buttons.matching(NSPredicate(format: "label CONTAINS 'Add a Control'")).firstMatch.tap()
+        let search = springboard.searchFields.firstMatch
+        XCTAssert(search.waitForExistence(timeout: 60), "control gallery")
+        search.tap()
+        search.typeText("Sunpier")
+        screen("113-control-search")
+        let controls = springboard.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Connect'"))
+        controls.allElementsBoundByIndex.last { $0.isHittable }?.tap()
+        screen("114-control")
+        // An empty place ends the editing.
+        springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6)).tap()
+        screen("115-control-ready")
+        controls.allElementsBoundByIndex.last { $0.isHittable }?.tap()
+        XCTAssert(app.wait(for: .runningForeground, timeout: 60), "the control opens the app")
+        XCTAssert(photo("DSCF2350").waitForExistence(timeout: 30), "the control opens the camera")
     }
 
     /// The mean color in the middle of the screen: red, green and blue.

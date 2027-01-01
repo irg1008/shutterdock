@@ -68,6 +68,7 @@ The app icon comes in four versions: orange (the default), light, dark and ocean
 | Where | Use |
 |---|---|
 | In the app | Apple's SF Symbols only, in one weight |
+| Our button in Control Center | The boat, in the color iOS gives it: the symbol `boat` in `ios/Shared/Symbols.xcassets` |
 | README, website, press | The drawn icons in `assets/Icons`, orange with `peach` |
 | Anything that needs Pro | The orange fishing hook, and only that |
 

@@ -151,7 +151,7 @@ extension LensLayer {
     private func soften(_ image: CIImage, _ frame: CGRect, around middle: CGPoint) -> CIImage {
         let filter = CIFilter.maskedVariableBlur()
         filter.inputImage = image.clampedToExtent()
-        filter.mask = edges(of: frame, around: middle, from: 0.25, to: 0.8, .black)
+        filter.mask = edges(of: frame, around: middle, from: 0.25 * scale, to: 0.8 * scale, .black)
         filter.radius = Float(max(frame.width, frame.height) * 0.012 * strength)
         return filter.outputImage?.cropped(to: frame) ?? image
     }
