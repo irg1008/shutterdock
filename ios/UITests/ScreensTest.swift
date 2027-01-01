@@ -1771,7 +1771,11 @@ final class ScreensTest: XCTestCase {
         allowPhotos()
         XCTAssert(app.staticTexts.matching(NSPredicate(format: "label CONTAINS '1 photo saved'")).firstMatch.waitForExistence(timeout: 180))
         shot("duo-3-saved")
-        (app.tabBars.buttons["Library"].exists ? app.tabBars.buttons["Library"] : app.buttons["Library"].firstMatch).tap()
+        // The closed phone has no tabs while a photo is open.
+        app.terminate()
+        app.launch()
+        XCTAssert(app.buttons["Library"].firstMatch.waitForExistence(timeout: 30))
+        app.buttons["Library"].firstMatch.tap()
         XCTAssert(photos.firstMatch.waitForExistence(timeout: 20))
         both("4-library")
         photos.firstMatch.tap()
