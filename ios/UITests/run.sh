@@ -17,9 +17,24 @@ if ! xcrun simctl list runtimes | grep -q "$buying"; then
   for test in "${all[@]}"; do [ "$test" = testPro ] && echo "testPro runs on another Mac" || set -- "$@" "$test"; done
 fi
 
+# Gives the app the size that testReadmeDuo writes down. A session ends with the app, so a new size that isn't taken starts another one.
+unfold() {
+  local size last="" session=""
+  rm -f /tmp/duo-size
+  while sleep 0.5; do
+    size=$(cat /tmp/duo-size 2> /dev/null)
+    [ -z "$size" ] || [ "$size" = "$last" ] && continue
+    last=$size
+    xcrun devicectl device appResize set --device "$1" --preferred-size "${size% *}" > /dev/null 2>&1 && continue
+    [ -n "$session" ] && kill "$session" 2> /dev/null
+    xcrun devicectl device appResize start --device "$1" --preferred-size "${size% *}" >> /tmp/unfold.log 2>&1 &
+    session=$!
+  done
+}
+
 # Runs the named tests on a new simulator, in one go. Those that didn't pass end up in $failed.
 run() {
-  local name=$1 start=$SECONDS device photos="" fakes watcher limit
+  local name=$1 start=$SECONDS device photos="" fakes watcher unfolder limit
   [ $# -gt 1 ] && name=together
   echo "::group::$*"
   if [ "$name" = testPro ]; then
@@ -50,6 +65,7 @@ run() {
   mkdir -p "screenshots/$name"
   (n=0; while sleep 60; do n=$((n + 1)); sample Sunpier 1 -file "screenshots/$name/threads-$n.txt" > /dev/null 2>&1; done) &
   watcher=$!
+  [ "$name" = testReadmeDuo ] && unfold "$device" & unfolder=$!
   echo "The simulator was ready after $((SECONDS - start)) s"
   walk() {
     rm -rf "$name.xcresult"
@@ -98,9 +114,10 @@ run() {
       'subsystem == "com.sunpier.app" OR (process == "Sunpier" AND subsystem CONTAINS "photo" AND messageType == error)' | tail -80 | sed 's/^/LOG /'
   fi
   [ "$name" = testLaunchTime ] && xcrun xcresulttool get test-results metrics --path "$name.xcresult"
-  kill "$fakes" "$watcher"; wait "$fakes" "$watcher" 2> /dev/null
+  kill "$fakes" "$watcher" "$unfolder" 2> /dev/null; wait "$fakes" "$watcher" "$unfolder" 2> /dev/null
+  pkill -f "appResize start"
   xcrun simctl delete "$device"
-  cat /tmp/fakes.log
+  cat /tmp/fakes.log /tmp/unfold.log 2> /dev/null
   echo "::endgroup::"
   echo "$* took $((SECONDS - start)) s"
 }

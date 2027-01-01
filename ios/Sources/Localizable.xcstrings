@@ -2271,6 +2271,16 @@
         }
       }
     },
+    "Histogram" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Histograma"
+          }
+        }
+      }
+    },
     "Hold a look to move or remove it" : {
       "localizations" : {
         "es" : {

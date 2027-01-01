@@ -1169,6 +1169,13 @@ final class ScreensTest: XCTestCase {
         Thread.sleep(forTimeInterval: 5)
         shot("90-curve")
         XCTAssertLessThan(brightness(at: spot), before)
+        let histogram = app.buttons["Histogram"]
+        XCTAssert(histogram.isSelected)
+        histogram.tap()
+        XCTAssertFalse(histogram.isSelected)
+        shot("90-curve-without-histogram")
+        histogram.tap()
+        XCTAssert(histogram.isSelected)
         app.buttons["Blue"].tap()
         let blue = app.descendants(matching: .any)["Blue curve"].firstMatch
         blue.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.7))
@@ -1748,18 +1755,27 @@ final class ScreensTest: XCTestCase {
 
     /// Pictures of every screen on an iPhone Duo. By hand, with "iPhone Duo" as the phone.
     func testReadmeDuo() throws {
-        let sides = ["tall": UIDeviceOrientation.portrait, "wide": .landscapeLeft]
+        /// run.sh gives the app the size of the open display, since no script can unfold the phone in the simulator. Both orientations.
         func both(_ name: String) {
-            for (side, turned) in sides.sorted(by: { $0.key < $1.key }) {
-                XCUIDevice.shared.orientation = turned
-                Thread.sleep(forTimeInterval: 4)
+            for (side, size) in [("tall", CGSize(width: 669, height: 951)), ("wide", CGSize(width: 951, height: 669))] {
+                unfold(size)
                 shot("duo-\(name)-\(side)")
             }
         }
+        var turn = 0
+        func unfold(_ size: CGSize) {
+            turn += 1
+            try? "\(Int(size.width))x\(Int(size.height)) \(turn)".write(toFile: "/tmp/duo-size", atomically: true, encoding: .utf8)
+            let end = Date.now.addingTimeInterval(40)
+            while Date.now < end, abs(app.windows.firstMatch.frame.width - size.width) > 1 { Thread.sleep(forTimeInterval: 0.5) }
+            Thread.sleep(forTimeInterval: 2)
+            print("DUO wanted \(size), window \(app.windows.firstMatch.frame)")
+        }
         app.launch()
         XCTAssert(app.buttons["Connect to Nikon"].waitForExistence(timeout: 30))
+        shot("duo-0-closed")
         both("1-cameras")
-        app.buttons["Connect to Nikon"].tap()
+        app.buttons["Connect to Nikon"].firstMatch.tap()
         XCTAssert(photo("DSC_0774").waitForExistence(timeout: 30))
         both("2-gallery")
         photo("DSC_0774").tap()
@@ -1771,7 +1787,6 @@ final class ScreensTest: XCTestCase {
         allowPhotos()
         XCTAssert(app.staticTexts.matching(NSPredicate(format: "label CONTAINS '1 photo saved'")).firstMatch.waitForExistence(timeout: 180))
         shot("duo-3-saved")
-        // The closed phone has no tabs while a photo is open.
         app.terminate()
         app.launch()
         XCTAssert(app.buttons["Library"].firstMatch.waitForExistence(timeout: 30))

@@ -244,6 +244,32 @@ final class EditorModel {
         return .success(photo)
     }
 
+    // MARK: - Histogram
+
+    /// What is behind the curve. It stays while the next one is counted.
+    private(set) var tones: Tones?
+
+    /// All that changes it. The curves of single colors don't, and come last.
+    struct TonesSource: Equatable { let color: ColorEdit, crop: Crop, place: Int }
+
+    var tonesSource: TonesSource? {
+        guard phase == .ready else { return nil }
+        var color = edit.color
+        color.curves = Curves(all: color.curves.all)
+        return TonesSource(color: color, crop: edit.crop, place: drawnFor)
+    }
+
+    func countTones() async {
+        // While a slider moves, only now and then.
+        try? await Task.sleep(for: .seconds(0.08))
+        guard !Task.isCancelled, let wanted = tonesSource, let small else { return }
+        let context = self.context
+        let counted = await Task.detached(priority: .userInitiated) {
+            Tones(of: wanted.crop.apply(to: small), after: wanted.color, with: context)
+        }.value
+        if !Task.isCancelled { tones = counted }
+    }
+
     // MARK: - Auto
 
     /// How much of Auto is on, where 1 is what it found best. Nil without it, or once its values were changed by hand.

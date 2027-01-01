@@ -88,7 +88,7 @@ public struct Curves: Codable, Equatable, Sendable {
     public var green = Curve()
     public var blue = Curve()
 
-    public init() {}
+    public init(all: Curve = Curve()) { self.all = all }
 
     /// Both kinds of curve in one table for each color. Nil when they change nothing.
     struct Tables: Sendable {

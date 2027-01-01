@@ -186,10 +186,8 @@ struct EditorScreen: View {
     /// Over the photo, so that both can be seen together.
     @ViewBuilder private var curve: some View {
         if isOnCurves {
-            CurveGraph(
-                curve: Binding { model.edit[keyPath: channel.path] } set: { model.edit[keyPath: channel.path] = $0 },
-                channel: channel, scale: hasLargeCurve ? 1 : 0.63
-            )
+            PhotoCurve(model: model, channel: channel, scale: hasLargeCurve ? 1 : 0.63)
+                .overlay(alignment: .bottomTrailing) { TonesButton().offset(x: 42, y: -46) }
                 .overlay(alignment: .bottomTrailing) {
                     Button(
                         hasLargeCurve ? "Make the curve smaller" : "Make the curve larger",
@@ -550,12 +548,9 @@ private struct AdjustPanel: View {
         layout {
             if let channel {
                 VStack(spacing: 8) {
-                    CurveGraph(
-                        curve: Binding { model.edit[keyPath: channel.wrappedValue.path] } set: { model.edit[keyPath: channel.wrappedValue.path] = $0 },
-                        channel: channel.wrappedValue, scale: 1, height: 210
-                    )
-                    .padding(.horizontal)
-                    CurveChannels(edit: model.edit, channel: channel) { model.edit[keyPath: channel.wrappedValue.path] = Curve() }
+                    PhotoCurve(model: model, channel: channel.wrappedValue, scale: 1, height: 210)
+                        .padding(.horizontal)
+                    CurveChannels(edit: model.edit, channel: channel, hasTonesButton: true) { model.edit[keyPath: channel.wrappedValue.path] = Curve() }
                 }
             }
             ScrollView {
