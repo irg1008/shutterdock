@@ -177,7 +177,7 @@ jobs:
           ${{ fromJSON(inputs.tests && format('["{0}"]', inputs.tests) || '[
           "testEditAndShare testLostConnection testLooks testShowDownloads testSharedFromPhotos",
           "testX30DownloadAndLibrary testUnreachableCamera testIPhonePhotos testEditingMany",
-          "testGetAllNew testRawCameras testVideo testSpanish testAddingBrands testAppIcon testAlbumName",
+          "testGetAllNew testRawCameras testVideo testSpanish testAddingBrands testAppIcon testAlbumName testSmallWidgetAndControl",
           "testLensEffects testCurvesAndPasting testFreeCrop testWidgets testLite testSwipingDuringADownload testPullingUpDetails",
           "testCamerasOfABrand testGalleryTouches testDroppingOnAlbums testEmptyingACamera"]') }}
     timeout-minutes: 70
