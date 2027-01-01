@@ -7,8 +7,9 @@ Versions follow [semantic versioning](https://semver.org): the last number is fo
 ### Added
 
 - A widget for the Home Screen with your last three photos and a button that connects to your camera. Tap a photo to open it. With several cameras, hold the widget and tap Edit Widget to pick one.
+- A small widget too: your last photo and the button that connects.
 - A button for Control Center, the Lock Screen and the Action button that opens Sunpier and connects to the camera you used last.
-- Both come with the version from Apple. The install file on GitHub doesn't have them.
+- The widgets and the button come with the version from Apple. The install file on GitHub doesn't have them.
 - After a download, tap Show to see what you got: one photo opens by itself, several open the Library.
 
 ### Changed
@@ -19,10 +20,11 @@ Versions follow [semantic versioning](https://semver.org): the last number is fo
 - Messages such as "1 photo removed" are swiped away downwards only, no longer to a side.
 - The flash in a photo's details says Yes or No, instead of "Did not fire".
 - The details of a photo come up with your finger, and the photo moves up with them. You can turn back halfway, and swipe to the next photo with the details open.
-- Soft edges and Color edges can be moved, like Swirl: drag on the photo to choose what stays sharp.
+- Soft edges and Color edges can be moved, like Swirl: drag on the photo to choose what stays sharp. Soft edges also has a size, with a slider or by pinching.
 
 ### Fixed
 
+- A slider pulled past its end no longer moves away from your finger.
 - iOS now blocks every web request without encryption, except those to the Panasonic GX8, which can't do better.
 - Holding a lens effect no longer cuts off part of its circle.
 - The details of an edited photo name only the photo, and no longer the files that Photos keeps for the edit.
