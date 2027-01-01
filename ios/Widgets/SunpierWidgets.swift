@@ -10,15 +10,15 @@ struct SunpierWidgets: WidgetBundle {
     }
 }
 
-/// The last three photos, and a button that connects to the camera.
+/// The last photos, and a button that connects to the camera.
 struct PhotosWidget: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: "photos", intent: PickCamera.self, provider: ContentProvider()) { entry in
-            PhotosView(content: entry.content, picked: entry.picked).containerBackground(.background, for: .widget)
+            SizedView(content: entry.content, picked: entry.picked).containerBackground(.background, for: .widget)
         }
         .configurationDisplayName("Photos and camera")
         .description("Your last photos, and one tap to connect to your camera.")
-        .supportedFamilies([.systemMedium])
+        .supportedFamilies([.systemSmall, .systemMedium])
         .contentMarginsDisabled()
     }
 }
@@ -66,6 +66,70 @@ struct ContentProvider: AppIntentTimelineProvider {
     }
 }
 
+private struct SizedView: View {
+    let content: WidgetContent
+    let picked: WidgetContent.Camera?
+    @Environment(\.widgetFamily) private var size
+
+    var body: some View {
+        if size == .systemSmall { SmallView(content: content, picked: picked) } else { PhotosView(content: content, picked: picked) }
+    }
+}
+
+/// The last photo behind one button. A small widget has a single tap, wherever it lands.
+private struct SmallView: View {
+    let content: WidgetContent
+    let picked: WidgetContent.Camera?
+    @Environment(\.widgetRenderingMode) private var mode
+
+    var body: some View {
+        ZStack(alignment: .bottom) {
+            if let photo = content.photos.first {
+                PhotoPicture(photo: photo).privacySensitive()
+            } else {
+                Image("boat")
+                    .font(.system(size: 44))
+                    .foregroundStyle(mode == .fullColor ? AnyShapeStyle(Color.sun) : AnyShapeStyle(.primary))
+                    .padding(.bottom, 34)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+            Group {
+                if let camera = picked ?? content.camera { Text("Connect to \(camera.model ?? camera.brand)") } else { Text("Connect") }
+            }
+            .modifier(ButtonLook(onPhoto: true))
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            .dynamicTypeSize(...DynamicTypeSize.xLarge)
+            .padding(12)
+        }
+        .widgetURL(WidgetLink.camera(picked?.id).url)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(label)
+        .accessibilityAddTraits(.isButton)
+    }
+
+    private var label: Text {
+        if let camera = picked ?? content.camera { Text("Connect to \(camera.name)") } else { Text("Connect to your camera") }
+    }
+}
+
+/// The orange button of both sizes.
+private struct ButtonLook: ViewModifier {
+    var onPhoto = false
+    @Environment(\.widgetRenderingMode) private var mode
+
+    func body(content: Content) -> some View {
+        content
+            .font(.subheadline.weight(.semibold))
+            .padding(.horizontal, 8)
+            .frame(maxWidth: .infinity)
+            .frame(height: 34)
+            // On a tinted Home Screen every color becomes the same one, so the button is only another shape there.
+            .foregroundStyle(mode == .fullColor ? AnyShapeStyle(Color.ink) : AnyShapeStyle(.primary))
+            .background(mode == .fullColor ? AnyShapeStyle(Color.sun) : onPhoto ? AnyShapeStyle(.black.opacity(0.55)) : AnyShapeStyle(.primary.opacity(0.2)), in: .capsule)
+    }
+}
+
 private struct PhotosView: View {
     let content: WidgetContent
     let picked: WidgetContent.Camera?
@@ -109,15 +173,7 @@ private struct PhotoLink: View {
 
     var body: some View {
         Link(destination: WidgetLink.photo(photo.id).url) {
-            Rectangle()
-                .fill(.fill.tertiary)
-                .overlay {
-                    if let file = WidgetContent.folder?.appending(path: photo.file), let image = UIImage(contentsOfFile: file.path) {
-                        // Without the rendering mode, a tinted Home Screen turns the photo into a plain shape.
-                        Image(uiImage: image).resizable().widgetAccentedRenderingMode(.fullColor).scaledToFill()
-                    }
-                }
-                .clipped()
+            PhotoPicture(photo: photo)
         }
         // Today View also shows widgets on a locked iPhone.
         .privacySensitive()
@@ -125,11 +181,26 @@ private struct PhotoLink: View {
     }
 }
 
+private struct PhotoPicture: View {
+    let photo: WidgetContent.Photo
+
+    var body: some View {
+        Rectangle()
+            .fill(.fill.tertiary)
+            .overlay {
+                if let file = WidgetContent.folder?.appending(path: photo.file), let image = UIImage(contentsOfFile: file.path) {
+                    // Without the rendering mode, a tinted Home Screen turns the photo into a plain shape.
+                    Image(uiImage: image).resizable().widgetAccentedRenderingMode(.fullColor).scaledToFill()
+                }
+            }
+            .clipped()
+    }
+}
+
 private struct CameraPart: View {
     let camera: WidgetContent.Camera?
     /// Nil opens the camera that was used last, even if that changed a moment ago.
     let picked: String?
-    @Environment(\.widgetRenderingMode) private var mode
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -139,13 +210,7 @@ private struct CameraPart: View {
             }
             .font(.subheadline.weight(.semibold))
             Link(destination: WidgetLink.camera(picked).url) {
-                Label("Connect", systemImage: "camera")
-                    .font(.subheadline.weight(.semibold))
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 34)
-                    // On a tinted Home Screen every color becomes the same one, so the button is only a lighter shape there.
-                    .foregroundStyle(mode == .fullColor ? AnyShapeStyle(Color.ink) : AnyShapeStyle(.primary))
-                    .background(mode == .fullColor ? AnyShapeStyle(Color.sun) : AnyShapeStyle(.primary.opacity(0.2)), in: .capsule)
+                Label("Connect", systemImage: "camera").modifier(ButtonLook())
             }
         }
         .lineLimit(1)
@@ -168,7 +233,7 @@ struct ConnectControl: ControlWidget {
     var body: some ControlWidgetConfiguration {
         StaticControlConfiguration(kind: "connect", provider: CameraProvider()) { camera in
             ControlWidgetButton(action: ConnectIntent()) {
-                if let camera { Label("Connect to \(camera)", systemImage: "camera") } else { Label("Connect", systemImage: "camera") }
+                if let camera { Label("Connect to \(camera)", image: "boat") } else { Label("Connect", image: "boat") }
             }
         }
         .displayName("Connect to your camera")
