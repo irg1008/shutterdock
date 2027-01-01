@@ -112,11 +112,11 @@ final class GalleryModel {
 
     // MARK: - Connection
 
-    /// Returns whether it's a new connection, and not a return to this screen.
-    @discardableResult
     /// The photo on screen. Here, so that it stays open when the phone is folded.
     var opened: Shot?
 
+    /// Returns whether it's a new connection, and not a return to this screen.
+    @discardableResult
     func connect() async -> Bool {
         guard session == nil else { return false }
         let session = SunpierApp.session(for: brand)
