@@ -15,6 +15,8 @@ Versions follow [semantic versioning](https://semver.org): the last number is fo
 
 ## 1.1.0
 
+![Widgets, the button in Control Center, Show after a download, the details of a photo and soft edges](https://raw.githubusercontent.com/sunpier-app/sunpier/main/design/releases/1.1.0.png)
+
 ### Added
 
 - A widget for the Home Screen with your last three photos and a button that connects to your camera. Tap a photo to open it. With several cameras, hold the widget and tap Edit Widget to pick one.
