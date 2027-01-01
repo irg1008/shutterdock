@@ -1036,9 +1036,11 @@ final class ScreensTest: XCTestCase {
         // A busy simulator can take the hold for a tap first. Then Vivid is in use, and rightly stays in the row.
         if !app.buttons["Look Vivid"].waitForNonExistence(timeout: 10) { XCTAssert(app.buttons["Look Vivid"].isSelected) }
         // Hold and drag, as on the Home Screen.
-        let (golden, soft) = (app.buttons["Look Golden"], app.buttons["Look Soft"])
+        let golden = app.buttons["Look Golden"]
+        // With Vivid still in the row, Soft is past the edge of the screen.
+        let target = app.buttons[app.buttons["Look Vivid"].exists ? "Look Cool" : "Look Soft"]
         for _ in 0..<3 where golden.frame.minX < app.buttons["Look Cool"].frame.minX {
-            golden.press(forDuration: 1, thenDragTo: soft, withVelocity: .slow, thenHoldForDuration: 1)
+            golden.press(forDuration: 1, thenDragTo: target, withVelocity: .slow, thenHoldForDuration: 1)
             Thread.sleep(forTimeInterval: 2)
             // A busy simulator can miss the drag, and the menu that holding opens would be in the way of the next try.
             if app.buttons["Remove from favorites"].exists {
