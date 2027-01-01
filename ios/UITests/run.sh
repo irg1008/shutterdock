@@ -1,6 +1,6 @@
 #!/bin/bash
 # Runs screen tests on a small iPhone, where a layout breaks first. They share a simulator and one start of Xcode, which alone takes 2 minutes.
-# Each test starts the app as if it were new (see TestRun.swift). What fails runs once more, alone and on a simulator of its own.
+# Each test starts the app as if it were new (see TestRun.swift). What fails runs once more on the same simulator, and then on one of its own.
 # Needs the app built for testing in ScreensTest.xctestproducts. Run it from the ios folder: UITests/run.sh testVideo ...
 # The address of the pretend GX8.
 sudo ifconfig lo0 alias 192.168.54.1
@@ -64,17 +64,34 @@ run() {
     cat "/tmp/$name.log"
     kill "$limit" 2> /dev/null
   }
+  # Puts the tests that did not pass in $failed, and saves their pictures.
+  judge() {
+    : > "/tmp/$name.json"
+    # Without it, a stopped Xcode left nothing to read. Trying anyway once took 27 minutes.
+    [ -f "$name.xcresult/Info.plist" ] && limited 300 xcrun xcresulttool get test-results tests --path "$name.xcresult" > "/tmp/$name.json"
+    failed=()
+    for test in "$@"; do
+      python3 UITests/passed.py "/tmp/$name.json" "$test" || failed+=("$test")
+      [ -f "$name.xcresult/Info.plist" ] && limited 300 xcrun xcresulttool export attachments --path "$name.xcresult" --output-path "screenshots/$test" --test-id "ScreensTest/$test()" > /dev/null
+    done
+  }
   walk "$@"
   # A busy simulator sometimes can't start any app at all. Only then a test gets a second chance here.
   grep -q "Simulator device failed to launch" "/tmp/$name.log" && [ $# -eq 1 ] && echo "$name couldn't start, once more" && walk "$@"
-  : > "/tmp/$name.json"
-  # Without it, a stopped Xcode left nothing to read. Trying anyway once took 27 minutes.
-  [ -f "$name.xcresult/Info.plist" ] && limited 300 xcrun xcresulttool get test-results tests --path "$name.xcresult" > "/tmp/$name.json"
-  failed=()
-  for test in "$@"; do
-    python3 UITests/passed.py "/tmp/$name.json" "$test" || failed+=("$test")
-    [ -f "$name.xcresult/Info.plist" ] && limited 300 xcrun xcresulttool export attachments --path "$name.xcresult" --output-path "screenshots/$test" --test-id "ScreensTest/$test()" > /dev/null
-  done
+  judge "$@"
+  # A simulated finger sometimes gets lost, and a new simulator takes 5 minutes. When nothing passed, this one is broken.
+  if [ $# -gt 1 ] && [ ${#failed[@]} -gt 0 ] && [ ${#failed[@]} -lt $# ]; then
+    local still=() test
+    for test in "${failed[@]}"; do
+      echo "::warning::$test failed the first time and runs once more"
+      mv "screenshots/$test" "screenshots/$test-first"
+      name=$test
+      walk "$test"
+      judge "$test"
+      still+=("${failed[@]}")
+    done
+    failed=("${still[@]}")
+  fi
   if [ $# -eq 1 ] && [ ${#failed[@]} -gt 0 ]; then
     # What the app said, and what Photos complained about inside it.
     limited 120 xcrun simctl spawn "$device" log show --last 6m --info --style compact --predicate \
@@ -104,11 +121,11 @@ if [ ${#together[@]} -gt 0 ]; then
   again+=("${failed[@]}")
 fi
 
-# A simulated finger sometimes gets lost. What fails twice is a real problem.
+# What fails on a new simulator too is a real problem.
 lost=()
 for test in "${again[@]}"; do
-  echo "::warning::$test failed the first time and runs once more"
-  mv "screenshots/$test" "screenshots/$test-first"
+  echo "::warning::$test failed again and gets a new simulator"
+  mv "screenshots/$test" "screenshots/$test-before"
   run "$test"
   lost+=("${failed[@]}")
 done
