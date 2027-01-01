@@ -9,6 +9,8 @@ final class ScreensTest: XCTestCase {
     override func setUp() async throws {
         continueAfterFailure = false
         app.launchEnvironment["SIMULATED_CAMERAS"] = "1"
+        // Xcode 27 logs a line for every element it looks at, and the app waits while Xcode takes them.
+        app.launchEnvironment["OS_ACTIVITY_DT_MODE"] = "NO"
         // As if these brands had been added.
         app.launchArguments = ["-brands", "x30,d5300,gx8"]
         // The test before this one may have run on the same simulator.
@@ -906,14 +908,28 @@ final class ScreensTest: XCTestCase {
         app.buttons["Restore purchases"].tap()
         let nothing = app.staticTexts["This Apple Account hasn't bought Pro."]
         // From iOS 27 on, the pretend App Store may ask for a real Apple Account here. Closing that is no error.
-        let cancelSignIn = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Cancel"].firstMatch
-        let answered = expectation(for: NSPredicate { _, _ in nothing.exists || cancelSignIn.exists }, evaluatedWith: nil)
-        wait(for: [answered], timeout: 60)
-        if cancelSignIn.exists {
-            cancelSignIn.tap()
-            XCTAssert(cancelSignIn.waitForNonExistence(timeout: 10))
-            XCTAssert(app.buttons["Restore purchases"].wait(for: \.isEnabled, toEqual: true, timeout: 30))
+        // The home screen doesn't list the box, so XCTest closes it once a tap meets it.
+        var askedToSignIn = false
+        let monitor = addUIInterruptionMonitor(withDescription: "Apple Account") { box in
+            let cancel = box.buttons["Cancel"].firstMatch
+            guard cancel.exists else { return false }
+            cancel.tap()
+            askedToSignIn = true
+            return true
         }
+        let deadline = Date(timeIntervalSinceNow: 90)
+        while !nothing.exists, !askedToSignIn, Date() < deadline {
+            app.staticTexts["Sunpier Pro"].firstMatch.tap()
+            _ = nothing.waitForExistence(timeout: 5)
+        }
+        removeUIInterruptionMonitor(monitor)
+        if !nothing.exists, !askedToSignIn {
+            shot("112-pro-restore-stuck")
+            print(XCUIApplication(bundleIdentifier: "com.apple.springboard").debugDescription)
+            print(app.debugDescription)
+        }
+        XCTAssert(nothing.exists || askedToSignIn, "Restoring gave no answer")
+        XCTAssert(app.buttons["Restore purchases"].wait(for: \.isEnabled, toEqual: true, timeout: 30))
         shot("112-pro-nothing-to-restore")
         closeSheet.tap()
         XCTAssert(buy.waitForNonExistence(timeout: 10))
@@ -1339,7 +1355,8 @@ final class ScreensTest: XCTestCase {
         let next = apple.buttons["Continue"]
         if next.waitForExistence(timeout: 15) { next.tap() }
         // The iPhone's own photos, not those that an earlier test downloaded.
-        let theirs = apple.images.matching(NSPredicate(format: "label BEGINSWITH 'Photo' AND NOT label CONTAINS ', 202'"))
+        // With the comma, since on iOS 27 the icon of the Library tab is a "Photo on a rectangle".
+        let theirs = apple.images.matching(NSPredicate(format: "label BEGINSWITH 'Photo,' AND NOT label CONTAINS ', 202'"))
         if !theirs.firstMatch.waitForExistence(timeout: 60) { print(apple.debugDescription) }
         let noNews = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons.matching(NSPredicate(format: "label BEGINSWITH 'Don'")).firstMatch
         if noNews.waitForExistence(timeout: 5) { noNews.tap() }
@@ -1348,7 +1365,6 @@ final class ScreensTest: XCTestCase {
         for _ in 0..<3 where inView == nil { apple.swipeDown(velocity: .slow) }
         shot("110-apple-photos")
         let share = apple.buttons["Share"].firstMatch
-        // Photos on iOS 27 misses taps while it's still starting.
         for _ in 0..<4 where !share.exists {
             inView?.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
             _ = share.waitForExistence(timeout: 15)
@@ -1360,8 +1376,12 @@ final class ScreensTest: XCTestCase {
         let ours = apple.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Sunpier'")).firstMatch
         if !ours.waitForExistence(timeout: 20) { print(apple.debugDescription) }
         XCTAssert(ours.exists, "Photos doesn't list Sunpier")
-        ours.tap()
-        XCTAssert(app.wait(for: .runningForeground, timeout: 60))
+        // The list can still be moving, or a question about notifications can lie over it.
+        for _ in 0..<3 where app.state != .runningForeground {
+            if ours.exists { ours.tap() }
+            _ = app.wait(for: .runningForeground, timeout: 25)
+        }
+        XCTAssertEqual(app.state, .runningForeground)
         // One photo opens in the editor, and closing that leaves it open in the Library.
         XCTAssert(app.buttons["Look Cool"].waitForExistence(timeout: 90))
         waitUntilEnabled(app.buttons["Look Cool"])

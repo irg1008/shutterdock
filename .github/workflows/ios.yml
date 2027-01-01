@@ -34,7 +34,7 @@ jobs:
   # The install file and the quick tests: about 3 minutes, on every push. A pull request from here had its push already.
   build:
     if: github.event_name == 'push' || github.event.pull_request.head.repo.fork
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
@@ -74,7 +74,7 @@ jobs:
 
   camera-tests:
     if: github.event_name == 'push' || github.event.pull_request.head.repo.fork
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
@@ -99,7 +99,7 @@ jobs:
   # Xcode knows every text in the app, so a new one without its translation shows here.
   translations:
     if: github.event_name == 'push' || github.event.pull_request.head.repo.fork
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
@@ -142,8 +142,8 @@ jobs:
   # One build for all screen tests.
   screens-build:
     needs: known
-    if: needs.known.outputs.passed == 'false'
-    runs-on: macos-26
+    if: needs.known.outputs.passed == 'false' && inputs.tests != 'testPro'
+    runs-on: xcode-27
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
@@ -164,7 +164,7 @@ jobs:
 
   screens:
     needs: screens-build
-    runs-on: macos-26
+    runs-on: xcode-27
     env:
       SLOW_COMPUTER: 1
       TESTS: ${{ matrix.tests }}
@@ -175,12 +175,12 @@ jobs:
         # Five groups that take about as long, since GitHub runs five Macs at once.
         tests: >-
           ${{ fromJSON(inputs.tests && format('["{0}"]', inputs.tests) || '[
-          "testEditAndShare testLostConnection testLooks testCamerasOfABrand testShowDownloads testSharedFromPhotos",
+          "testEditAndShare testLostConnection testLooks testShowDownloads testSharedFromPhotos",
           "testX30DownloadAndLibrary testUnreachableCamera testIPhonePhotos testEditingMany",
           "testGetAllNew testRawCameras testVideo testSpanish testAddingBrands testAppIcon testAlbumName",
           "testLensEffects testCurvesAndPasting testFreeCrop testWidgets testLite testSwipingDuringADownload testPullingUpDetails",
-          "testPro testGalleryTouches testDroppingOnAlbums testEmptyingACamera"]') }}
-    timeout-minutes: 60
+          "testCamerasOfABrand testGalleryTouches testDroppingOnAlbums testEmptyingACamera"]') }}
+    timeout-minutes: 70
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
@@ -188,6 +188,8 @@ jobs:
           name: screens-build
           path: ios
       - name: Walk through the app on an iPhone 13 mini
+        # A Mac sometimes freezes. Ending this step before the whole job leaves time to save the pictures.
+        timeout-minutes: 60
         run: |
           tar -xzf screens.tgz
           bash UITests/run.sh $TESTS
@@ -197,8 +199,34 @@ jobs:
           name: screenshots-${{ strategy.job-index }}
           path: ios/screenshots
 
+  # Buying Pro in a pretend App Store, which doesn't work well on iOS 27. This Mac has iOS 26.2, and builds the app itself (issue #49).
+  buying:
+    needs: known
+    if: needs.known.outputs.passed == 'false' && (!inputs.tests || contains(inputs.tests, 'testPro'))
+    runs-on: macos-26
+    env:
+      SLOW_COMPUTER: 1
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build the app for testing
+        run: |
+          command -v xcodegen || brew install xcodegen
+          xcodegen generate
+          xcodebuild build-for-testing -quiet -project Sunpier.xcodeproj -scheme Sunpier \
+            -destination "generic/platform=iOS Simulator" -derivedDataPath build ARCHS=arm64 \
+            -testProductsPath ScreensTest.xctestproducts
+      - name: Buy Pro on an iPhone 13 mini
+        timeout-minutes: 45
+        run: bash UITests/run.sh testPro
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: screenshots-buying
+          path: ios/screenshots
+
   screens-passed:
-    needs: [known, screens]
+    needs: [known, screens, buying]
     if: ${{ !inputs.tests }}
     runs-on: ubuntu-latest
     timeout-minutes: 5

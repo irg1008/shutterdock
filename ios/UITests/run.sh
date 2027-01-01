@@ -6,16 +6,24 @@
 sudo ifconfig lo0 alias 192.168.54.1
 python3 -m venv /tmp/venv && /tmp/venv/bin/pip install -q pillow
 xcrun simctl list runtimes
-# Newer ones can ignore the pretend App Store, so buying is tested on iOS 26.2.
-older=$(xcrun simctl list runtimes | grep -oE 'com.apple.CoreSimulator.SimRuntime.iOS-26-2$' | tail -1)
+# macOS has no timeout command. Stops what takes longer than these seconds.
+limited() { perl -e 'alarm shift; exec @ARGV' "$@"; }
+
+# iOS 27 doesn't use the pretend App Store well, so buying is tested on iOS 26.2 (issue #49). Only the older Mac has it, see ios.yml.
+buying=com.apple.CoreSimulator.SimRuntime.iOS-26-2
+if ! xcrun simctl list runtimes | grep -q "$buying"; then
+  all=("$@")
+  set --
+  for test in "${all[@]}"; do [ "$test" = testPro ] && echo "testPro runs on another Mac" || set -- "$@" "$test"; done
+fi
 
 # Runs the named tests on a new simulator, in one go. Those that didn't pass end up in $failed.
 run() {
   local name=$1 start=$SECONDS device photos="" fakes watcher limit
   [ $# -gt 1 ] && name=together
   echo "::group::$*"
-  if [ -n "$older" ] && [ "$name" = testPro ]; then
-    device=$(xcrun simctl create "$name" "iPhone 13 mini" "$older")
+  if [ "$name" = testPro ]; then
+    device=$(xcrun simctl create "$name" "iPhone 13 mini" "$buying")
   elif [[ "$name" = testReadme* ]]; then
     # Pictures for the App Store, which wants the largest iPhone and makes the others from it.
     device=$(xcrun simctl create "$name" "${STORE_PHONE:-iPhone 17 Pro Max}")
@@ -51,25 +59,25 @@ run() {
     xcodebuild test-without-building -quiet -testProductsPath ScreensTest.xctestproducts \
       -destination "id=$device" -resultBundlePath "$name.xcresult" \
       -test-timeouts-enabled YES -maximum-test-execution-time-allowance 900 -default-test-execution-time-allowance 900 \
-      "${@/#/-only-testing:SunpierUITests/ScreensTest/}" 2>&1 | tee "/tmp/$name.log"
+      "${@/#/-only-testing:SunpierUITests/ScreensTest/}" > "/tmp/$name.log" 2>&1
+    # Not through a pipe: what a stopped Xcode leaves behind would keep that open, and this waiting.
+    cat "/tmp/$name.log"
     kill "$limit" 2> /dev/null
   }
   walk "$@"
   # A busy simulator sometimes can't start any app at all. Only then a test gets a second chance here.
   grep -q "Simulator device failed to launch" "/tmp/$name.log" && [ $# -eq 1 ] && echo "$name couldn't start, once more" && walk "$@"
-  xcrun xcresulttool get test-results tests --path "$name.xcresult" > "/tmp/$name.json"
+  : > "/tmp/$name.json"
+  # Without it, a stopped Xcode left nothing to read. Trying anyway once took 27 minutes.
+  [ -f "$name.xcresult/Info.plist" ] && limited 300 xcrun xcresulttool get test-results tests --path "$name.xcresult" > "/tmp/$name.json"
   failed=()
   for test in "$@"; do
-    # The log only names a test that failed, so this adds the line.
-    if ! python3 UITests/passed.py "/tmp/$name.json" "$test"; then
-      failed+=("$test")
-      xcrun xcresulttool get test-results test-details --path "$name.xcresult" --test-id "ScreensTest/$test()" | grep '"lineNumber"' | sort -u | sed "s/^/WHY $test/"
-    fi
-    xcrun xcresulttool export attachments --path "$name.xcresult" --output-path "screenshots/$test" --test-id "ScreensTest/$test()" > /dev/null
+    python3 UITests/passed.py "/tmp/$name.json" "$test" || failed+=("$test")
+    [ -f "$name.xcresult/Info.plist" ] && limited 300 xcrun xcresulttool export attachments --path "$name.xcresult" --output-path "screenshots/$test" --test-id "ScreensTest/$test()" > /dev/null
   done
   if [ $# -eq 1 ] && [ ${#failed[@]} -gt 0 ]; then
     # What the app said, and what Photos complained about inside it.
-    xcrun simctl spawn "$device" log show --last 6m --info --style compact --predicate \
+    limited 120 xcrun simctl spawn "$device" log show --last 6m --info --style compact --predicate \
       'subsystem == "com.sunpier.app" OR (process == "Sunpier" AND subsystem CONTAINS "photo" AND messageType == error)' | tail -80 | sed 's/^/LOG /'
   fi
   [ "$name" = testLaunchTime ] && xcrun xcresulttool get test-results metrics --path "$name.xcresult"
