@@ -2177,17 +2177,21 @@ final class ScreensTest: XCTestCase {
         screen("111-control-center")
         springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.93)).press(forDuration: 2)
         screen("112-control-center-editing")
-        print(springboard.debugDescription)
         springboard.buttons.matching(NSPredicate(format: "label CONTAINS 'Add a Control'")).firstMatch.tap()
         let search = springboard.searchFields.firstMatch
         XCTAssert(search.waitForExistence(timeout: 60), "control gallery")
         search.tap()
         search.typeText("Sunpier")
         screen("113-control-search")
-        print(springboard.debugDescription)
-        springboard.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Connect'")).allElementsBoundByIndex.last { $0.isHittable }?.tap()
+        let controls = springboard.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Connect'"))
+        controls.allElementsBoundByIndex.last { $0.isHittable }?.tap()
         screen("114-control")
-        print(springboard.debugDescription)
+        // An empty place ends the editing.
+        springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6)).tap()
+        screen("115-control-ready")
+        controls.allElementsBoundByIndex.last { $0.isHittable }?.tap()
+        XCTAssert(app.wait(for: .runningForeground, timeout: 60), "the control opens the app")
+        XCTAssert(photo("DSCF2350").waitForExistence(timeout: 30), "the control opens the camera")
     }
 
     /// The mean color in the middle of the screen: red, green and blue.
