@@ -13,6 +13,7 @@ public struct Magnet: Sendable {
     public func value(at place: Double) -> Double {
         let way = place - usual
         guard abs(way) > reach else { return usual }
+        if let end = exactEnd(place) { return end }
         let end = limit(way)
         return usual + (way - (way < 0 ? -reach : reach)) * end / (end - reach)
     }
@@ -21,8 +22,14 @@ public struct Magnet: Sendable {
     public func place(of value: Double) -> Double {
         let way = value - usual
         guard way != 0 else { return usual }
+        if let end = exactEnd(value) { return end }
         let end = limit(way)
         return usual + way * (end - reach) / end + (way < 0 ? -reach : reach)
+    }
+
+    /// Rounding must not move the ends. A knob held there would leave and hit the end again and again, and vibrate each time.
+    private func exactEnd(_ number: Double) -> Double? {
+        number <= range.lowerBound ? range.lowerBound : number >= range.upperBound ? range.upperBound : nil
     }
 
     /// How far the slider goes on that side.

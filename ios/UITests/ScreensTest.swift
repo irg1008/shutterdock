@@ -1586,6 +1586,12 @@ final class ScreensTest: XCTestCase {
         drag(picture, from: CGVector(dx: 0.4, dy: 0.8), to: CGVector(dx: 0.2, dy: 0.8))
         Thread.sleep(forTimeInterval: 5)
         shot("77-soft-edges-moved")
+        app.buttons["Size"].tap()
+        let size = app.sliders["Size"]
+        XCTAssert(size.waitForExistence(timeout: 10))
+        size.adjust(toNormalizedSliderPosition: 0)
+        Thread.sleep(forTimeInterval: 3)
+        shot("77b-soft-edges-small")
         chooseLayerOption("Delete layer")
         addLens("Bokeh")
         XCTAssertFalse(light.exists)
