@@ -35,7 +35,16 @@ unfold() {
         : > /tmp/session.log
         xcrun devicectl device appResize start --device "$1" --preferred-size "$size" >> /tmp/session.log 2>&1 &
         session=$!
-        for _ in $(seq 90); do grep -q "Session active" /tmp/session.log && break; sleep 1; done
+        for try in $(seq 90); do
+          grep -q "Session active" /tmp/session.log && break
+          # Right after the phone starts, it isn't ready for it yet.
+          if grep -q "not available on this device right now" /tmp/session.log && [ $((try % 10)) = 0 ]; then
+            : > /tmp/session.log
+            xcrun devicectl device appResize start --device "$1" --preferred-size "$size" >> /tmp/session.log 2>&1 &
+            session=$!
+          fi
+          sleep 1
+        done
         sed "s/^/$name: /" /tmp/session.log >> /tmp/unfold.log
         xcrun simctl io "$1" enumerate > "screenshots/testReadmeDuo/displays-$name.txt" 2>&1
       fi

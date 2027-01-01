@@ -243,9 +243,12 @@ struct CurveChannels: View {
             }
             Spacer()
             if hasTonesButton { TonesButton() }
-            Button("Reset curve", action: reset)
-                .font(.subheadline.weight(.medium))
-                .disabled(edit[keyPath: channel.path] == Curve())
+            ViewThatFits(in: .horizontal) {
+                Button("Reset curve", action: reset).fixedSize()
+                Button("Reset curve", systemImage: "arrow.counterclockwise", action: reset).labelStyle(.iconOnly)
+            }
+            .font(.subheadline.weight(.medium))
+            .disabled(edit[keyPath: channel.path] == Curve())
         }
         .frame(height: 32)
         .padding(.horizontal)

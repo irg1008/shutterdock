@@ -287,35 +287,10 @@ private struct BrandCard: View {
 
     var body: some View {
         VStack(spacing: 12) {
-            HStack(spacing: 4) {
-                BrandLogo(name: brand.name, width: 124, height: 58)
-                Spacer()
-                Group {
-                    if isConnected {
-                        Button("Open gallery", action: connect)
-                            .buttonStyle(.glassProminent)
-                            .accessibilityLabel("Open \(brand.name) gallery")
-                    } else {
-                        Button("Connect", systemImage: "wifi", action: connect)
-                            .buttonStyle(.glass)
-                            .accessibilityLabel("Connect to \(brand.name)")
-                    }
-                }
-                .font(.subheadline.weight(.semibold))
-                .controlSize(.large)
-                Menu {
-                    Button("How to connect", systemImage: "questionmark.circle") { showsHelp = true }
-                    Toggle("Get new photos on connecting", systemImage: "arrow.down.circle", isOn: $getsNew)
-                    let timings = Timings.shared.text
-                    if !timings.isEmpty {
-                        ShareLink(item: timings) { Label("Send speed report", systemImage: "speedometer") }
-                    }
-                    if isConnected { Button("Disconnect", systemImage: "wifi.slash", action: disconnect) }
-                    Button("Remove \(brand.name)", systemImage: "minus.circle", role: .destructive, action: remove)
-                } label: {
-                    Image(systemName: "ellipsis").font(.title3).foregroundStyle(.secondary).frame(width: 44, height: 44)
-                }
-                .accessibilityLabel("\(brand.name) options")
+            ViewThatFits(in: .horizontal) {
+                row(logo: 124)
+                // Next to the gallery, on the open iPhone Duo held upright.
+                row(logo: 84)
             }
             if isConnected {
                 Label(status, systemImage: "checkmark.circle.fill")
@@ -331,6 +306,40 @@ private struct BrandCard: View {
         .padding(12)
         .background(.background.secondary, in: .rect(cornerRadius: 28))
         .sheet(isPresented: $showsHelp) { ConnectionHelp(brand: brand) }
+    }
+
+    private func row(logo: Double) -> some View {
+        HStack(spacing: 4) {
+            BrandLogo(name: brand.name, width: logo, height: logo * 58 / 124)
+            Spacer(minLength: 0)
+            Group {
+                if isConnected {
+                    Button("Open gallery", action: connect)
+                        .buttonStyle(.glassProminent)
+                        .accessibilityLabel("Open \(brand.name) gallery")
+                } else {
+                    Button("Connect", systemImage: "wifi", action: connect)
+                        .buttonStyle(.glass)
+                        .accessibilityLabel("Connect to \(brand.name)")
+                }
+            }
+            .font(.subheadline.weight(.semibold))
+            .controlSize(.large)
+            .lineLimit(1)
+            Menu {
+                Button("How to connect", systemImage: "questionmark.circle") { showsHelp = true }
+                Toggle("Get new photos on connecting", systemImage: "arrow.down.circle", isOn: $getsNew)
+                let timings = Timings.shared.text
+                if !timings.isEmpty {
+                    ShareLink(item: timings) { Label("Send speed report", systemImage: "speedometer") }
+                }
+                if isConnected { Button("Disconnect", systemImage: "wifi.slash", action: disconnect) }
+                Button("Remove \(brand.name)", systemImage: "minus.circle", role: .destructive, action: remove)
+            } label: {
+                Image(systemName: "ellipsis").font(.title3).foregroundStyle(.secondary).frame(width: 44, height: 44)
+            }
+            .accessibilityLabel("\(brand.name) options")
+        }
     }
 }
 
