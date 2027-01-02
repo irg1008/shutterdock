@@ -5850,6 +5850,26 @@
           }
         }
       }
+    },
+    "Up to 35 mm" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hasta 35 mm"
+          }
+        }
+      }
+    },
+    "Over 200 mm" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Más de 200 mm"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

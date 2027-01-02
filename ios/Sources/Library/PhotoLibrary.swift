@@ -350,7 +350,9 @@ nonisolated enum PhotoLibrary {
             // Empty when iCloud can't be reached, so it's tried again later.
             if file?.isEmpty == true { continue }
             let details = file.flatMap { ShotDetails($0) }
-            known[asset] = Exposure(lens: details?.lens?.trimmingCharacters(in: .whitespaces) ?? "", iso: details?.iso, aperture: details?.aperture, seconds: details?.exposure)
+            known[asset] = Exposure(
+                lens: details?.lens?.trimmingCharacters(in: .whitespaces) ?? "", iso: details?.iso, aperture: details?.aperture, seconds: details?.exposure,
+                focalLength: details?.fullFrameFocalLength.map(Double.init) ?? details?.focalLength)
             isNew = true
         }
         if isNew { UserDefaults.standard.set(try? JSONEncoder().encode(known), forKey: exposuresKey) }
@@ -364,6 +366,8 @@ nonisolated enum PhotoLibrary {
         let iso: Int?
         let aperture: Double?
         let seconds: Double?
+        /// As on a full-frame camera, so that all cameras can be compared. The lens's own when the file doesn't say that.
+        let focalLength: Double?
     }
 
     /// Those that have a RAW, alone or next to a JPEG.

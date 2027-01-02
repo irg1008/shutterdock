@@ -464,6 +464,30 @@ private struct PhotoFilter: Equatable {
         }
     }
 
+    /// From much of the scene to far away.
+    enum FocalLength: Step {
+        case wide, normal, tele, far
+
+        var name: String {
+            switch self {
+            case .wide: String(localized: "Up to 35 mm")
+            case .normal: "36–70 mm"
+            case .tele: "71–200 mm"
+            case .far: String(localized: "Over 200 mm")
+            }
+        }
+
+        func contains(_ exposure: PhotoLibrary.Exposure) -> Bool {
+            guard let length = exposure.focalLength?.rounded(), length > 0 else { return false }
+            return switch self {
+            case .wide: length <= 35
+            case .normal: length > 35 && length <= 70
+            case .tele: length > 70 && length <= 200
+            case .far: length > 200
+            }
+        }
+    }
+
     enum Time: Hashable {
         case week, month, year(Int)
 
@@ -493,6 +517,7 @@ private struct PhotoFilter: Equatable {
     // Several of one kind add up, and an empty one leaves everything in.
     var cameras: Set<String> = []
     var lenses: Set<String> = []
+    var focalLengths: Set<FocalLength> = []
     var isos: Set<ISO> = []
     var apertures: Set<Aperture> = []
     var shutters: Set<Shutter> = []
@@ -500,13 +525,14 @@ private struct PhotoFilter: Equatable {
     var looks: Set<String> = []
 
     var isOn: Bool { self != PhotoFilter() }
-    var hasExposure: Bool { !(isos.isEmpty && apertures.isEmpty && shutters.isEmpty) }
+    /// Whether the photos' files have to be read for it.
+    var readsFiles: Bool { !(lenses.isEmpty && focalLengths.isEmpty && isos.isEmpty && apertures.isEmpty && shutters.isEmpty) }
 
     func takes(_ exposure: PhotoLibrary.Exposure?) -> Bool {
-        guard hasExposure || !lenses.isEmpty else { return true }
+        guard readsFiles else { return true }
         guard let exposure else { return false }
         func fits(_ steps: Set<some Step>) -> Bool { steps.isEmpty || steps.contains { $0.contains(exposure) } }
-        return (lenses.isEmpty || lenses.contains(exposure.lens)) && fits(isos) && fits(apertures) && fits(shutters)
+        return (lenses.isEmpty || lenses.contains(exposure.lens)) && fits(focalLengths) && fits(isos) && fits(apertures) && fits(shutters)
     }
 
     /// The name of everything that is chosen, with what takes it away.
@@ -516,6 +542,7 @@ private struct PhotoFilter: Equatable {
         if kind != .all { parts.append((kind.rawValue.translated, { $0.kind = .all })) }
         for camera in cameras.sorted() { parts.append((camera.translated, { $0.cameras.remove(camera) })) }
         for lens in lenses.sorted() { parts.append((lens, { $0.lenses.remove(lens) })) }
+        for length in FocalLength.allCases where focalLengths.contains(length) { parts.append((length.name, { $0.focalLengths.remove(length) })) }
         for iso in ISO.allCases where isos.contains(iso) { parts.append((iso.name, { $0.isos.remove(iso) })) }
         for aperture in Aperture.allCases where apertures.contains(aperture) { parts.append((aperture.name, { $0.apertures.remove(aperture) })) }
         for shutter in Shutter.allCases where shutters.contains(shutter) { parts.append((shutter.name, { $0.shutters.remove(shutter) })) }
@@ -788,7 +815,7 @@ private struct AlbumPhotos<Header: View>: View {
         if isLibrary, library.opens != nil, filter.isOn { return filter = PhotoFilter() }
         var all = PhotoLibrary.assets(in: album.id)
         let cameras = grouping == .camera || camera != nil || !filter.cameras.isEmpty ? await PhotoLibrary.cameras(of: all.map(\.localIdentifier)) : [:]
-        let exposures = filter.hasExposure || !filter.lenses.isEmpty ? await PhotoLibrary.exposures(of: all.map(\.localIdentifier)) : [:]
+        let exposures = filter.readsFiles ? await PhotoLibrary.exposures(of: all.map(\.localIdentifier)) : [:]
         let raws = filter.kind == .raw ? await PhotoLibrary.raws(in: all.map(\.localIdentifier)) : []
         guard !Task.isCancelled else { return }
         switch filter.kind {
@@ -930,7 +957,12 @@ private struct AlbumPhotos<Header: View>: View {
         }
         .pickerStyle(.menu)
         if camera == nil, library.cameras.count > 1 { choices("Camera", "camera", library.cameras.map(\.name), $filter.cameras, name: \.translated) }
-        if !library.lenses.isEmpty { choices("Lens", "camera.aperture", library.lenses, $filter.lenses) { $0 } }
+        if library.exposures.contains(where: { !$0.lens.isEmpty || $0.focalLength != nil }) {
+            Menu("Lens", systemImage: "camera.aperture") {
+                steps("Focal length", $filter.focalLengths)
+                if !library.lenses.isEmpty { Section("Lens") { ticks(library.lenses, $filter.lenses) { $0 } } }
+            }
+        }
         if library.exposures.contains(where: { $0.iso != nil || $0.aperture != nil || $0.seconds != nil }) {
             Menu("Exposure", systemImage: "sun.max") {
                 steps("ISO", $filter.isos)
