@@ -496,14 +496,34 @@ private struct PhotoFilter: Equatable {
         func contains(_ exposure: PhotoLibrary.Exposure) -> Bool { exposure.hasFlash == (self == .on) }
     }
 
-    /// As the photo is now, so after a crop.
-    enum Shape: String, CaseIterable {
-        case tall = "Tall", wide = "Wide", square = "Square"
+    /// As the photo is now, so after a crop. A square is neither.
+    enum Direction: String, CaseIterable {
+        case tall = "Tall", wide = "Wide"
+
+        func contains(_ asset: PHAsset) -> Bool {
+            Ratio(of: asset) != .square && (asset.pixelWidth > asset.pixelHeight) == (self == .wide)
+        }
+    }
+
+    /// The same for tall and wide ones, so 16:9 is also 9:16.
+    enum Ratio: Double, CaseIterable {
+        case square = 1, fiveToFour = 1.25, fourToThree = 1.3333, threeToTwo = 1.5, sixteenToNine = 1.7778, other = 0
+
+        var name: String {
+            switch self {
+            case .square: "1:1"
+            case .fiveToFour: "5:4"
+            case .fourToThree: "4:3"
+            case .threeToTwo: "3:2"
+            case .sixteenToNine: "16:9"
+            case .other: "Other".translated
+            }
+        }
 
         init(of asset: PHAsset) {
-            let (width, height) = (Double(asset.pixelWidth), Double(asset.pixelHeight))
-            // A crop can be a few pixels off.
-            self = abs(width - height) <= 0.01 * max(width, height) ? .square : width > height ? .wide : .tall
+            let (long, short) = (Double(max(asset.pixelWidth, asset.pixelHeight)), Double(max(1, min(asset.pixelWidth, asset.pixelHeight))))
+            // A crop can be a few pixels off, and so are some cameras.
+            self = Self.allCases.first { abs(long / short / $0.rawValue - 1) < 0.015 } ?? .other
         }
     }
 
@@ -541,7 +561,8 @@ private struct PhotoFilter: Equatable {
     var apertures: Set<Aperture> = []
     var shutters: Set<Shutter> = []
     var flashes: Set<Flash> = []
-    var shapes: Set<Shape> = []
+    var directions: Set<Direction> = []
+    var ratios: Set<Ratio> = []
     var times: Set<Time> = []
     var looks: Set<String> = []
 
@@ -561,7 +582,10 @@ private struct PhotoFilter: Equatable {
         var parts: [(name: String, remove: (inout PhotoFilter) -> Void)] = []
         if shown != .all { parts.append((shown.rawValue.translated, { $0.shown = .all })) }
         if kind != .all { parts.append((kind.rawValue.translated, { $0.kind = .all })) }
-        for shape in Shape.allCases where shapes.contains(shape) { parts.append((shape.rawValue.translated, { $0.shapes.remove(shape) })) }
+        for direction in Direction.allCases where directions.contains(direction) {
+            parts.append((direction.rawValue.translated, { $0.directions.remove(direction) }))
+        }
+        for ratio in Ratio.allCases where ratios.contains(ratio) { parts.append((ratio.name, { $0.ratios.remove(ratio) })) }
         for camera in cameras.sorted() { parts.append((camera.translated, { $0.cameras.remove(camera) })) }
         for lens in lenses.sorted() { parts.append((lens, { $0.lenses.remove(lens) })) }
         for length in FocalLength.allCases where focalLengths.contains(length) { parts.append((length.name, { $0.focalLengths.remove(length) })) }
@@ -849,7 +873,8 @@ private struct AlbumPhotos<Header: View>: View {
         }
         if !filter.cameras.isEmpty { all.removeAll { cameras[$0.localIdentifier].map(filter.cameras.contains) != true } }
         all.removeAll { !filter.takes(exposures[$0.localIdentifier]) }
-        if !filter.shapes.isEmpty { all.removeAll { !filter.shapes.contains(PhotoFilter.Shape(of: $0)) } }
+        if !filter.directions.isEmpty { all.removeAll { photo in !filter.directions.contains { $0.contains(photo) } } }
+        if !filter.ratios.isEmpty { all.removeAll { !filter.ratios.contains(PhotoFilter.Ratio(of: $0)) } }
         if !filter.times.isEmpty { all.removeAll { photo in !filter.times.contains { $0.contains(photo.creationDate) } } }
         if !filter.looks.isEmpty { all.removeAll { edits.look(of: $0).map(filter.looks.contains) != true } }
         switch filter.shown {
@@ -980,7 +1005,10 @@ private struct AlbumPhotos<Header: View>: View {
             ForEach(PhotoFilter.Kind.allCases, id: \.self) { Text($0.rawValue.translated) }
         }
         .pickerStyle(.menu)
-        choices("Shape", "aspectratio", PhotoFilter.Shape.allCases, $filter.shapes) { $0.rawValue.translated }
+        Menu("Shape", systemImage: "aspectratio") {
+            Section { ticks(PhotoFilter.Direction.allCases, $filter.directions) { $0.rawValue.translated } }
+            Section { ticks(PhotoFilter.Ratio.allCases, $filter.ratios, name: \.name) }
+        }
         if camera == nil, library.cameras.count > 1 { choices("Camera", "camera", library.cameras.map(\.name), $filter.cameras, name: \.translated) }
         if library.exposures.contains(where: { !$0.lens.isEmpty || $0.focalLength != nil }) {
             Menu("Lens", systemImage: "camera.aperture") {
