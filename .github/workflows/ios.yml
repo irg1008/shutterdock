@@ -89,7 +89,17 @@ jobs:
         env:
           EDIT_PICTURES: ${{ github.workspace }}/ios/edits
       - run: |
-          xcrun llvm-cov report "$(find CameraKit/.build -name '*PackageTests' -path '*MacOS*' -type f | head -1)" -instr-profile "$(find CameraKit/.build -name default.profdata | head -1)" -ignore-filename-regex='Tests|\.build' | tee /dev/stderr | awk '{print "COV", $1, $(NF-3), $(NF-2), $(NF-1), $NF, $8, $9, $10}'
+          find CameraKit/.build -name "*.profdata" -o -name "*codecov*" -o -name "*.xctest" -maxdepth 9 | head -20
+          for p in $(swift test --package-path CameraKit --show-codecov-path; find CameraKit/.build -path "*codecov*" -name "*.json"); do echo "PATH $p"; python3 - "$p" <<'E'
+          import json, sys
+          try: files = {f["filename"]: f["summary"]["lines"] for d in json.load(open(sys.argv[1]))["data"] for f in d["files"] if "/Sources/" in f["filename"]}
+          except Exception as e: sys.exit(print("COV", e))
+          for kit in ("CameraKit/Sources/CameraKit", "EditKit", "PostKit", "/Sources/"):
+              some = [v for k, v in files.items() if kit in k]
+              print("COV", kit, sum(v["covered"] for v in some), "of", sum(v["count"] for v in some))
+          for k, v in sorted(files.items(), key=lambda f: f[1]["percent"]): print("COV ", round(v["percent"]), k.split("/Sources/")[-1], v["count"])
+          E
+          done
       - uses: actions/upload-artifact@v7
         if: always()
         with:
