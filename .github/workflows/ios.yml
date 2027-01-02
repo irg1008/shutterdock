@@ -85,9 +85,11 @@ jobs:
           nohup /tmp/venv/bin/python Tests/fake_cameras.py > /tmp/fakes.log 2>&1 &
           for _ in $(seq 60); do grep -q ready /tmp/fakes.log && exit 0; sleep 1; done
           cat /tmp/fakes.log; exit 1
-      - run: swift test --package-path CameraKit
+      - run: swift test --package-path CameraKit --enable-code-coverage
         env:
           EDIT_PICTURES: ${{ github.workspace }}/ios/edits
+      - run: |
+          xcrun llvm-cov report "$(find CameraKit/.build -name '*PackageTests' -path '*MacOS*' -type f | head -1)" -instr-profile "$(find CameraKit/.build -name default.profdata | head -1)" -ignore-filename-regex='Tests|\.build' | tee /dev/stderr | awk '{print "COV", $1, $(NF-3), $(NF-2), $(NF-1), $NF, $8, $9, $10}'
       - uses: actions/upload-artifact@v7
         if: always()
         with:
