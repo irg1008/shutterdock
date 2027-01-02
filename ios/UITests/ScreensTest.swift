@@ -1176,6 +1176,14 @@ final class ScreensTest: XCTestCase {
         Thread.sleep(forTimeInterval: 5)
         shot("90-curve")
         XCTAssertLessThan(brightness(at: spot), before)
+        let behind = app.buttons["Histogram behind the curve"]
+        XCTAssertFalse(behind.isSelected)
+        behind.tap()
+        XCTAssert(behind.isSelected)
+        Thread.sleep(forTimeInterval: 2)
+        shot("90-curve-and-both-histograms")
+        behind.tap()
+        XCTAssertFalse(behind.isSelected)
         app.buttons["Blue"].tap()
         let blue = app.descendants(matching: .any)["Blue curve"].firstMatch
         blue.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.7))

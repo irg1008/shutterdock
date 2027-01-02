@@ -5870,6 +5870,16 @@
           }
         }
       }
+    },
+    "Histogram behind the curve" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Histograma detrás de la curva"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
