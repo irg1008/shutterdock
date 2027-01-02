@@ -488,6 +488,29 @@ private struct PhotoFilter: Equatable {
         }
     }
 
+    /// Whether the photographer made it darker or brighter than the camera wanted.
+    enum Compensation: Step {
+        case darker, none, brighter
+
+        var name: String {
+            switch self {
+            case .darker: String(localized: "Below 0 EV")
+            case .none: "0 EV"
+            case .brighter: String(localized: "Above 0 EV")
+            }
+        }
+
+        func contains(_ exposure: PhotoLibrary.Exposure) -> Bool {
+            guard let value = exposure.compensation else { return false }
+            // Cameras count in thirds of a stop, so anything smaller is none.
+            return switch self {
+            case .darker: value < -0.1
+            case .none: abs(value) <= 0.1
+            case .brighter: value > 0.1
+            }
+        }
+    }
+
     enum Flash: Step {
         case on, off
 
@@ -560,6 +583,7 @@ private struct PhotoFilter: Equatable {
     var isos: Set<ISO> = []
     var apertures: Set<Aperture> = []
     var shutters: Set<Shutter> = []
+    var compensations: Set<Compensation> = []
     var flashes: Set<Flash> = []
     var directions: Set<Direction> = []
     var ratios: Set<Ratio> = []
@@ -568,13 +592,13 @@ private struct PhotoFilter: Equatable {
 
     var isOn: Bool { self != PhotoFilter() }
     /// Whether the photos' files have to be read for it.
-    var readsFiles: Bool { !(lenses.isEmpty && focalLengths.isEmpty && isos.isEmpty && apertures.isEmpty && shutters.isEmpty && flashes.isEmpty) }
+    var readsFiles: Bool { !(lenses.isEmpty && focalLengths.isEmpty && isos.isEmpty && apertures.isEmpty && shutters.isEmpty && compensations.isEmpty && flashes.isEmpty) }
 
     func takes(_ exposure: PhotoLibrary.Exposure?) -> Bool {
         guard readsFiles else { return true }
         guard let exposure else { return false }
         func fits(_ steps: Set<some Step>) -> Bool { steps.isEmpty || steps.contains { $0.contains(exposure) } }
-        return (lenses.isEmpty || lenses.contains(exposure.lens)) && fits(focalLengths) && fits(isos) && fits(apertures) && fits(shutters) && fits(flashes)
+        return (lenses.isEmpty || lenses.contains(exposure.lens)) && fits(focalLengths) && fits(isos) && fits(apertures) && fits(shutters) && fits(compensations) && fits(flashes)
     }
 
     /// The name of everything that is chosen, with what takes it away.
@@ -592,6 +616,7 @@ private struct PhotoFilter: Equatable {
         for iso in ISO.allCases where isos.contains(iso) { parts.append((iso.name, { $0.isos.remove(iso) })) }
         for aperture in Aperture.allCases where apertures.contains(aperture) { parts.append((aperture.name, { $0.apertures.remove(aperture) })) }
         for shutter in Shutter.allCases where shutters.contains(shutter) { parts.append((shutter.name, { $0.shutters.remove(shutter) })) }
+        for step in Compensation.allCases where compensations.contains(step) { parts.append((step.name, { $0.compensations.remove(step) })) }
         for flash in Flash.allCases where flashes.contains(flash) { parts.append((flash.name, { $0.flashes.remove(flash) })) }
         for time in times.sorted(by: { $0.name < $1.name }) { parts.append((time.name, { $0.times.remove(time) })) }
         for look in looks.sorted() { parts.append((look.translated, { $0.looks.remove(look) })) }
@@ -1016,11 +1041,12 @@ private struct AlbumPhotos<Header: View>: View {
                 if !library.lenses.isEmpty { Section("Lens") { ticks(library.lenses, $filter.lenses) { $0 } } }
             }
         }
-        if library.exposures.contains(where: { $0.iso != nil || $0.aperture != nil || $0.seconds != nil || $0.hasFlash != nil }) {
+        if library.exposures.contains(where: { $0.iso != nil || $0.aperture != nil || $0.seconds != nil || $0.hasFlash != nil || $0.compensation != nil }) {
             Menu("Exposure", systemImage: "sun.max") {
                 steps("ISO", $filter.isos)
                 steps("Aperture", $filter.apertures)
                 steps("Shutter speed", $filter.shutters)
+                steps("Exposure compensation", $filter.compensations)
                 steps("Flash", $filter.flashes)
             }
         }

@@ -5930,6 +5930,26 @@
           }
         }
       }
+    },
+    "Below 0 EV" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menos de 0 EV"
+          }
+        }
+      }
+    },
+    "Above 0 EV" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Más de 0 EV"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

@@ -107,6 +107,7 @@ def exif(seed, make, model, held=None):
     photo[0x829A] = IFDRational(1, [60, 125, 250, 500][seed % 4])
     photo[0x829D] = IFDRational([28, 40, 56, 80][seed % 4], 10)
     photo[0x8827] = [200, 400, 800, 1600][seed % 4]
+    photo[0x9204] = IFDRational([0, 0, -2, 3][seed % 4], 3)
     photo[0x920A] = IFDRational([71, 180, 500, 350][seed % 4], 10)
     if "NIKON" in make:
         photo[0x927C] = NIKON_NOTES
