@@ -352,7 +352,8 @@ nonisolated enum PhotoLibrary {
             let details = file.flatMap { ShotDetails($0) }
             known[asset] = Exposure(
                 lens: details?.lens?.trimmingCharacters(in: .whitespaces) ?? "", iso: details?.iso, aperture: details?.aperture, seconds: details?.exposure,
-                focalLength: details?.fullFrameFocalLength.map(Double.init) ?? details?.focalLength)
+                focalLength: details?.fullFrameFocalLength.map(Double.init) ?? details?.focalLength,
+                hasFlash: details?.hasFlash)
             isNew = true
         }
         if isNew { UserDefaults.standard.set(try? JSONEncoder().encode(known), forKey: exposuresKey) }
@@ -368,6 +369,7 @@ nonisolated enum PhotoLibrary {
         let seconds: Double?
         /// As on a full-frame camera, so that all cameras can be compared. The lens's own when the file doesn't say that.
         let focalLength: Double?
+        let hasFlash: Bool?
     }
 
     /// Those that have a RAW, alone or next to a JPEG.

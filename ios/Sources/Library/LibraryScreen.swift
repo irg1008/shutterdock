@@ -488,6 +488,25 @@ private struct PhotoFilter: Equatable {
         }
     }
 
+    enum Flash: Step {
+        case on, off
+
+        var name: String { self == .on ? String(localized: "With flash") : String(localized: "No flash") }
+
+        func contains(_ exposure: PhotoLibrary.Exposure) -> Bool { exposure.hasFlash == (self == .on) }
+    }
+
+    /// As the photo is now, so after a crop.
+    enum Shape: String, CaseIterable {
+        case tall = "Tall", wide = "Wide", square = "Square"
+
+        init(of asset: PHAsset) {
+            let (width, height) = (Double(asset.pixelWidth), Double(asset.pixelHeight))
+            // A crop can be a few pixels off.
+            self = abs(width - height) <= 0.01 * max(width, height) ? .square : width > height ? .wide : .tall
+        }
+    }
+
     enum Time: Hashable {
         case week, month, year(Int)
 
@@ -521,18 +540,20 @@ private struct PhotoFilter: Equatable {
     var isos: Set<ISO> = []
     var apertures: Set<Aperture> = []
     var shutters: Set<Shutter> = []
+    var flashes: Set<Flash> = []
+    var shapes: Set<Shape> = []
     var times: Set<Time> = []
     var looks: Set<String> = []
 
     var isOn: Bool { self != PhotoFilter() }
     /// Whether the photos' files have to be read for it.
-    var readsFiles: Bool { !(lenses.isEmpty && focalLengths.isEmpty && isos.isEmpty && apertures.isEmpty && shutters.isEmpty) }
+    var readsFiles: Bool { !(lenses.isEmpty && focalLengths.isEmpty && isos.isEmpty && apertures.isEmpty && shutters.isEmpty && flashes.isEmpty) }
 
     func takes(_ exposure: PhotoLibrary.Exposure?) -> Bool {
         guard readsFiles else { return true }
         guard let exposure else { return false }
         func fits(_ steps: Set<some Step>) -> Bool { steps.isEmpty || steps.contains { $0.contains(exposure) } }
-        return (lenses.isEmpty || lenses.contains(exposure.lens)) && fits(focalLengths) && fits(isos) && fits(apertures) && fits(shutters)
+        return (lenses.isEmpty || lenses.contains(exposure.lens)) && fits(focalLengths) && fits(isos) && fits(apertures) && fits(shutters) && fits(flashes)
     }
 
     /// The name of everything that is chosen, with what takes it away.
@@ -540,12 +561,14 @@ private struct PhotoFilter: Equatable {
         var parts: [(name: String, remove: (inout PhotoFilter) -> Void)] = []
         if shown != .all { parts.append((shown.rawValue.translated, { $0.shown = .all })) }
         if kind != .all { parts.append((kind.rawValue.translated, { $0.kind = .all })) }
+        for shape in Shape.allCases where shapes.contains(shape) { parts.append((shape.rawValue.translated, { $0.shapes.remove(shape) })) }
         for camera in cameras.sorted() { parts.append((camera.translated, { $0.cameras.remove(camera) })) }
         for lens in lenses.sorted() { parts.append((lens, { $0.lenses.remove(lens) })) }
         for length in FocalLength.allCases where focalLengths.contains(length) { parts.append((length.name, { $0.focalLengths.remove(length) })) }
         for iso in ISO.allCases where isos.contains(iso) { parts.append((iso.name, { $0.isos.remove(iso) })) }
         for aperture in Aperture.allCases where apertures.contains(aperture) { parts.append((aperture.name, { $0.apertures.remove(aperture) })) }
         for shutter in Shutter.allCases where shutters.contains(shutter) { parts.append((shutter.name, { $0.shutters.remove(shutter) })) }
+        for flash in Flash.allCases where flashes.contains(flash) { parts.append((flash.name, { $0.flashes.remove(flash) })) }
         for time in times.sorted(by: { $0.name < $1.name }) { parts.append((time.name, { $0.times.remove(time) })) }
         for look in looks.sorted() { parts.append((look.translated, { $0.looks.remove(look) })) }
         return parts
@@ -826,6 +849,7 @@ private struct AlbumPhotos<Header: View>: View {
         }
         if !filter.cameras.isEmpty { all.removeAll { cameras[$0.localIdentifier].map(filter.cameras.contains) != true } }
         all.removeAll { !filter.takes(exposures[$0.localIdentifier]) }
+        if !filter.shapes.isEmpty { all.removeAll { !filter.shapes.contains(PhotoFilter.Shape(of: $0)) } }
         if !filter.times.isEmpty { all.removeAll { photo in !filter.times.contains { $0.contains(photo.creationDate) } } }
         if !filter.looks.isEmpty { all.removeAll { edits.look(of: $0).map(filter.looks.contains) != true } }
         switch filter.shown {
@@ -956,6 +980,7 @@ private struct AlbumPhotos<Header: View>: View {
             ForEach(PhotoFilter.Kind.allCases, id: \.self) { Text($0.rawValue.translated) }
         }
         .pickerStyle(.menu)
+        choices("Shape", "aspectratio", PhotoFilter.Shape.allCases, $filter.shapes) { $0.rawValue.translated }
         if camera == nil, library.cameras.count > 1 { choices("Camera", "camera", library.cameras.map(\.name), $filter.cameras, name: \.translated) }
         if library.exposures.contains(where: { !$0.lens.isEmpty || $0.focalLength != nil }) {
             Menu("Lens", systemImage: "camera.aperture") {
@@ -963,11 +988,12 @@ private struct AlbumPhotos<Header: View>: View {
                 if !library.lenses.isEmpty { Section("Lens") { ticks(library.lenses, $filter.lenses) { $0 } } }
             }
         }
-        if library.exposures.contains(where: { $0.iso != nil || $0.aperture != nil || $0.seconds != nil }) {
+        if library.exposures.contains(where: { $0.iso != nil || $0.aperture != nil || $0.seconds != nil || $0.hasFlash != nil }) {
             Menu("Exposure", systemImage: "sun.max") {
                 steps("ISO", $filter.isos)
                 steps("Aperture", $filter.apertures)
                 steps("Shutter speed", $filter.shutters)
+                steps("Flash", $filter.flashes)
             }
         }
         if !library.years.isEmpty { choices("Date", "calendar", [.week, .month] + library.years.map(PhotoFilter.Time.year), $filter.times, name: \.name) }

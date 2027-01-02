@@ -114,7 +114,7 @@ def exif(seed, make, model, held=None):
         photo[0xA434] = "1 NIKKOR 18.5mm f/1.8"
     if make == "FUJIFILM":
         photo[0x927C] = FUJIFILM_NOTES
-    photo[0x8822], photo[0x9207], photo[0x9209] = 3, 5, 16
+    photo[0x8822], photo[0x9207], photo[0x9209] = 3, 5, 25 if seed % 4 == 1 else 16
     return tags.tobytes()
 
 
