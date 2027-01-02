@@ -98,7 +98,7 @@ run() {
     local most=900; [ "$name" = testReadmeDuo ] && most=2100
     (sleep $((most + 300 + 600 * ($# - 1))); echo "$name hung and was stopped"; pkill -f "resultBundlePath $name.xcresult") &
     limit=$!
-    xcodebuild test-without-building -quiet -testProductsPath ScreensTest.xctestproducts \
+    xcodebuild test-without-building -quiet -enableCodeCoverage YES -testProductsPath ScreensTest.xctestproducts \
       -destination "id=$device" -resultBundlePath "$name.xcresult" \
       -test-timeouts-enabled YES -maximum-test-execution-time-allowance $most -default-test-execution-time-allowance $most \
       "${@/#/-only-testing:SunpierUITests/ScreensTest/}" > "/tmp/$name.log" 2>&1
@@ -108,6 +108,9 @@ run() {
   }
   # Puts the tests that did not pass in $failed, and saves their pictures.
   judge() {
+    mkdir -p screenshots/coverage
+    limited 300 xcrun xccov view --archive --json "$name.xcresult" > "screenshots/coverage/$name-$1.json" 2> /tmp/cov.txt || head -3 /tmp/cov.txt
+    limited 300 xcrun xccov view --report --only-targets "$name.xcresult" | sed 's/^/COV /'
     : > "/tmp/$name.json"
     # Without it, a stopped Xcode left nothing to read. Trying anyway once took 27 minutes.
     [ -f "$name.xcresult/Info.plist" ] && limited 300 xcrun xcresulttool get test-results tests --path "$name.xcresult" > "/tmp/$name.json"

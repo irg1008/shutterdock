@@ -157,7 +157,7 @@ jobs:
         run: |
           command -v xcodegen || brew install xcodegen
           xcodegen generate
-          xcodebuild build-for-testing -quiet -project Sunpier.xcodeproj -scheme Sunpier \
+          xcodebuild build-for-testing -quiet -project Sunpier.xcodeproj -scheme Sunpier -enableCodeCoverage YES \
             -destination "generic/platform=iOS Simulator" -derivedDataPath build ARCHS=arm64 \
             -testProductsPath ScreensTest.xctestproducts
           tar -czf screens.tgz ScreensTest.xctestproducts
@@ -219,7 +219,7 @@ jobs:
         run: |
           command -v xcodegen || brew install xcodegen
           xcodegen generate
-          xcodebuild build-for-testing -quiet -project Sunpier.xcodeproj -scheme Sunpier \
+          xcodebuild build-for-testing -quiet -project Sunpier.xcodeproj -scheme Sunpier -enableCodeCoverage YES \
             -destination "generic/platform=iOS Simulator" -derivedDataPath build ARCHS=arm64 \
             -testProductsPath ScreensTest.xctestproducts
       - name: Buy Pro on an iPhone 13 mini
