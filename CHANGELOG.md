@@ -4,6 +4,8 @@ Versions follow [semantic versioning](https://semver.org): the last number is fo
 
 ## 1.2.0
 
+![Cameras and photos side by side on the open iPhone Duo, the histogram behind the curve, and the Library filtered by ISO](https://raw.githubusercontent.com/sunpier-app/sunpier/main/design/releases/1.2.0.png)
+
 ### Added
 
 - Import several LUTs at once. The same file twice stays one look. ([#54](https://github.com/sunpier-app/sunpier/issues/54))
