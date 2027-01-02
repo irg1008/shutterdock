@@ -5851,26 +5851,6 @@
         }
       }
     },
-    "Exposure and focal length" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Exposición y focal"
-          }
-        }
-      }
-    },
-    "Any" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cualquiera"
-          }
-        }
-      }
-    },
     "Reset" : {
       "localizations" : {
         "es" : {
@@ -5897,6 +5877,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@, máximo"
+          }
+        }
+      }
+    },
+    "Filters" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filtros de búsqueda"
+          }
+        }
+      }
+    },
+    "More filters" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Más filtros"
           }
         }
       }

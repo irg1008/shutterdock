@@ -511,6 +511,93 @@ private struct FilterChips: View {
     }
 }
 
+/// All filters on one sheet, with the photos above. A menu would close after every choice.
+private struct FilterScreen: View {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(LibraryModel.self) private var library
+    @Environment(EditLog.self) private var edits
+    @Binding var filter: PhotoFilter
+    /// The photos of one camera have no other.
+    let hasCameras: Bool
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 20) {
+                    row("Type") {
+                        ForEach(PhotoFilter.Kind.allCases.filter { $0 != .all }, id: \.self) { kind in
+                            chip(kind.rawValue.translated, isOn: filter.kind == kind) { filter.kind = filter.kind == kind ? .all : kind }
+                        }
+                    }
+                    row("Shape") {
+                        chips(PhotoFilter.Direction.allCases, $filter.directions) { $0.rawValue.translated }
+                        Divider().frame(height: 20)
+                        chips(PhotoFilter.Ratio.allCases, $filter.ratios, name: \.name)
+                    }
+                    if hasCameras, library.cameras.count > 1 { row("Camera") { chips(library.cameras.map(\.name), $filter.cameras, name: \.translated) } }
+                    if !library.lenses.isEmpty { row("Lens") { chips(library.lenses, $filter.lenses) { $0 } } }
+                    ForEach(ExposureNumber.allCases, id: \.self) { number in
+                        // Only what there are photos of, so no stop is empty.
+                        let stops = Set(library.exposures.compactMap(number.value(of:))).sorted()
+                        if stops.count > 1 { RangeSlider(number: number, stops: stops, range: $filter.ranges[number]).padding(.horizontal, 20) }
+                    }
+                    if filter.hasFlash != nil || Set(library.exposures.compactMap(\.hasFlash)).count > 1 {
+                        row("Flash") {
+                            chip(String(localized: "With flash"), isOn: filter.hasFlash == true) { filter.hasFlash = filter.hasFlash == true ? nil : true }
+                            chip(String(localized: "No flash"), isOn: filter.hasFlash == false) { filter.hasFlash = filter.hasFlash == false ? nil : false }
+                        }
+                    }
+                    if !library.years.isEmpty { row("Date") { chips([.week, .month] + library.years.map(PhotoFilter.Time.year), $filter.times, name: \.name) } }
+                    if !edits.looks.isEmpty { row("Look") { chips(edits.looks, $filter.looks, name: \.translated) } }
+                }
+                .padding(.vertical)
+            }
+            .navigationTitle("Filters")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Reset") { withAnimation(.snappy) { filter = PhotoFilter() } }.disabled(!filter.isOn)
+                }
+                ToolbarItem(placement: .confirmationAction) { Button("Done", role: .close) { dismiss() } }
+            }
+        }
+        .sensoryFeedback(.selection, trigger: filter)
+        .presentationDetents([.medium, .large])
+        // Otherwise scrolling makes it larger first, and covers the photos.
+        .presentationContentInteraction(.scrolls)
+        .presentationBackgroundInteraction(.enabled(upThrough: .medium))
+        .presentationBackground(.thickMaterial)
+    }
+
+    private func row(_ title: LocalizedStringKey, @ViewBuilder chips: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title).font(.subheadline.weight(.medium)).padding(.horizontal, 20).accessibilityAddTraits(.isHeader)
+            ScrollView(.horizontal) { HStack(spacing: 8) { chips() }.padding(.horizontal, 20) }.scrollIndicators(.hidden)
+        }
+    }
+
+    private func chips<Item: Hashable>(_ items: [Item], _ chosen: Binding<Set<Item>>, name: @escaping (Item) -> String) -> some View {
+        ForEach(items, id: \.self) { item in
+            chip(name(item), isOn: chosen.wrappedValue.contains(item)) {
+                if chosen.wrappedValue.remove(item) == nil { chosen.wrappedValue.insert(item) }
+            }
+        }
+    }
+
+    private func chip(_ name: String, isOn: Bool, action: @escaping () -> Void) -> some View {
+        Button { withAnimation(.snappy) { action() } } label: {
+            Text(name).lineLimit(1)
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(isOn ? AnyShapeStyle(.black) : AnyShapeStyle(.primary))
+                .padding(.horizontal, 14)
+                .frame(minHeight: 36)
+                .background(isOn ? AnyShapeStyle(.tint) : AnyShapeStyle(.fill.tertiary), in: .capsule)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isOn ? .isSelected : [])
+    }
+}
+
 /// A grid of photos from Apple Photos, with selecting and sorting into albums.
 private struct AlbumPhotos<Header: View>: View {
     @Environment(LibraryModel.self) private var library
@@ -534,7 +621,7 @@ private struct AlbumPhotos<Header: View>: View {
     @State private var opensNext: String?
     @State private var sharing: SharedPhotos?
     @State private var filter = PhotoFilter()
-    @State private var isExposing = false
+    @State private var isFiltering = false
     @State private var isAdding = false
     @State private var isPosting = false
     @State private var isWriting = false
@@ -608,6 +695,7 @@ private struct AlbumPhotos<Header: View>: View {
                     if filter.isOn { FilterChips(filter: $filter) }
                 }
                 .id("top")
+                .allowsHitTesting(!isFiltering)
                 PhotoGrid(
                     groups: groups.map { GridGroup(id: $0.id, title: grouping == .none ? nil : $0.id, items: $0.assets) },
                     touch: touch, name: \.localIdentifier,
@@ -627,6 +715,9 @@ private struct AlbumPhotos<Header: View>: View {
                     // iOS keeps the first menu it was given, so selecting needs a new one.
                     .id("\(asset.localIdentifier) \(isSelecting) \(isChosen(asset)) \(library.drags)")
                 }
+                .id("photos")
+                // They only scroll below the open filters, and open nothing there.
+                .allowsHitTesting(!isFiltering)
                 if groups.isEmpty {
                     ContentUnavailableView {
                         Label("No photos", systemImage: "photo")
@@ -637,6 +728,9 @@ private struct AlbumPhotos<Header: View>: View {
                     }
                 }
             }
+            // Room to move the photos up, where they show above the filters.
+            .contentMargins(.bottom, isFiltering ? 700 : 0, for: .scrollContent)
+            .onChange(of: isFiltering) { withAnimation { scroll.scrollTo(isFiltering ? "photos" : "top", anchor: .top) } }
             .leadingTitle(title, isOn: isLibrary && !isSelecting)
             .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 40 } action: { _, new in isScrolled = new }
             .pinchesPhotos(touch)
@@ -730,9 +824,7 @@ private struct AlbumPhotos<Header: View>: View {
                     }
                 }
             }
-            // The photos stay in sight while the sliders move. A tap on one shouldn't open it below them.
-            .allowsHitTesting(!isExposing)
-            .sheet(isPresented: $isExposing) { ExposureFilter(exposures: library.exposures, ranges: $filter.ranges, hasFlash: $filter.hasFlash) }
+            .sheet(isPresented: $isFiltering) { FilterScreen(filter: $filter, hasCameras: camera == nil) }
             .sheet(isPresented: $isAdding) { AlbumPicker(count: selection.count, current: album.id, picked: add) }
             .sheet(isPresented: $isPosting, onDismiss: finishIfSaved) { PostScreen(photos: selected.map(\.localIdentifier)) }
             .sheet(isPresented: $isWriting, onDismiss: finishIfSaved) { if let photo = selection.first { NoteScreen(photo: photo) } }
@@ -856,6 +948,7 @@ private struct AlbumPhotos<Header: View>: View {
                 } label: {
                     NamedLabel(name: "Select", symbol: "checkmark.circle")
                 }
+                .disabled(isFiltering)
             }
         }
         ToolbarSpacer(.fixed, placement: .topBarTrailing)
@@ -866,6 +959,7 @@ private struct AlbumPhotos<Header: View>: View {
                     Menu("Filter and group", systemImage: "line.3.horizontal.decrease") { filters }
                     AlbumButtons(album: album, options: options)
                 }
+                .disabled(isFiltering)
             } else if !groups.isEmpty || filter.isOn {
                 Menu("Filter and group", systemImage: !filter.isOn ? "line.3.horizontal.decrease" : "line.3.horizontal.decrease.circle.fill") {
                     filters
@@ -875,12 +969,13 @@ private struct AlbumPhotos<Header: View>: View {
                         Button("Restore a backup", systemImage: "square.and.arrow.down") { isRestoring = true }
                     }
                 }
+                .disabled(isFiltering)
             }
         }
         // In the same corner as on the Cameras screen.
         if let pick {
             ToolbarSpacer(.fixed, placement: .topBarTrailing)
-            ToolbarItem(placement: .topBarTrailing) { Button("Add iPhone photos", systemImage: "plus", action: pick) }
+            ToolbarItem(placement: .topBarTrailing) { Button("Add iPhone photos", systemImage: "plus", action: pick).disabled(isFiltering) }
         }
     }
 
@@ -889,43 +984,11 @@ private struct AlbumPhotos<Header: View>: View {
         Picker("Show", selection: $filter.shown) {
             ForEach(Shown.allCases, id: \.self) { Label($0.rawValue.translated, systemImage: $0.symbol) }
         }
-        Picker("Type", systemImage: "photo.stack", selection: $filter.kind) {
-            ForEach(PhotoFilter.Kind.allCases, id: \.self) { Text($0.rawValue.translated) }
-        }
-        .pickerStyle(.menu)
-        Menu("Shape", systemImage: "aspectratio") {
-            Section { ticks(PhotoFilter.Direction.allCases, $filter.directions) { $0.rawValue.translated } }
-            Section { ticks(PhotoFilter.Ratio.allCases, $filter.ratios, name: \.name) }
-        }
-        if camera == nil, library.cameras.count > 1 { choices("Camera", "camera", library.cameras.map(\.name), $filter.cameras, name: \.translated) }
-        if !library.lenses.isEmpty { choices("Lens", "camera.aperture", library.lenses, $filter.lenses) { $0 } }
-        if library.exposures.contains(where: { exposure in ExposureNumber.allCases.contains { $0.value(of: exposure) != nil } }) {
-            Button("Exposure and focal length", systemImage: "sun.max") { isExposing = true }
-        }
-        if !library.years.isEmpty { choices("Date", "calendar", [.week, .month] + library.years.map(PhotoFilter.Time.year), $filter.times, name: \.name) }
-        if !edits.looks.isEmpty { choices("Look", "camera.filters", edits.looks, $filter.looks, name: \.translated) }
+        Button("More filters", systemImage: "slider.horizontal.3") { isFiltering = true }
         Picker("Group by", selection: Binding { grouping } set: { chosenGrouping = $0 }) {
             ForEach(Grouping.allCases.filter { camera == nil || $0 != .camera }, id: \.self) { Text($0.rawValue.translated) }
         }
         PerRowPicker()
-    }
-
-    private func choices<Item: Hashable>(
-        _ title: LocalizedStringKey, _ symbol: String, _ items: [Item], _ chosen: Binding<Set<Item>>, name: @escaping (Item) -> String
-    ) -> some View {
-        Menu(title, systemImage: symbol) { ticks(items, chosen, name: name) }
-    }
-
-    /// The menu stays open, so that several can be chosen.
-    private func ticks<Item: Hashable>(_ items: [Item], _ chosen: Binding<Set<Item>>, name: @escaping (Item) -> String) -> some View {
-        ForEach(items, id: \.self) { item in
-            Toggle(name(item), isOn: Binding {
-                chosen.wrappedValue.contains(item)
-            } set: { isOn in
-                if isOn { chosen.wrappedValue.insert(item) } else { chosen.wrappedValue.remove(item) }
-            })
-        }
-        .menuActionDismissBehavior(.disabled)
     }
 
     /// After a long press. While selecting, it's for a closer look, as in a camera's gallery.

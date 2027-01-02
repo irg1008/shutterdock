@@ -37,51 +37,8 @@ enum ExposureNumber: String, CaseIterable {
     }
 }
 
-/// A slider for each number, over the photos, which change along.
-struct ExposureFilter: View {
-    @Environment(\.dismiss) private var dismiss
-    let exposures: Set<PhotoLibrary.Exposure>
-    @Binding var ranges: [ExposureNumber: ClosedRange<Double>]
-    @Binding var hasFlash: Bool?
-
-    var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(spacing: 18) {
-                    ForEach(ExposureNumber.allCases, id: \.self) { number in
-                        // Only what there are photos of, so no stop is empty.
-                        let stops = Set(exposures.compactMap(number.value(of:))).sorted()
-                        if stops.count > 1 { RangeSlider(number: number, stops: stops, range: $ranges[number]) }
-                    }
-                    if hasFlash != nil || Set(exposures.compactMap(\.hasFlash)).count > 1 {
-                        Picker("Flash", selection: $hasFlash) {
-                            Text("Any").tag(Bool?.none)
-                            Text("With flash").tag(Bool?.some(true))
-                            Text("No flash").tag(Bool?.some(false))
-                        }
-                        .pickerStyle(.segmented)
-                    }
-                }
-                .padding(.horizontal, 20)
-                .padding(.bottom)
-            }
-            .scrollBounceBehavior(.basedOnSize)
-            .navigationTitle("Exposure and focal length")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Reset") { withAnimation(.snappy) { (ranges, hasFlash) = ([:], nil) } }.disabled(ranges.isEmpty && hasFlash == nil)
-                }
-                ToolbarItem(placement: .confirmationAction) { Button("Done", role: .close) { dismiss() } }
-            }
-        }
-        .presentationDetents([.medium, .large])
-        .presentationBackgroundInteraction(.enabled(upThrough: .medium))
-    }
-}
-
 /// Two knobs for the lowest and the highest. They stop at every number there is a photo of.
-private struct RangeSlider: View {
+struct RangeSlider: View {
     private enum Knob { case lowest, highest }
 
     let number: ExposureNumber
@@ -114,21 +71,19 @@ private struct RangeSlider: View {
                 }
                 .frame(maxHeight: .infinity)
                 .contentShape(.rect)
-                .gesture(
-                    DragGesture(minimumDistance: 2)
-                        .onChanged { drag in
-                            let start = (drag.startLocation.x - size.width / 2) / step
-                            // When both are in one place, the way the finger goes decides.
-                            let knob = held ?? (low == high ? (drag.translation.width > 0 ? .highest : .lowest) : abs(start - Double(low)) < abs(start - Double(high)) ? .lowest : .highest)
-                            held = knob
-                            move(knob, to: Int(((drag.location.x - size.width / 2) / step).rounded()))
-                        }
-                        .onEnded { _ in held = nil }
-                )
+                .gesture(SidewaysPan { start, now in
+                    func stop(at x: Double) -> Double { (x - size.width / 2) / step }
+                    // When both are in one place, the way the finger goes decides.
+                    let isNearLow = low == high ? now < start : abs(stop(at: start) - Double(low)) < abs(stop(at: start) - Double(high))
+                    let knob = held ?? (isNearLow ? .lowest : .highest)
+                    held = knob
+                    move(knob, to: Int(stop(at: now).rounded()))
+                } ended: {
+                    held = nil
+                })
             }
             .frame(height: 32)
         }
-        .sensoryFeedback(.selection, trigger: range)
     }
 
     private func knob(_ knob: Knob) -> some View {
@@ -149,5 +104,37 @@ private struct RangeSlider: View {
     private func move(_ knob: Knob, to stop: Int) {
         let (newLow, newHigh) = knob == .lowest ? (min(max(stop, 0), high), high) : (low, max(min(stop, last), low))
         range = newLow == 0 && newHigh == last ? nil : stops[newLow]...stops[newHigh]
+    }
+}
+
+/// Only starts sideways, so that a list with sliders still scrolls from everywhere.
+private struct SidewaysPan: UIGestureRecognizerRepresentable {
+    /// Where the finger went down, and where it is.
+    let moved: (Double, Double) -> Void
+    let ended: () -> Void
+
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
+            guard let pan = recognizer as? UIPanGestureRecognizer else { return true }
+            let speed = pan.velocity(in: pan.view)
+            return abs(speed.x) > abs(speed.y)
+        }
+    }
+
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
+
+    func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
+        let pan = UIPanGestureRecognizer()
+        pan.delegate = context.coordinator
+        return pan
+    }
+
+    func handleUIGestureRecognizerAction(_ recognizer: UIPanGestureRecognizer, context: Context) {
+        switch recognizer.state {
+        case .began, .changed:
+            let x = context.converter.localLocation.x
+            moved(x - (context.converter.localTranslation?.x ?? 0), x)
+        default: ended()
+        }
     }
 }
