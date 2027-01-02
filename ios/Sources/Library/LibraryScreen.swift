@@ -728,10 +728,10 @@ private struct AlbumPhotos<Header: View>: View {
                     }
                 }
             }
+            .leadingTitle(title, isOn: isLibrary && !isSelecting)
             // Room to move the photos up, where they show above the filters.
             .contentMargins(.bottom, isFiltering ? 700 : 0, for: .scrollContent)
             .onChange(of: isFiltering) { withAnimation { scroll.scrollTo(isFiltering ? "photos" : "top", anchor: .top) } }
-            .leadingTitle(title, isOn: isLibrary && !isSelecting)
             .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 40 } action: { _, new in isScrolled = new }
             .pinchesPhotos(touch)
             .noticesDraggedPhotos()
