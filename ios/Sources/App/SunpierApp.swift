@@ -34,6 +34,7 @@ struct SunpierApp: App {
             .environment(clipboard)
             .environment(pro)
             .tint(.orange)
+            .turnsWhenWide()
             .onChange(of: QuickActions.shared.wanted, initial: true) { _, wanted in
                 switch wanted {
                 case .camera, .cameras, .add(.files), .open: library.tab = .cameras

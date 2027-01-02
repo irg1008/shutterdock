@@ -66,7 +66,8 @@ targets:
             UTTypeTagSpecification:
               public.filename-extension: [cube]
         LSSupportsOpeningDocumentsInPlace: true
-        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        # The app itself only turns on the open display of an iPhone Duo, see AppDelegate.
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         NSLocalNetworkUsageDescription: Sunpier talks to your camera over the camera's own wifi.
         BGTaskSchedulerPermittedIdentifiers: [$(PRODUCT_BUNDLE_IDENTIFIER).download]
         NSPhotoLibraryUsageDescription: Sunpier saves your camera's photos to Photos and sorts them into albums.

@@ -1169,6 +1169,13 @@ final class ScreensTest: XCTestCase {
         Thread.sleep(forTimeInterval: 5)
         shot("90-curve")
         XCTAssertLessThan(brightness(at: spot), before)
+        let histogram = app.buttons["Histogram"]
+        XCTAssert(histogram.isSelected)
+        histogram.tap()
+        XCTAssertFalse(histogram.isSelected)
+        shot("90-curve-without-histogram")
+        histogram.tap()
+        XCTAssert(histogram.isSelected)
         app.buttons["Blue"].tap()
         let blue = app.descendants(matching: .any)["Blue curve"].firstMatch
         blue.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.7))
@@ -1744,6 +1751,59 @@ final class ScreensTest: XCTestCase {
         app.navigationBars.buttons.firstMatch.tap()
         XCTAssert(app.staticTexts[name("Connected to Fujifilm X30", "Conectada: Fujifilm X30")].waitForExistence(timeout: 15))
         shot("readme-cameras")
+    }
+
+    /// Pictures of every screen on an iPhone Duo. By hand, with "iPhone Duo" as the phone.
+    func testReadmeDuo() throws {
+        var windows = ""
+        /// run.sh gives the app the size of the open display and takes the pictures. Afterwards the phone is closed again, where taps work.
+        func ask(_ size: String, _ name: String) {
+            try? "\(size) \(name)".write(toFile: "/tmp/duo-ask", atomically: true, encoding: .utf8)
+            let end = Date.now.addingTimeInterval(200)
+            while Date.now < end, (try? String(contentsOfFile: "/tmp/duo-done", encoding: .utf8))?.contains(name) != true { Thread.sleep(forTimeInterval: 0.5) }
+            windows += "\(name) \(size): \(app.windows.firstMatch.frame)\n"
+            try? windows.write(toFile: "/tmp/duo-windows", atomically: true, encoding: .utf8)
+        }
+        func both(_ name: String) {
+            ask("669x951", "duo-\(name)-tall")
+            ask("951x669", "duo-\(name)-wide")
+            shot("duo-\(name)-xcode")
+            ask("closed", "duo-\(name)-closed")
+            app.activate()
+        }
+        app.launch()
+        XCTAssert(app.buttons["Connect to Nikon"].waitForExistence(timeout: 30))
+        shot("duo-0-closed")
+        both("1-cameras")
+        app.buttons["Connect to Nikon"].firstMatch.tap()
+        XCTAssert(photo("DSC_0774").waitForExistence(timeout: 30))
+        both("2-gallery")
+        photo("DSC_0774").tap()
+        let download = app.buttons["Download"]
+        XCTAssert(download.waitForExistence(timeout: 20))
+        Thread.sleep(forTimeInterval: 5)
+        both("3-gallery-photo")
+        download.tap()
+        allowPhotos()
+        XCTAssert(app.staticTexts.matching(NSPredicate(format: "label CONTAINS '1 photo saved'")).firstMatch.waitForExistence(timeout: 180))
+        shot("duo-3-saved")
+        app.terminate()
+        app.launch()
+        XCTAssert(app.buttons["Library"].firstMatch.waitForExistence(timeout: 30))
+        app.buttons["Library"].firstMatch.tap()
+        XCTAssert(photos.firstMatch.waitForExistence(timeout: 20))
+        both("4-library")
+        photos.firstMatch.tap()
+        XCTAssert(app.buttons["Edit"].waitForExistence(timeout: 20))
+        both("5-photo")
+        app.buttons["Edit"].tap()
+        for tool in ["Looks", "Adjust", "Lens"] {
+            XCTAssert(app.buttons[tool].firstMatch.waitForExistence(timeout: 20))
+            app.buttons[tool].firstMatch.tap()
+            Thread.sleep(forTimeInterval: tool == "Looks" || tool == "Lens" ? 12 : 2)
+            both("6-\(tool)")
+        }
+        print(app.debugDescription)
     }
 
     /// Measures, and isn't part of the usual run: from the tap to the first picture on screen, next to one of Apple's apps.

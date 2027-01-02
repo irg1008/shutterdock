@@ -6,13 +6,15 @@ Versions follow [semantic versioning](https://semver.org): the last number is fo
 
 ### Added
 
-- Import several LUTs at once. The same file twice stays one look.
-- Open a .cube file from Files, or share it to Sunpier, and it joins your looks.
-- Filter the Library by ISO and by date: the last 7 or 30 days, or a year.
+- Import several LUTs at once. The same file twice stays one look. ([#54](https://github.com/sunpier-app/sunpier/issues/54))
+- Open a .cube file from Files, or share it to Sunpier, and it joins your looks. ([#55](https://github.com/sunpier-app/sunpier/issues/55))
+- Filter the Library by ISO and by date: the last 7 or 30 days, or a year. ([#56](https://github.com/sunpier-app/sunpier/issues/56))
+- A histogram behind the curve, with a small button to hide it. ([#58](https://github.com/sunpier-app/sunpier/issues/58))
+- On the open iPhone Duo, two things at once: your cameras and their photos, the grid and a photo, or a photo and its tools. ([#59](https://github.com/sunpier-app/sunpier/issues/59))
 
 ### Fixed
 
-- A zoomed wide photo can no longer be moved off the screen, into the empty space above and below it.
+- A zoomed wide photo can no longer be moved off the screen, into the empty space above and below it. ([#57](https://github.com/sunpier-app/sunpier/issues/57))
 
 ## 1.1.0
 

@@ -63,8 +63,10 @@ struct LooksTool: View {
 }
 
 /// Every look, shown on the photo itself.
-private struct LookPicker: View {
+struct LookPicker: View {
     let model: EditorModel
+    /// Always open beside the photo, instead of in a sheet.
+    var isPanel = false
     @Environment(\.dismiss) private var dismiss
     @AppStorage("lookFavorites") private var favorites = LookFavorites()
     @State private var isImporting = false
@@ -80,45 +82,30 @@ private struct LookPicker: View {
     private var canSave: Bool { model.edit.color != ColorEdit() || model.edit.look != nil }
 
     var body: some View {
-        let kept = favorites.looks(in: model.looks)
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 22) {
-                    if search.isEmpty {
-                        if !kept.isEmpty {
-                            TileSection(title: "Favorites") {
-                                ForEach(kept) { look in
-                                    tile(look, inFavorites: true)
-                                        .modifier(FavoriteDrag(item: look, name: look.name.translated, items: order, dragged: $dragged))
-                                }
-                            }
-                        }
-                        ForEach(Look.Group.allCases, id: \.self) { group in
-                            let looks = model.looks.looks.filter { $0.group == group }
-                            // Nothing gives a secret away before it's found.
-                            if !looks.isEmpty { TileSection(title: group.rawValue) { ForEach(looks) { look in tile(look) } } }
-                        }
-                        own
-                    } else if found.isEmpty {
-                        ContentUnavailableView.search(text: search)
-                    } else {
-                        TileSection(title: "Looks") { ForEach(found) { look in tile(look) } }
-                    }
+        Group {
+            if isPanel {
+                VStack(spacing: 6) {
+                    if model.edit.look != nil { LabeledSlider(model: model, name: "Strength", path: \.strength, range: 0...1, usual: 1, showsName: true) }
+                    list
                 }
-                .padding(.vertical)
-            }
-            // At the top: on iOS 27, with the field floating at the bottom, the list takes no taps once the sheet has grown.
-            .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search looks")
-            .navigationTitle("Looks")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Close", role: .close) { dismiss() } }
+            } else {
+                NavigationStack {
+                    list
+                        // At the top: on iOS 27, with the field floating at the bottom, the list takes no taps once the sheet has grown.
+                        .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search looks")
+                        .navigationTitle("Looks")
+                        .navigationBarTitleDisplayMode(.inline)
+                        .toolbar {
+                            ToolbarItem(placement: .cancellationAction) { Button("Close", role: .close) { dismiss() } }
+                        }
+                }
+                .presentationDetents([.medium, .large])
             }
         }
-        .presentationDetents([.medium, .large])
         .fileImporter(isPresented: $isImporting, allowedContentTypes: [UTType(filenameExtension: "cube") ?? .data, .data], allowsMultipleSelection: true) {
             if case .success(let files) = $0 { open(files) }
         }
+        .onChange(of: model.looks.looks) { Task { await model.loadSamples() } }
         .proSheet($wanted)
         // Not an alert: over a list with a search field, iOS closes it as soon as the keyboard comes up.
         .sheet(isPresented: $isNaming) { LookNaming(save: save) }
@@ -128,6 +115,43 @@ private struct LookPicker: View {
             Text(problem ?? "")
         }
     }
+
+    private var list: some View {
+        let kept = favorites.looks(in: model.looks)
+        return ScrollView {
+            VStack(alignment: .leading, spacing: 22) {
+                if search.isEmpty {
+                    if !kept.isEmpty || isPanel {
+                        TileSection(title: "Favorites") {
+                            if isPanel {
+                                Button { model.pick(nil) } label: { PhotoTile(name: "None", sample: model.before, isOn: model.edit.look == nil) }
+                                    .buttonStyle(.plain)
+                                    .accessibilityLabel("No look")
+                            }
+                            ForEach(kept) { look in
+                                tile(look, inFavorites: true)
+                                    .modifier(FavoriteDrag(item: look, name: look.name.translated, items: order, dragged: $dragged))
+                            }
+                        }
+                    }
+                    ForEach(Look.Group.allCases, id: \.self) { group in
+                        let looks = model.looks.looks.filter { $0.group == group }
+                        // Nothing gives a secret away before it's found.
+                        if !looks.isEmpty { TileSection(title: group.rawValue) { ForEach(looks) { look in tile(look) } } }
+                    }
+                    own
+                } else if found.isEmpty {
+                    ContentUnavailableView.search(text: search)
+                } else {
+                    TileSection(title: "Looks") { ForEach(found) { look in tile(look) } }
+                }
+            }
+            .padding(.vertical)
+        }
+    }
+
+    /// A panel stays open, and closing it here would close the editor.
+    private func close() { if !isPanel { dismiss() } }
 
     /// The user's own looks, with the two ways to get one.
     private var own: some View {
@@ -162,7 +186,7 @@ private struct LookPicker: View {
 
     private func choose(_ look: Look) {
         model.pick(look.id)
-        dismiss()
+        close()
     }
 
     /// One is used right away. Several only join the list.
@@ -179,7 +203,7 @@ private struct LookPicker: View {
                 model.pick(id)
                 model.edit.strength = 1
                 await model.loadSamples()
-                dismiss()
+                close()
             } catch {
                 problem = error.localizedDescription
             }

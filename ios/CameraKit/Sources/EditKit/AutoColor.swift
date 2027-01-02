@@ -5,18 +5,7 @@ extension ColorEdit {
     /// Balances the light and the color of a photo, the way a careful hand would: a little, and never more than it needs.
     /// The curves stay as they are.
     public func balanced(for photo: CIImage, with context: CIContext) -> ColorEdit {
-        let small = photo.fitted(to: 160)
-        let frame = small.extent.integral
-        let (width, height) = (Int(frame.width), Int(frame.height))
-        guard width > 0, height > 0, let space = CGColorSpace(name: CGColorSpace.sRGB) else { return self }
-        var numbers = [Float](repeating: 0, count: width * height * 4)
-        numbers.withUnsafeMutableBytes {
-            context.render(small, toBitmap: $0.baseAddress!, rowBytes: width * 16, bounds: frame, format: .RGBAf, colorSpace: space)
-        }
-        let pixels = stride(from: 0, to: numbers.count, by: 4).map {
-            SIMD3(numbers[$0], numbers[$0 + 1], numbers[$0 + 2]).clamped(lowerBound: .zero, upperBound: .one)
-        }
-        return balanced(for: pixels)
+        balanced(for: photo.pixels(longestSide: 160, with: context))
     }
 
     func balanced(for pixels: [SIMD3<Float>]) -> ColorEdit {

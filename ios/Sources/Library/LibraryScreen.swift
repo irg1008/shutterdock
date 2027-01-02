@@ -18,16 +18,48 @@ struct LibraryScreen: View {
     @State private var options = AlbumOptions()
     @State private var isPicking = false
     @State private var path: [AlbumInfo] = []
+    @State private var half = 0.0
+    @Environment(\.isWide) private var isWide
     @Environment(PhotoLog.self) private var log
     private let actions = QuickActions.shared
 
     var body: some View {
         @Bindable var library = library
+        HStack(spacing: 0) {
+            if isWide, library.access == .authorized, library.downloads != nil, !library.isPhotoOpen {
+                NavigationStack { albumList }.frame(width: half)
+            }
+            stack
+        }
+        .measuresHalf($half)
+        .animation(.snappy, value: library.isPhotoOpen)
+        .task { await library.start() }
+        // Photos added from the other tab open in the Library, not in an album.
+        .onChange(of: library.opens) { if library.opens != nil { path = [] } }
+        .onChange(of: library.restarts) { if library.tab == .library { path = [] } }
+        .iPhonePhotosPicker(isPresented: $isPicking)
+        .modifier(AlbumDialogs(options: $options))
+        .nameAlert(
+            "New album", isPresented: $isNaming, name: $newName, button: "Create", cancel: { (newName, unnamed) = ("", []) }, action: create
+        )
+        .alert("That didn't work", isPresented: Binding { library.problem != nil } set: { _ in library.problem = nil }) {
+            Button("OK") {}
+        } message: {
+            Text(library.problem ?? "")
+        }
+        .alert("Posts and notes", isPresented: Binding { log.problem != nil } set: { _ in log.problem = nil }) {
+            Button("OK") {}
+        } message: {
+            Text(log.problem ?? "")
+        }
+    }
+
+    private var stack: some View {
         NavigationStack(path: $path) {
             Group {
                 if library.access == .authorized {
                     if let downloads = library.downloads {
-                        AlbumPhotos(title: String(localized: "Library"), album: downloads, isDownloads: true, pick: { isPicking = true }, showsAllAlbums: rowWidth - rowSpace < 60, isSelecting: $isSelecting) { albumRow }
+                        AlbumPhotos(title: String(localized: "Library"), album: downloads, isDownloads: true, pick: { isPicking = true }, showsAllAlbums: isWide || rowWidth - rowSpace < 60, isSelecting: $isSelecting) { if !isWide { albumRow } }
                     } else {
                         ContentUnavailableView {
                             Label("No photos yet", systemImage: "photo.on.rectangle.angled")
@@ -47,25 +79,6 @@ struct LibraryScreen: View {
             }
             .onChange(of: actions.wanted, initial: true) { run() }
             .navigationDestination(for: AlbumInfo.self) { AlbumScreen(id: $0.id, title: $0.title) }
-        }
-        .task { await library.start() }
-        // Photos added from the other tab open in the Library, not in an album.
-        .onChange(of: library.opens) { if library.opens != nil { path = [] } }
-        .onChange(of: library.restarts) { if library.tab == .library { path = [] } }
-        .iPhonePhotosPicker(isPresented: $isPicking)
-        .modifier(AlbumDialogs(options: $options))
-        .nameAlert(
-            "New album", isPresented: $isNaming, name: $newName, button: "Create", cancel: { (newName, unnamed) = ("", []) }, action: create
-        )
-        .alert("That didn't work", isPresented: Binding { library.problem != nil } set: { _ in library.problem = nil }) {
-            Button("OK") {}
-        } message: {
-            Text(library.problem ?? "")
-        }
-        .alert("Posts and notes", isPresented: Binding { log.problem != nil } set: { _ in log.problem = nil }) {
-            Button("OK") {}
-        } message: {
-            Text(log.problem ?? "")
         }
     }
 
@@ -103,6 +116,54 @@ struct LibraryScreen: View {
         }
     }
 
+    /// The albums beside the photos, for a wide display.
+    private var albumList: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 4) {
+                PageTitle(title: String(localized: "Albums")).padding(.bottom, 8)
+                if let downloads = library.downloads {
+                    Button { path = [] } label: { AlbumRow(album: downloads, title: String(localized: "All photos"), isOpen: path.isEmpty) }
+                        // What the album is called in Photos, for the tests.
+                        .accessibilityIdentifier("In Photos: \(downloads.title)")
+                }
+                ForEach(library.albums) { album in
+                    Button { path = [album] } label: { AlbumRow(album: album, title: album.title, isOpen: path.last?.id == album.id) }
+                        .takesPhotos { photos in
+                            library.add(photos, to: album)
+                            withAnimation { isSelecting = false }
+                        }
+                        .contentShape(.contextMenuPreview, .rect(cornerRadius: 20))
+                        .contextMenu { AlbumButtons(album: album, options: $options) }
+                        .id("\(album.id) \(library.drags)")
+                }
+                Button { isNaming = true } label: {
+                    HStack(spacing: 14) {
+                        Image(systemName: "plus").font(.title3).frame(width: 56, height: 56).background(.background.secondary, in: .rect(cornerRadius: 14))
+                        Text("New album").font(.body.weight(.medium))
+                        Spacer()
+                    }
+                    .padding(8)
+                    .contentShape(.rect)
+                }
+                .takesPhotos(nameAlbum)
+            }
+            .buttonStyle(.plain)
+            .padding(.horizontal)
+        }
+        .leadingTitle(String(localized: "Albums"))
+        .navigationTitle("Albums")
+        .toolbarTitleDisplayMode(.inline)
+    }
+
+    private func nameAlbum(for photos: [String]) {
+        unnamed = photos
+        // While iOS ends the drag, the keyboard wouldn't come up.
+        Task {
+            try? await Task.sleep(for: .milliseconds(600))
+            isNaming = true
+        }
+    }
+
     private var albumRow: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text("Albums").font(.title3.bold()).padding(.horizontal)
@@ -119,14 +180,7 @@ struct LibraryScreen: View {
                         }
                         .padding(8)
                     }
-                    .takesPhotos { photos in
-                        unnamed = photos
-                        // While iOS ends the drag, the keyboard wouldn't come up.
-                        Task {
-                            try? await Task.sleep(for: .milliseconds(600))
-                            isNaming = true
-                        }
-                    }
+                    .takesPhotos(nameAlbum)
                     ForEach(library.albums) { album in
                         NavigationLink(value: album) { AlbumCard(album: album).padding(8) }
                             .takesPhotos { photos in
@@ -164,6 +218,38 @@ private struct AddIPhonePhotos: View {
             .background(.background.secondary, in: .rect(cornerRadius: 26))
             .foregroundStyle(.primary)
             .font(.body)
+    }
+}
+
+/// An album in the list of a wide display.
+private struct AlbumRow: View {
+    @Environment(LibraryModel.self) private var library
+    let album: AlbumInfo
+    let title: String
+    let isOpen: Bool
+    @State private var cover: PHAsset?
+
+    var body: some View {
+        HStack(spacing: 14) {
+            ZStack {
+                Rectangle().fill(.fill.tertiary)
+                if let cover { AssetTile(asset: cover, showsLength: false) } else { Image(systemName: "photo").foregroundStyle(.secondary) }
+            }
+            .frame(width: 56, height: 56)
+            .clipShape(.rect(cornerRadius: 14))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.body.weight(.medium)).lineLimit(1)
+                Text(countText(album.count, videos: album.videos)).font(.subheadline).foregroundStyle(.secondary)
+                    .contentTransition(.numericText()).animation(.snappy, value: album.count)
+            }
+            Spacer()
+        }
+        .padding(8)
+        .background(isOpen ? AnyShapeStyle(.fill.tertiary) : AnyShapeStyle(.clear), in: .rect(cornerRadius: 20))
+        .contentShape(.rect)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(isOpen ? .isSelected : [])
+        .task(id: library.version) { cover = PhotoLibrary.assets(in: album.id).first }
     }
 }
 
@@ -732,11 +818,13 @@ private struct AlbumPhotos<Header: View>: View {
     @ToolbarContentBuilder private var browsingBar: some ToolbarContent {
         ToolbarItem(placement: .topBarTrailing) {
             if !groups.isEmpty {
-                Button("Select") {
+                Button {
                     withAnimation {
                         selection = []
                         isSelecting = true
                     }
+                } label: {
+                    NamedLabel(name: "Select", symbol: "checkmark.circle")
                 }
             }
         }
@@ -1132,6 +1220,8 @@ private struct AssetViewer: View {
             }
         }
         .modifier(PhotoOptions(photo: current, album: album))
+        .onAppear { library.isPhotoOpen = true }
+        .onDisappear { library.isPhotoOpen = false }
         .overlay(alignment: .bottom) {
             if let notice = library.notice {
                 NoticeBar(notice: notice)

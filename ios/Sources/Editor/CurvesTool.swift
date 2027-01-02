@@ -26,12 +26,61 @@ enum CurveChannel: String, CaseIterable, Identifiable {
     }
 }
 
+/// The curve of a photo, with its histogram behind it.
+struct PhotoCurve: View {
+    let model: EditorModel
+    let channel: CurveChannel
+    let scale: Double
+    var height: Double?
+    @AppStorage("showsTones") private var showsTones = true
+
+    private var tones: [Double]? {
+        guard showsTones, let tones = model.tones else { return nil }
+        return switch channel {
+        case .all: tones.light
+        case .red: tones.red
+        case .green: tones.green
+        case .blue: tones.blue
+        }
+    }
+
+    var body: some View {
+        CurveGraph(
+            curve: Binding { model.edit[keyPath: channel.path] } set: { model.edit[keyPath: channel.path] = $0 },
+            channel: channel, tones: tones, scale: scale, height: height
+        )
+        .task(id: showsTones ? model.tonesSource : nil) { if showsTones { await model.countTones() } }
+    }
+}
+
+/// Shows or hides the histogram, for every photo.
+struct TonesButton: View {
+    @AppStorage("showsTones") private var showsTones = true
+
+    var body: some View {
+        Button("Histogram", systemImage: "chart.bar.fill") { withAnimation(.snappy) { showsTones.toggle() } }
+            .labelStyle(.iconOnly)
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(showsTones ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
+            .frame(width: 34, height: 34)
+            .background(.black.opacity(0.4), in: .circle)
+            .contentShape(.rect.inset(by: -5))
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(showsTones ? .isSelected : [])
+            .sensoryFeedback(.selection, trigger: showsTones)
+    }
+}
+
 /// The curve over the photo. Touching the line adds a point, dragging moves it, and a double tap takes it away.
 struct CurveGraph: View {
     @Binding var curve: Curve
     let channel: CurveChannel
+    /// The histogram behind it, or nil without one.
+    let tones: [Double]?
     /// Shrinks everything as one, so that nothing moves on its own while the size changes.
     let scale: Double
+    /// As wide as there is room, and this high. Nil for a square.
+    var height: Double?
     @State private var held: Int?
     /// A finger rarely lands exactly on a point, which must not jump under it.
     @State private var offset = CGSize.zero
@@ -46,6 +95,7 @@ struct CurveGraph: View {
         GeometryReader { space in
             let size = space.size
             ZStack {
+                if let tones { Hills(heights: tones).fill(channel.color.opacity(0.28)).transition(.opacity) }
                 Grid(parts: 4).stroke(.white.opacity(0.25), lineWidth: 0.5 / scale)
                 Path { path in
                     path.move(to: CGPoint(x: 0, y: size.height))
@@ -71,10 +121,10 @@ struct CurveGraph: View {
             )
         }
         .padding(14)
-        .background(.black.opacity(0.4), in: .rect(cornerRadius: 20))
-        .frame(width: Self.side, height: Self.side)
+        .background(height == nil ? AnyShapeStyle(.black.opacity(0.4)) : AnyShapeStyle(.fill.quaternary), in: .rect(cornerRadius: 20))
+        .frame(width: height == nil ? Self.side : nil, height: height ?? Self.side)
         .scaleEffect(scale)
-        .frame(width: Self.side * scale, height: Self.side * scale)
+        .frame(width: height == nil ? Self.side * scale : nil, height: height ?? Self.side * scale)
         .sensoryFeedback(.selection, trigger: held)
         .sensoryFeedback(.impact, trigger: removals)
         .accessibilityElement()
@@ -85,6 +135,20 @@ struct CurveGraph: View {
             guard let index = curve.points.firstIndex(where: { abs($0.x - 0.5) < 0.03 }) ?? curve.add(at: 0.5) else { return }
             let point = curve.points[index]
             curve.move(index, to: .init(point.x, point.y + (direction == .increment ? 0.05 : -0.05)))
+        }
+    }
+
+    private struct Hills: Shape {
+        let heights: [Double]
+
+        func path(in frame: CGRect) -> Path {
+            Path { path in
+                let step = frame.width / Double(max(1, heights.count - 1))
+                path.move(to: CGPoint(x: 0, y: frame.height))
+                for (index, height) in heights.enumerated() { path.addLine(to: CGPoint(x: Double(index) * step, y: frame.height * (1 - 0.92 * height))) }
+                path.addLine(to: CGPoint(x: frame.width, y: frame.height))
+                path.closeSubpath()
+            }
         }
     }
 
@@ -155,6 +219,8 @@ struct CurveGraph: View {
 struct CurveChannels: View {
     let edit: PhotoEdit
     @Binding var channel: CurveChannel
+    /// Only where the row has room. Otherwise it's beside the curve.
+    var hasTonesButton = false
     let reset: () -> Void
 
     var body: some View {
@@ -176,9 +242,13 @@ struct CurveChannels: View {
                 .accessibilityAddTraits(channel == item ? .isSelected : [])
             }
             Spacer()
-            Button("Reset curve", action: reset)
-                .font(.subheadline.weight(.medium))
-                .disabled(edit[keyPath: channel.path] == Curve())
+            if hasTonesButton { TonesButton() }
+            ViewThatFits(in: .horizontal) {
+                Button("Reset curve", action: reset).fixedSize()
+                Button("Reset curve", systemImage: "arrow.counterclockwise", action: reset).labelStyle(.iconOnly)
+            }
+            .font(.subheadline.weight(.medium))
+            .disabled(edit[keyPath: channel.path] == Curve())
         }
         .frame(height: 32)
         .padding(.horizontal)

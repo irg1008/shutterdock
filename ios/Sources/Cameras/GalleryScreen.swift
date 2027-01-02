@@ -3,7 +3,8 @@ import SwiftUI
 
 struct GalleryScreen: View {
     @Bindable var model: GalleryModel
-    @State private var opened: Shot?
+    @Environment(\.isWide) private var isWide
+    @State private var half = 0.0
     @AppStorage("getsNew") private var getsNew = false
     @AppStorage("format") private var format = DownloadFormat.jpeg
     @State private var touch = GridTouch()
@@ -20,9 +21,10 @@ struct GalleryScreen: View {
         }
         .navigationTitle(model.isSelecting ? selectionTitle : model.title)
         .navigationBarTitleDisplayMode(.inline)
-        .toolbarVisibility(.hidden, for: .tabBar)
+        .toolbarVisibility(isWide ? .automatic : .hidden, for: .tabBar)
         .toolbar { toolbar }
-        .navigationDestination(item: $opened) { shot in
+        // With room for both, the photo is beside the others instead.
+        .navigationDestination(item: Binding { isWide ? nil : model.opened } set: { if !isWide { model.opened = $0 } }) { shot in
             ViewerScreen(model: model, start: shot).navigationTransition(.zoom(sourceID: shot.id, in: zoom))
         }
         .sensoryFeedback(.warning, trigger: model.phase) { _, new in new == .checkCamera }
@@ -53,7 +55,9 @@ struct GalleryScreen: View {
             }
             ToolbarSpacer(.fixed, placement: .topBarTrailing)
             ToolbarItem(placement: .topBarTrailing) {
-                Button(model.isSelecting ? "Cancel" : "Select") { withAnimation { model.isSelecting.toggle() } }
+                Button { withAnimation { model.isSelecting.toggle() } } label: {
+                    model.isSelecting ? NamedLabel(name: "Cancel", symbol: "xmark") : NamedLabel(name: "Select", symbol: "checkmark.circle")
+                }
                     .disabled(model.isBusy)
             }
         }
@@ -93,6 +97,20 @@ struct GalleryScreen: View {
     }
 
     private var photos: some View {
+        HStack(spacing: 0) {
+            grid
+            if isWide, let shot = model.opened {
+                ViewerScreen(model: model, start: shot, isBeside: true)
+                    .frame(width: half)
+                    .clipped()
+                    .transition(.move(edge: .trailing).combined(with: .opacity))
+            }
+        }
+        .onGeometryChange(for: Double.self) { (($0.size.width + $0.safeAreaInsets.leading + $0.safeAreaInsets.trailing) / 2 - $0.safeAreaInsets.trailing).rounded() } action: { half = $0 }
+        .animation(.snappy, value: model.opened == nil)
+    }
+
+    private var grid: some View {
         ScrollView {
             PhotoGrid(
                 groups: model.days.map { GridGroup(id: $0.title, title: $0.title, items: $0.shots) }, touch: touch, name: \.id,
@@ -100,7 +118,9 @@ struct GalleryScreen: View {
                 image: model.cachedThumbnail, load: model.thumbnail
             ) { shot in
                 Button { tap(shot) } label: {
-                    ShotTile(model: model, shot: shot).matchedTransitionSource(id: shot.id, in: zoom)
+                    ShotTile(model: model, shot: shot)
+                        .overlay { if isWide, model.opened?.id == shot.id { Rectangle().strokeBorder(.orange, lineWidth: 3) } }
+                        .matchedTransitionSource(id: shot.id, in: zoom)
                 }
                 .buttonStyle(.plain)
                 .contextMenu { selectButton(shot) } preview: { ShotPeek(model: model, shot: shot) }
@@ -134,7 +154,7 @@ struct GalleryScreen: View {
 
     private func tap(_ shot: Shot) {
         if touch.ignoresTaps { return }
-        if model.isSelecting { model.toggle(shot) } else { opened = shot }
+        if model.isSelecting { model.toggle(shot) } else { model.opened = shot }
     }
 }
 

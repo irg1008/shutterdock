@@ -36,6 +36,8 @@ final class LibraryModel {
     /// How many drags are over. After one, iOS can open the menu of the dragged photo for whatever is held next, so everything with a menu gets a new one.
     var drags = 0
     var notice: LibraryNotice?
+    /// A photo fills the screen, so on a wide display the list of albums makes room.
+    var isPhotoOpen = false
     /// Goes up when the open tab is tapped again, which goes back to where it starts.
     private(set) var restarts = 0
     @ObservationIgnored private var observer: ChangeObserver?
