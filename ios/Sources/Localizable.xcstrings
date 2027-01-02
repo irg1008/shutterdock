@@ -5761,26 +5761,6 @@
         }
       }
     },
-    "Up to ISO 400" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hasta ISO 400"
-          }
-        }
-      }
-    },
-    "Over ISO 6400" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Más de ISO 6400"
-          }
-        }
-      }
-    },
     "Last 7 days" : {
       "localizations" : {
         "es" : {
@@ -5807,66 +5787,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Fecha"
-          }
-        }
-      }
-    },
-    "Up to ƒ/2.8" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hasta ƒ/2.8"
-          }
-        }
-      }
-    },
-    "Over ƒ/11" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Más de ƒ/11"
-          }
-        }
-      }
-    },
-    "1/500 s and faster" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1/500 s y más rápido"
-          }
-        }
-      }
-    },
-    "Over 1 s" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Más de 1 s"
-          }
-        }
-      }
-    },
-    "Up to 35 mm" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hasta 35 mm"
-          }
-        }
-      }
-    },
-    "Over 200 mm" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Más de 200 mm"
           }
         }
       }
@@ -5931,22 +5851,52 @@
         }
       }
     },
-    "Below 0 EV" : {
+    "Exposure and focal length" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Menos de 0 EV"
+            "value" : "Exposición y focal"
           }
         }
       }
     },
-    "Above 0 EV" : {
+    "Any" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Más de 0 EV"
+            "value" : "Cualquiera"
+          }
+        }
+      }
+    },
+    "Reset" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restablecer"
+          }
+        }
+      }
+    },
+    "%@, lowest" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, mínimo"
+          }
+        }
+      }
+    },
+    "%@, highest" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, máximo"
           }
         }
       }

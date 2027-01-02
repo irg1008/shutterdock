@@ -2114,48 +2114,37 @@ final class ScreensTest: XCTestCase {
         app.scrollViews["Photo"].firstMatch.swipeDown()
         XCTAssert(app.buttons["Delete"].waitForNonExistence(timeout: 10))
 
-        // The three have a different ISO each, so some go and some stay. Several can be chosen in the open menu.
+        // The three differ in ISO, compensation and focal length, so some go and some stay.
         let all = photos.count
-        app.buttons["Filter and group"].tap()
-        let exposure = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Exposure'")).firstMatch
-        XCTAssert(exposure.waitForExistence(timeout: 20))
-        exposure.tap()
-        app.buttons["Up to ISO 400"].tap()
-        app.buttons["ISO 401–1600"].tap()
+        func knob(_ name: String) -> XCUIElement { app.descendants(matching: .any)[name].firstMatch }
+        func openSliders() {
+            app.buttons["Filter and group"].tap()
+            let exposure = app.buttons["Exposure and focal length"]
+            XCTAssert(exposure.waitForExistence(timeout: 20))
+            exposure.tap()
+            XCTAssert(knob("ISO, highest").waitForExistence(timeout: 10))
+        }
+        func closeSliders(removing end: String) {
+            app.buttons["Done"].tap()
+            wait(for: [expectation(for: NSPredicate(format: "count > 0 AND count < \(all)"), evaluatedWith: photos)], timeout: 20)
+            app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Remove filter' AND label CONTAINS %@", end)).firstMatch.tap()
+            wait(for: [expectation(for: NSPredicate(format: "count == \(all)"), evaluatedWith: photos)], timeout: 20)
+        }
+        openSliders()
         shot("111-filter-by-exposure")
-        closeMenu(with: "Up to ISO 400")
-        wait(for: [expectation(for: NSPredicate(format: "count == \(all)"), evaluatedWith: photos)], timeout: 20)
-        app.buttons["Remove filter: ISO 401–1600"].tap()
-        wait(for: [expectation(for: NSPredicate(format: "count > 0 AND count < \(all)"), evaluatedWith: photos)], timeout: 20)
-        shot("112-filter-by-iso")
-        app.buttons["Remove filter: Up to ISO 400"].tap()
-        wait(for: [expectation(for: NSPredicate(format: "count == \(all)"), evaluatedWith: photos)], timeout: 20)
-        app.buttons["Filter and group"].tap()
-        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Lens'")).firstMatch.tap()
-        app.buttons["Up to 35 mm"].tap()
-        shot("112-filter-by-lens")
-        closeMenu(with: "Up to 35 mm")
-        wait(for: [expectation(for: NSPredicate(format: "count > 0 AND count < \(all)"), evaluatedWith: photos)], timeout: 20)
-        app.buttons["Remove filter: Up to 35 mm"].tap()
-        wait(for: [expectation(for: NSPredicate(format: "count == \(all)"), evaluatedWith: photos)], timeout: 20)
-        // Of the three, only one was taken with flash, and none is square.
-        app.buttons["Filter and group"].tap()
-        exposure.tap()
-        if !app.buttons["With flash"].isHittable { app.buttons["Up to ISO 400"].swipeUp() }
+        for (name, end) in [("ISO", "ISO"), ("Exposure compensation", "EV"), ("Focal length", "mm")] {
+            if !knob("\(name), highest").isHittable { knob("ISO, lowest").swipeUp() }
+            knob("\(name), highest").press(forDuration: 0.1, thenDragTo: knob("\(name), lowest"))
+            shot("112-filter-by-\(end)")
+            closeSliders(removing: end)
+            openSliders()
+        }
+        // Only one was taken with flash.
+        if !app.buttons["With flash"].isHittable { knob("ISO, lowest").swipeUp() }
         app.buttons["With flash"].tap()
         shot("112-filter-by-flash")
-        closeMenu(with: "With flash")
-        wait(for: [expectation(for: NSPredicate(format: "count == 1"), evaluatedWith: photos)], timeout: 20)
-        app.buttons["Remove filter: With flash"].tap()
-        wait(for: [expectation(for: NSPredicate(format: "count == \(all)"), evaluatedWith: photos)], timeout: 20)
-        app.buttons["Filter and group"].tap()
-        exposure.tap()
-        if !app.buttons["Below 0 EV"].isHittable { app.buttons["Up to ISO 400"].swipeUp() }
-        app.buttons["Below 0 EV"].tap()
-        closeMenu(with: "Below 0 EV")
-        wait(for: [expectation(for: NSPredicate(format: "count == 1"), evaluatedWith: photos)], timeout: 20)
-        app.buttons["Remove filter: Below 0 EV"].tap()
-        wait(for: [expectation(for: NSPredicate(format: "count == \(all)"), evaluatedWith: photos)], timeout: 20)
+        closeSliders(removing: "With flash")
+        // None is square.
         app.buttons["Filter and group"].tap()
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Shape'")).firstMatch.tap()
         app.buttons["Wide"].tap()

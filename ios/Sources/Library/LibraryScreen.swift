@@ -386,139 +386,6 @@ private struct PhotoFilter: Equatable {
         case all = "Photos and videos", photos = "Photos", raw = "RAW", videos = "Videos"
     }
 
-    /// Part of the exposure, in a few steps.
-    protocol Step: Hashable, CaseIterable {
-        var name: String { get }
-        func contains(_ exposure: PhotoLibrary.Exposure) -> Bool
-    }
-
-    /// From bright days to the dark.
-    enum ISO: Step {
-        case low, medium, high, extreme
-
-        var name: String {
-            switch self {
-            case .low: String(localized: "Up to ISO 400")
-            case .medium: "ISO 401–1600"
-            case .high: "ISO 1601–6400"
-            case .extreme: String(localized: "Over ISO 6400")
-            }
-        }
-
-        func contains(_ exposure: PhotoLibrary.Exposure) -> Bool {
-            guard let iso = exposure.iso else { return false }
-            return switch self {
-            case .low: iso <= 400
-            case .medium: (401...1600).contains(iso)
-            case .high: (1601...6400).contains(iso)
-            case .extreme: iso > 6400
-            }
-        }
-    }
-
-    /// From a soft background to everything sharp. Files can say 2.8 as 2.83.
-    enum Aperture: Step {
-        case wide, medium, narrow, smallest
-
-        var name: String {
-            switch self {
-            case .wide: String(localized: "Up to ƒ/2.8")
-            case .medium: "ƒ/2.9–5.6"
-            case .narrow: "ƒ/5.7–11"
-            case .smallest: String(localized: "Over ƒ/11")
-            }
-        }
-
-        func contains(_ exposure: PhotoLibrary.Exposure) -> Bool {
-            guard let aperture = exposure.aperture, aperture > 0 else { return false }
-            return switch self {
-            case .wide: aperture < 2.85
-            case .medium: aperture >= 2.85 && aperture < 5.7
-            case .narrow: aperture >= 5.7 && aperture < 11.5
-            case .smallest: aperture >= 11.5
-            }
-        }
-    }
-
-    /// From frozen movement to long exposures. Files can say 1/60 as 1/59.7.
-    enum Shutter: Step {
-        case fast, medium, slow, long
-
-        var name: String {
-            switch self {
-            case .fast: String(localized: "1/500 s and faster")
-            case .medium: "1/60–1/499 s"
-            case .slow: "1/59–1 s"
-            case .long: String(localized: "Over 1 s")
-            }
-        }
-
-        func contains(_ exposure: PhotoLibrary.Exposure) -> Bool {
-            guard let seconds = exposure.seconds, seconds > 0 else { return false }
-            return switch self {
-            case .fast: seconds < 1 / 499.5
-            case .medium: seconds >= 1 / 499.5 && seconds < 1 / 59.5
-            case .slow: seconds >= 1 / 59.5 && seconds <= 1
-            case .long: seconds > 1
-            }
-        }
-    }
-
-    /// From much of the scene to far away.
-    enum FocalLength: Step {
-        case wide, normal, tele, far
-
-        var name: String {
-            switch self {
-            case .wide: String(localized: "Up to 35 mm")
-            case .normal: "36–70 mm"
-            case .tele: "71–200 mm"
-            case .far: String(localized: "Over 200 mm")
-            }
-        }
-
-        func contains(_ exposure: PhotoLibrary.Exposure) -> Bool {
-            guard let length = exposure.focalLength?.rounded(), length > 0 else { return false }
-            return switch self {
-            case .wide: length <= 35
-            case .normal: length > 35 && length <= 70
-            case .tele: length > 70 && length <= 200
-            case .far: length > 200
-            }
-        }
-    }
-
-    /// Whether the photographer made it darker or brighter than the camera wanted.
-    enum Compensation: Step {
-        case darker, none, brighter
-
-        var name: String {
-            switch self {
-            case .darker: String(localized: "Below 0 EV")
-            case .none: "0 EV"
-            case .brighter: String(localized: "Above 0 EV")
-            }
-        }
-
-        func contains(_ exposure: PhotoLibrary.Exposure) -> Bool {
-            guard let value = exposure.compensation else { return false }
-            // Cameras count in thirds of a stop, so anything smaller is none.
-            return switch self {
-            case .darker: value < -0.1
-            case .none: abs(value) <= 0.1
-            case .brighter: value > 0.1
-            }
-        }
-    }
-
-    enum Flash: Step {
-        case on, off
-
-        var name: String { self == .on ? String(localized: "With flash") : String(localized: "No flash") }
-
-        func contains(_ exposure: PhotoLibrary.Exposure) -> Bool { exposure.hasFlash == (self == .on) }
-    }
-
     /// As the photo is now, so after a crop. A square is neither.
     enum Direction: String, CaseIterable {
         case tall = "Tall", wide = "Wide"
@@ -579,12 +446,8 @@ private struct PhotoFilter: Equatable {
     // Several of one kind add up, and an empty one leaves everything in.
     var cameras: Set<String> = []
     var lenses: Set<String> = []
-    var focalLengths: Set<FocalLength> = []
-    var isos: Set<ISO> = []
-    var apertures: Set<Aperture> = []
-    var shutters: Set<Shutter> = []
-    var compensations: Set<Compensation> = []
-    var flashes: Set<Flash> = []
+    var ranges: [ExposureNumber: ClosedRange<Double>] = [:]
+    var hasFlash: Bool?
     var directions: Set<Direction> = []
     var ratios: Set<Ratio> = []
     var times: Set<Time> = []
@@ -592,13 +455,13 @@ private struct PhotoFilter: Equatable {
 
     var isOn: Bool { self != PhotoFilter() }
     /// Whether the photos' files have to be read for it.
-    var readsFiles: Bool { !(lenses.isEmpty && focalLengths.isEmpty && isos.isEmpty && apertures.isEmpty && shutters.isEmpty && compensations.isEmpty && flashes.isEmpty) }
+    var readsFiles: Bool { !(lenses.isEmpty && ranges.isEmpty && hasFlash == nil) }
 
     func takes(_ exposure: PhotoLibrary.Exposure?) -> Bool {
         guard readsFiles else { return true }
         guard let exposure else { return false }
-        func fits(_ steps: Set<some Step>) -> Bool { steps.isEmpty || steps.contains { $0.contains(exposure) } }
-        return (lenses.isEmpty || lenses.contains(exposure.lens)) && fits(focalLengths) && fits(isos) && fits(apertures) && fits(shutters) && fits(compensations) && fits(flashes)
+        return (lenses.isEmpty || lenses.contains(exposure.lens)) && (hasFlash == nil || hasFlash == exposure.hasFlash)
+            && ranges.allSatisfy { number, range in number.value(of: exposure).map(range.contains) == true }
     }
 
     /// The name of everything that is chosen, with what takes it away.
@@ -612,12 +475,8 @@ private struct PhotoFilter: Equatable {
         for ratio in Ratio.allCases where ratios.contains(ratio) { parts.append((ratio.name, { $0.ratios.remove(ratio) })) }
         for camera in cameras.sorted() { parts.append((camera.translated, { $0.cameras.remove(camera) })) }
         for lens in lenses.sorted() { parts.append((lens, { $0.lenses.remove(lens) })) }
-        for length in FocalLength.allCases where focalLengths.contains(length) { parts.append((length.name, { $0.focalLengths.remove(length) })) }
-        for iso in ISO.allCases where isos.contains(iso) { parts.append((iso.name, { $0.isos.remove(iso) })) }
-        for aperture in Aperture.allCases where apertures.contains(aperture) { parts.append((aperture.name, { $0.apertures.remove(aperture) })) }
-        for shutter in Shutter.allCases where shutters.contains(shutter) { parts.append((shutter.name, { $0.shutters.remove(shutter) })) }
-        for step in Compensation.allCases where compensations.contains(step) { parts.append((step.name, { $0.compensations.remove(step) })) }
-        for flash in Flash.allCases where flashes.contains(flash) { parts.append((flash.name, { $0.flashes.remove(flash) })) }
+        for number in ExposureNumber.allCases { if let range = ranges[number] { parts.append((number.name(range), { $0.ranges[number] = nil })) } }
+        if let hasFlash { parts.append((hasFlash ? String(localized: "With flash") : String(localized: "No flash"), { $0.hasFlash = nil })) }
         for time in times.sorted(by: { $0.name < $1.name }) { parts.append((time.name, { $0.times.remove(time) })) }
         for look in looks.sorted() { parts.append((look.translated, { $0.looks.remove(look) })) }
         return parts
@@ -675,6 +534,7 @@ private struct AlbumPhotos<Header: View>: View {
     @State private var opensNext: String?
     @State private var sharing: SharedPhotos?
     @State private var filter = PhotoFilter()
+    @State private var isExposing = false
     @State private var isAdding = false
     @State private var isPosting = false
     @State private var isWriting = false
@@ -870,6 +730,9 @@ private struct AlbumPhotos<Header: View>: View {
                     }
                 }
             }
+            // The photos stay in sight while the sliders move. A tap on one shouldn't open it below them.
+            .allowsHitTesting(!isExposing)
+            .sheet(isPresented: $isExposing) { ExposureFilter(exposures: library.exposures, ranges: $filter.ranges, hasFlash: $filter.hasFlash) }
             .sheet(isPresented: $isAdding) { AlbumPicker(count: selection.count, current: album.id, picked: add) }
             .sheet(isPresented: $isPosting, onDismiss: finishIfSaved) { PostScreen(photos: selected.map(\.localIdentifier)) }
             .sheet(isPresented: $isWriting, onDismiss: finishIfSaved) { if let photo = selection.first { NoteScreen(photo: photo) } }
@@ -1035,20 +898,9 @@ private struct AlbumPhotos<Header: View>: View {
             Section { ticks(PhotoFilter.Ratio.allCases, $filter.ratios, name: \.name) }
         }
         if camera == nil, library.cameras.count > 1 { choices("Camera", "camera", library.cameras.map(\.name), $filter.cameras, name: \.translated) }
-        if library.exposures.contains(where: { !$0.lens.isEmpty || $0.focalLength != nil }) {
-            Menu("Lens", systemImage: "camera.aperture") {
-                steps("Focal length", $filter.focalLengths)
-                if !library.lenses.isEmpty { Section("Lens") { ticks(library.lenses, $filter.lenses) { $0 } } }
-            }
-        }
-        if library.exposures.contains(where: { $0.iso != nil || $0.aperture != nil || $0.seconds != nil || $0.hasFlash != nil || $0.compensation != nil }) {
-            Menu("Exposure", systemImage: "sun.max") {
-                steps("ISO", $filter.isos)
-                steps("Aperture", $filter.apertures)
-                steps("Shutter speed", $filter.shutters)
-                steps("Exposure compensation", $filter.compensations)
-                steps("Flash", $filter.flashes)
-            }
+        if !library.lenses.isEmpty { choices("Lens", "camera.aperture", library.lenses, $filter.lenses) { $0 } }
+        if library.exposures.contains(where: { exposure in ExposureNumber.allCases.contains { $0.value(of: exposure) != nil } }) {
+            Button("Exposure and focal length", systemImage: "sun.max") { isExposing = true }
         }
         if !library.years.isEmpty { choices("Date", "calendar", [.week, .month] + library.years.map(PhotoFilter.Time.year), $filter.times, name: \.name) }
         if !edits.looks.isEmpty { choices("Look", "camera.filters", edits.looks, $filter.looks, name: \.translated) }
@@ -1062,12 +914,6 @@ private struct AlbumPhotos<Header: View>: View {
         _ title: LocalizedStringKey, _ symbol: String, _ items: [Item], _ chosen: Binding<Set<Item>>, name: @escaping (Item) -> String
     ) -> some View {
         Menu(title, systemImage: symbol) { ticks(items, chosen, name: name) }
-    }
-
-    /// Only the steps that there are photos of.
-    @ViewBuilder private func steps<Step: PhotoFilter.Step>(_ title: LocalizedStringKey, _ chosen: Binding<Set<Step>>) -> some View {
-        let found = Step.allCases.filter { step in chosen.wrappedValue.contains(step) || library.exposures.contains(where: step.contains) }
-        if !found.isEmpty { Section(title) { ticks(found, chosen, name: \.name) } }
     }
 
     /// The menu stays open, so that several can be chosen.
