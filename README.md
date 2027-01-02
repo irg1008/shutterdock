@@ -11,9 +11,13 @@
 
 **One place for transfer, editing and tracking your posts.**
 
-[Install](#install) · [Is your camera compatible?](CAMERAS.md) · [What's new](CHANGELOG.md) · [Discussions](https://github.com/sunpier-app/sunpier/discussions)
+<a href="https://sunpier.app/beta"><img src="docs/images/join-the-beta.png" width="212" alt="Join the beta, soon on the App Store"></a>
+
+[Install it yourself](#install) · [Is your camera compatible?](CAMERAS.md) · [What's new](CHANGELOG.md) · [Discussions](https://github.com/sunpier-app/sunpier/discussions)
 
 <img src="docs/images/screens.png" width="800" alt="Four screens: the cameras, a camera's photos, a lens effect with a light to drag, and a photo in a white frame">
+
+<a href="https://github.com/sunpier-app/sunpier/releases/latest"><img src="https://img.shields.io/github/v/release/sunpier-app/sunpier?label=version&color=75695c&labelColor=14100c" alt="Latest version"></a> <img src="https://img.shields.io/badge/iOS-26%2B-75695c?labelColor=14100c" alt="iOS 26 or later"> <a href="https://github.com/sunpier-app/sunpier/actions/workflows/ios.yml"><img src="https://img.shields.io/github/actions/workflow/status/sunpier-app/sunpier/ios.yml?branch=main&label=tests&labelColor=14100c" alt="Tests"></a> <a href="https://github.com/sunpier-app/sunpier/actions/workflows/github-code-scanning/codeql"><img src="https://img.shields.io/github/actions/workflow/status/sunpier-app/sunpier/github-code-scanning%2Fcodeql?label=security%20check&labelColor=14100c" alt="Security check"></a>
 
 </div>
 
