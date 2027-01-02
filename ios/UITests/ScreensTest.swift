@@ -1162,6 +1162,13 @@ final class ScreensTest: XCTestCase {
         let shown = app.images["Edited photo"].frame
         let spot = CGPoint(x: shown.midX, y: min(shown.midY, curve.frame.minY - 20))
         let before = brightness(at: spot)
+        // The histogram is there with every tool, and shows the photo as it looks now.
+        app.buttons["More"].tap()
+        app.buttons["Histogram"].tap()
+        let histogram = app.descendants(matching: .any)["Histogram"].firstMatch
+        XCTAssert(histogram.waitForExistence(timeout: 15))
+        Thread.sleep(forTimeInterval: 2)
+        shot("89-histogram")
         // Pulls the middle of the line far down.
         curve.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
             .press(forDuration: 0.1, thenDragTo: curve.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.85)))
@@ -1169,13 +1176,6 @@ final class ScreensTest: XCTestCase {
         Thread.sleep(forTimeInterval: 5)
         shot("90-curve")
         XCTAssertLessThan(brightness(at: spot), before)
-        let histogram = app.buttons["Histogram"]
-        XCTAssert(histogram.isSelected)
-        histogram.tap()
-        XCTAssertFalse(histogram.isSelected)
-        shot("90-curve-without-histogram")
-        histogram.tap()
-        XCTAssert(histogram.isSelected)
         app.buttons["Blue"].tap()
         let blue = app.descendants(matching: .any)["Blue curve"].firstMatch
         blue.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.7))
@@ -1227,6 +1227,15 @@ final class ScreensTest: XCTestCase {
         wait(for: [expectation(for: NSPredicate(format: "count == 3"), evaluatedWith: edited)], timeout: 180)
         Thread.sleep(forTimeInterval: 3)
         shot("93-pasted")
+    }
+
+    /// A menu with ticks stays open until a tap beside it.
+    private func closeMenu(with item: String) {
+        for _ in 0..<3 where app.buttons[item].exists {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.97)).tap()
+            _ = app.buttons[item].waitForNonExistence(timeout: 5)
+        }
+        XCTAssertFalse(app.buttons[item].exists)
     }
 
     /// One edit for several photos, with Auto, and the filters that find them again.
@@ -1337,6 +1346,7 @@ final class ScreensTest: XCTestCase {
         shot("103-filters")
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Look'")).firstMatch.tap()
         app.buttons["Golden"].tap()
+        closeMenu(with: "Golden")
         wait(for: [expectation(for: NSPredicate(format: "count == 2"), evaluatedWith: photos)], timeout: 20)
         shot("104-filter-by-look")
         app.buttons["Filter and group"].tap()
@@ -2096,13 +2106,18 @@ final class ScreensTest: XCTestCase {
         app.scrollViews["Photo"].firstMatch.swipeDown()
         XCTAssert(app.buttons["Delete"].waitForNonExistence(timeout: 10))
 
-        // The three have a different ISO each, so some go and some stay.
+        // The three have a different ISO each, so some go and some stay. Several can be chosen in the open menu.
         let all = photos.count
         app.buttons["Filter and group"].tap()
-        let iso = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'ISO'")).firstMatch
-        XCTAssert(iso.waitForExistence(timeout: 20))
-        iso.tap()
+        let exposure = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Exposure'")).firstMatch
+        XCTAssert(exposure.waitForExistence(timeout: 20))
+        exposure.tap()
         app.buttons["Up to ISO 400"].tap()
+        app.buttons["ISO 401–1600"].tap()
+        shot("111-filter-by-exposure")
+        closeMenu(with: "Up to ISO 400")
+        wait(for: [expectation(for: NSPredicate(format: "count == \(all)"), evaluatedWith: photos)], timeout: 20)
+        app.buttons["Remove filter: ISO 401–1600"].tap()
         wait(for: [expectation(for: NSPredicate(format: "count > 0 AND count < \(all)"), evaluatedWith: photos)], timeout: 20)
         shot("112-filter-by-iso")
         app.buttons["Remove filter: Up to ISO 400"].tap()
@@ -2112,6 +2127,7 @@ final class ScreensTest: XCTestCase {
         XCTAssert(app.buttons["Last 7 days"].waitForExistence(timeout: 10))
         shot("113-filter-by-date")
         app.buttons.matching(NSPredicate(format: "label MATCHES '20[0-9]{2}'")).firstMatch.tap()
+        closeMenu(with: "Last 7 days")
         wait(for: [expectation(for: NSPredicate(format: "count > 0"), evaluatedWith: photos)], timeout: 20)
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Remove filter: 20'")).firstMatch.tap()
         wait(for: [expectation(for: NSPredicate(format: "count == \(all)"), evaluatedWith: photos)], timeout: 20)

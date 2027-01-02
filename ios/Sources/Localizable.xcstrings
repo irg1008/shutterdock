@@ -5810,6 +5810,46 @@
           }
         }
       }
+    },
+    "Up to ƒ/2.8" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hasta ƒ/2.8"
+          }
+        }
+      }
+    },
+    "Over ƒ/11" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Más de ƒ/11"
+          }
+        }
+      }
+    },
+    "1/500 s and faster" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1/500 s y más rápido"
+          }
+        }
+      }
+    },
+    "Over 1 s" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Más de 1 s"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

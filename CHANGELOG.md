@@ -10,8 +10,8 @@ Versions follow [semantic versioning](https://semver.org): the last number is fo
 
 - Import several LUTs at once. The same file twice stays one look. ([#54](https://github.com/sunpier-app/sunpier/issues/54))
 - Open a .cube file from Files, or share it to Sunpier, and it joins your looks. ([#55](https://github.com/sunpier-app/sunpier/issues/55))
-- Filter the Library by ISO and by date: the last 7 or 30 days, or a year. ([#56](https://github.com/sunpier-app/sunpier/issues/56))
-- A histogram behind the curve, with a small button to hide it. ([#58](https://github.com/sunpier-app/sunpier/issues/58))
+- Filter the Library by exposure (ISO, aperture and shutter speed) and by date, and choose as many as you like. ([#56](https://github.com/sunpier-app/sunpier/issues/56))
+- A histogram over the photo while you edit. It moves with every change. Turn it on under ••• in the editor. ([#58](https://github.com/sunpier-app/sunpier/issues/58))
 - On the open iPhone Duo, two things at once: your cameras and their photos, the grid and a photo, or a photo and its tools. ([#59](https://github.com/sunpier-app/sunpier/issues/59))
 
 ### Fixed

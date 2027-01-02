@@ -386,18 +386,15 @@ private struct PhotoFilter: Equatable {
         case all = "Photos and videos", photos = "Photos", raw = "RAW", videos = "Videos"
     }
 
-    /// From bright days to the dark, one or two steps of light each.
-    enum Light: CaseIterable {
-        case low, medium, high, extreme
+    /// Part of the exposure, in a few steps.
+    protocol Step: Hashable, CaseIterable {
+        var name: String { get }
+        func contains(_ exposure: PhotoLibrary.Exposure) -> Bool
+    }
 
-        var range: ClosedRange<Int> {
-            switch self {
-            case .low: 0...400
-            case .medium: 401...1600
-            case .high: 1601...6400
-            case .extreme: 6401...Int.max
-            }
-        }
+    /// From bright days to the dark.
+    enum ISO: Step {
+        case low, medium, high, extreme
 
         var name: String {
             switch self {
@@ -405,6 +402,64 @@ private struct PhotoFilter: Equatable {
             case .medium: "ISO 401–1600"
             case .high: "ISO 1601–6400"
             case .extreme: String(localized: "Over ISO 6400")
+            }
+        }
+
+        func contains(_ exposure: PhotoLibrary.Exposure) -> Bool {
+            guard let iso = exposure.iso else { return false }
+            return switch self {
+            case .low: iso <= 400
+            case .medium: (401...1600).contains(iso)
+            case .high: (1601...6400).contains(iso)
+            case .extreme: iso > 6400
+            }
+        }
+    }
+
+    /// From a soft background to everything sharp. Files can say 2.8 as 2.83.
+    enum Aperture: Step {
+        case wide, medium, narrow, smallest
+
+        var name: String {
+            switch self {
+            case .wide: String(localized: "Up to ƒ/2.8")
+            case .medium: "ƒ/2.9–5.6"
+            case .narrow: "ƒ/5.7–11"
+            case .smallest: String(localized: "Over ƒ/11")
+            }
+        }
+
+        func contains(_ exposure: PhotoLibrary.Exposure) -> Bool {
+            guard let aperture = exposure.aperture, aperture > 0 else { return false }
+            return switch self {
+            case .wide: aperture < 2.85
+            case .medium: aperture >= 2.85 && aperture < 5.7
+            case .narrow: aperture >= 5.7 && aperture < 11.5
+            case .smallest: aperture >= 11.5
+            }
+        }
+    }
+
+    /// From frozen movement to long exposures. Files can say 1/60 as 1/59.7.
+    enum Shutter: Step {
+        case fast, medium, slow, long
+
+        var name: String {
+            switch self {
+            case .fast: String(localized: "1/500 s and faster")
+            case .medium: "1/60–1/499 s"
+            case .slow: "1/59–1 s"
+            case .long: String(localized: "Over 1 s")
+            }
+        }
+
+        func contains(_ exposure: PhotoLibrary.Exposure) -> Bool {
+            guard let seconds = exposure.seconds, seconds > 0 else { return false }
+            return switch self {
+            case .fast: seconds < 1 / 499.5
+            case .medium: seconds >= 1 / 499.5 && seconds < 1 / 59.5
+            case .slow: seconds >= 1 / 59.5 && seconds <= 1
+            case .long: seconds > 1
             }
         }
     }
@@ -435,24 +490,37 @@ private struct PhotoFilter: Equatable {
 
     var shown = Shown.all
     var kind = Kind.all
-    var camera: String?
-    var lens: String?
-    var light: Light?
-    var time: Time?
-    var look: String?
+    // Several of one kind add up, and an empty one leaves everything in.
+    var cameras: Set<String> = []
+    var lenses: Set<String> = []
+    var isos: Set<ISO> = []
+    var apertures: Set<Aperture> = []
+    var shutters: Set<Shutter> = []
+    var times: Set<Time> = []
+    var looks: Set<String> = []
 
     var isOn: Bool { self != PhotoFilter() }
+    var hasExposure: Bool { !(isos.isEmpty && apertures.isEmpty && shutters.isEmpty) }
+
+    func takes(_ exposure: PhotoLibrary.Exposure?) -> Bool {
+        guard hasExposure || !lenses.isEmpty else { return true }
+        guard let exposure else { return false }
+        func fits(_ steps: Set<some Step>) -> Bool { steps.isEmpty || steps.contains { $0.contains(exposure) } }
+        return (lenses.isEmpty || lenses.contains(exposure.lens)) && fits(isos) && fits(apertures) && fits(shutters)
+    }
 
     /// The name of everything that is chosen, with what takes it away.
     var parts: [(name: String, remove: (inout PhotoFilter) -> Void)] {
         var parts: [(name: String, remove: (inout PhotoFilter) -> Void)] = []
         if shown != .all { parts.append((shown.rawValue.translated, { $0.shown = .all })) }
         if kind != .all { parts.append((kind.rawValue.translated, { $0.kind = .all })) }
-        if let camera { parts.append((camera.translated, { $0.camera = nil })) }
-        if let lens { parts.append((lens, { $0.lens = nil })) }
-        if let light { parts.append((light.name, { $0.light = nil })) }
-        if let time { parts.append((time.name, { $0.time = nil })) }
-        if let look { parts.append((look.translated, { $0.look = nil })) }
+        for camera in cameras.sorted() { parts.append((camera.translated, { $0.cameras.remove(camera) })) }
+        for lens in lenses.sorted() { parts.append((lens, { $0.lenses.remove(lens) })) }
+        for iso in ISO.allCases where isos.contains(iso) { parts.append((iso.name, { $0.isos.remove(iso) })) }
+        for aperture in Aperture.allCases where apertures.contains(aperture) { parts.append((aperture.name, { $0.apertures.remove(aperture) })) }
+        for shutter in Shutter.allCases where shutters.contains(shutter) { parts.append((shutter.name, { $0.shutters.remove(shutter) })) }
+        for time in times.sorted(by: { $0.name < $1.name }) { parts.append((time.name, { $0.times.remove(time) })) }
+        for look in looks.sorted() { parts.append((look.translated, { $0.looks.remove(look) })) }
         return parts
     }
 }
@@ -719,9 +787,8 @@ private struct AlbumPhotos<Header: View>: View {
         // A filter could hide the photo to open. Without it, this runs again.
         if isLibrary, library.opens != nil, filter.isOn { return filter = PhotoFilter() }
         var all = PhotoLibrary.assets(in: album.id)
-        let cameras = grouping == .camera || camera != nil || filter.camera != nil ? await PhotoLibrary.cameras(of: all.map(\.localIdentifier)) : [:]
-        let lenses = filter.lens != nil ? await PhotoLibrary.lenses(of: all.map(\.localIdentifier)) : [:]
-        let isos = filter.light != nil ? await PhotoLibrary.isos(of: all.map(\.localIdentifier)) : [:]
+        let cameras = grouping == .camera || camera != nil || !filter.cameras.isEmpty ? await PhotoLibrary.cameras(of: all.map(\.localIdentifier)) : [:]
+        let exposures = filter.hasExposure || !filter.lenses.isEmpty ? await PhotoLibrary.exposures(of: all.map(\.localIdentifier)) : [:]
         let raws = filter.kind == .raw ? await PhotoLibrary.raws(in: all.map(\.localIdentifier)) : []
         guard !Task.isCancelled else { return }
         switch filter.kind {
@@ -730,11 +797,10 @@ private struct AlbumPhotos<Header: View>: View {
         case .raw: all.removeAll { !raws.contains($0.localIdentifier) }
         case .videos: all.removeAll { $0.mediaType != .video }
         }
-        if let camera = filter.camera { all.removeAll { cameras[$0.localIdentifier] != camera } }
-        if let lens = filter.lens { all.removeAll { lenses[$0.localIdentifier] != lens } }
-        if let light = filter.light { all.removeAll { isos[$0.localIdentifier].map(light.range.contains) != true } }
-        if let time = filter.time { all.removeAll { !time.contains($0.creationDate) } }
-        if let look = filter.look { all.removeAll { edits.look(of: $0) != look } }
+        if !filter.cameras.isEmpty { all.removeAll { cameras[$0.localIdentifier].map(filter.cameras.contains) != true } }
+        all.removeAll { !filter.takes(exposures[$0.localIdentifier]) }
+        if !filter.times.isEmpty { all.removeAll { photo in !filter.times.contains { $0.contains(photo.creationDate) } } }
+        if !filter.looks.isEmpty { all.removeAll { edits.look(of: $0).map(filter.looks.contains) != true } }
         switch filter.shown {
         case .all: break
         case .edited: all.removeAll { edits.text(for: $0) == nil }
@@ -863,31 +929,45 @@ private struct AlbumPhotos<Header: View>: View {
             ForEach(PhotoFilter.Kind.allCases, id: \.self) { Text($0.rawValue.translated) }
         }
         .pickerStyle(.menu)
-        if camera == nil, library.cameras.count > 1 { choice("Camera", "camera", library.cameras.map(\.name), $filter.camera) }
-        if !library.lenses.isEmpty { choice("Lens", "camera.aperture", library.lenses, $filter.lens) }
-        if !library.isos.isEmpty {
-            choice("ISO", "sun.max", PhotoFilter.Light.allCases.filter { library.isos.contains(where: $0.range.contains) }, $filter.light, name: \.name)
+        if camera == nil, library.cameras.count > 1 { choices("Camera", "camera", library.cameras.map(\.name), $filter.cameras, name: \.translated) }
+        if !library.lenses.isEmpty { choices("Lens", "camera.aperture", library.lenses, $filter.lenses) { $0 } }
+        if library.exposures.contains(where: { $0.iso != nil || $0.aperture != nil || $0.seconds != nil }) {
+            Menu("Exposure", systemImage: "sun.max") {
+                steps("ISO", $filter.isos)
+                steps("Aperture", $filter.apertures)
+                steps("Shutter speed", $filter.shutters)
+            }
         }
-        if !library.years.isEmpty { choice("Date", "calendar", [.week, .month] + library.years.map(PhotoFilter.Time.year), $filter.time, name: \.name) }
-        if !edits.looks.isEmpty { choice("Look", "camera.filters", edits.looks, $filter.look) }
+        if !library.years.isEmpty { choices("Date", "calendar", [.week, .month] + library.years.map(PhotoFilter.Time.year), $filter.times, name: \.name) }
+        if !edits.looks.isEmpty { choices("Look", "camera.filters", edits.looks, $filter.looks, name: \.translated) }
         Picker("Group by", selection: Binding { grouping } set: { chosenGrouping = $0 }) {
             ForEach(Grouping.allCases.filter { camera == nil || $0 != .camera }, id: \.self) { Text($0.rawValue.translated) }
         }
         PerRowPicker()
     }
 
-    private func choice<Item: Hashable>(
-        _ title: LocalizedStringKey, _ symbol: String, _ items: [Item], _ chosen: Binding<Item?>, name: @escaping (Item) -> String
+    private func choices<Item: Hashable>(
+        _ title: LocalizedStringKey, _ symbol: String, _ items: [Item], _ chosen: Binding<Set<Item>>, name: @escaping (Item) -> String
     ) -> some View {
-        Picker(title, systemImage: symbol, selection: chosen) {
-            Text("All").tag(Item?.none)
-            ForEach(items, id: \.self) { Text(name($0)).tag(Item?.some($0)) }
-        }
-        .pickerStyle(.menu)
+        Menu(title, systemImage: symbol) { ticks(items, chosen, name: name) }
     }
 
-    private func choice(_ title: LocalizedStringKey, _ symbol: String, _ names: [String], _ chosen: Binding<String?>) -> some View {
-        choice(title, symbol, names, chosen, name: \.translated)
+    /// Only the steps that there are photos of.
+    @ViewBuilder private func steps<Step: PhotoFilter.Step>(_ title: LocalizedStringKey, _ chosen: Binding<Set<Step>>) -> some View {
+        let found = Step.allCases.filter { step in chosen.wrappedValue.contains(step) || library.exposures.contains(where: step.contains) }
+        if !found.isEmpty { Section(title) { ticks(found, chosen, name: \.name) } }
+    }
+
+    /// The menu stays open, so that several can be chosen.
+    private func ticks<Item: Hashable>(_ items: [Item], _ chosen: Binding<Set<Item>>, name: @escaping (Item) -> String) -> some View {
+        ForEach(items, id: \.self) { item in
+            Toggle(name(item), isOn: Binding {
+                chosen.wrappedValue.contains(item)
+            } set: { isOn in
+                if isOn { chosen.wrappedValue.insert(item) } else { chosen.wrappedValue.remove(item) }
+            })
+        }
+        .menuActionDismissBehavior(.disabled)
     }
 
     /// After a long press. While selecting, it's for a closer look, as in a camera's gallery.
